@@ -1196,3 +1196,48 @@ body[data-view="cloudworks"] .eva-panel {
   border-radius: 8px !important;
   font-weight: 500 !important;
 }
+.cw-pc-grid,
+.cw-pc-bottom {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin-bottom: 14px;
+  align-items: start;
+}
+.cw-pc-grid > .cw-section,
+.cw-pc-bottom > .cw-section {
+  margin-bottom: 0 !important;
+  height: 100%;
+}
+.cw-svg-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #cbd5e1;
+}
+.cw-quick-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.cw-quick-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 12px 10px;
+  color: #e4e4ec;
+  font-size: 0.78em;
+  font-weight: 600;
+  cursor: pointer;
+}
+.cw-quick-icon { display: inline-flex; color: #00d4ff; }
+@media (max-width: 860px) {
+  .cw-pc-grid,
+  .cw-pc-bottom,
+  .cw-quick-grid {
+    grid-template-columns: 1fr;
+  }
+}

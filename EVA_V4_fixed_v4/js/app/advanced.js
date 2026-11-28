@@ -9,11 +9,11 @@ function _ensureLocalPill() {
     '<div class="eva-local-pill-top">' +
       '<div class="eva-local-pill-id">' +
         '<span class="eva-local-pill-orb"></span>' +
-        '<span id="evaLocalPillTitle" class="eva-local-pill-title">MODÈLE LOCAL E.V.A</span>' +
+        '<span id="evaLocalPillTitle" class="eva-local-pill-title">Modèle local E.V.A</span>' +
       '</div>' +
       '<div style="display:flex;align-items:center;gap:8px;">' +
         '<span id="evaLocalPillPct" class="eva-local-pill-pct">0%</span>' +
-        '<button type="button" class="eva-local-pill-min" title="Masquer en arrière-plan" onclick="var p=document.getElementById(\'evaLocalModelPill\');if(p)p.style.display=\'none\';">✕</button>' +
+        '<button type="button" class="eva-local-pill-min" title="Masquer" onclick="var p=document.getElementById(\'evaLocalModelPill\');if(p)p.style.display=\'none\';"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>' +
       '</div>' +
     '</div>' +
     '<div id="evaLocalPillSub" class="eva-local-pill-sub">Préparation en arrière-plan…</div>' +
@@ -33,8 +33,8 @@ window.showQwenDownloadModal = function(modelName) {
   var bar = document.getElementById('evaLocalPillBar');
   var pct = document.getElementById('evaLocalPillPct');
   var name = modelName || 'EVA Local';
-  if (title) title.textContent = /eva/i.test(name) ? 'MODÈLE ASTRAL E.V.A' : 'MODÈLE LOCAL IA';
-  if (sub) sub.textContent = 'Chargement en arrière-plan : ' + name;
+  if (title) title.textContent = /eva/i.test(name) ? 'Modèle Astral E.V.A' : 'Modèle local IA';
+  if (sub) sub.textContent = 'Préparation : ' + name;
   if (bar) bar.style.width = '4%';
   if (pct) pct.textContent = '0%';
   pill.style.display = 'block';

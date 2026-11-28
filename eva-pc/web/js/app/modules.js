@@ -1035,18 +1035,32 @@ function renderCalendar() {
 
 function _updateCalGoogleBtn() {
   var btn = document.getElementById('calGoogleSyncBtn');
-  if (!btn) return;
+  var sel = document.getElementById('calAccountSelect');
+  var st = (window.EVAConnectors && window.EVAConnectors.loadState) ? window.EVAConnectors.loadState() : null;
+  var accs = (st && st.googleAccounts) || [];
   var tok = window.EVAConnectors && window.EVAConnectors.getGoogleToken && window.EVAConnectors.getGoogleToken();
+
+  if (sel) {
+    if (accs.length > 0) {
+      sel.style.display = 'inline-block';
+      sel.innerHTML = accs.map(function(a) {
+        return '<option value="' + esc(a.email) + '"' + (tok && a.email === tok.email ? ' selected' : '') + '>' + esc(a.email) + (a.isPrimary ? ' (Principal)' : '') + '</option>';
+      }).join('');
+    } else {
+      sel.style.display = 'none';
+    }
+  }
+  if (!btn) return;
   if (tok) {
-    btn.textContent = '🔄 Google Agenda connecté';
+    btn.textContent = 'Synchroniser Google';
     btn.className = 'btn btn-secondary cal-gws-btn connected';
-    btn.onclick = function() { loadEvents(); if (window.toast) toast('Google Agenda synchronisé ✓', 'success'); };
+    btn.onclick = function() { loadEvents(); if (window.toast) toast('Agenda synchronisé', 'success'); };
   } else {
-    btn.textContent = '🔗 Connecter Google Agenda';
+    btn.textContent = 'Connecter Google Agenda';
     btn.className = 'btn btn-secondary cal-gws-btn';
     btn.onclick = async function() {
       if (window.EVAConnectors && window.EVAConnectors.connectGoogleWorkspace) {
-        var ok = await window.EVAConnectors.connectGoogleWorkspace();
+        var ok = await window.EVAConnectors.connectGoogleWorkspace({ isPrimary: true });
         if (ok) loadEvents();
       } else if (window.openSettings) {
         openSettings('connectors');
@@ -1054,6 +1068,13 @@ function _updateCalGoogleBtn() {
     };
   }
 }
+
+window._calSwitchAccount = async function(email) {
+  if (window.EVAConnectors && window.EVAConnectors.setActiveGoogleAccount) {
+    await window.EVAConnectors.setActiveGoogleAccount(email);
+  }
+  loadEvents();
+};
 
 async function loadEvents() {
   if (!S.user) return;
@@ -1076,7 +1097,13 @@ async function loadEvents() {
         encodeURIComponent(monthStart) + '&timeMax=' + encodeURIComponent(monthEnd),
         { headers: { 'Authorization': 'Bearer ' + tok.accessToken } }
       );
-      if (r.ok) {
+      if (r.status === 401 && window.EVAConnectors && window.EVAConnectors.disconnectGoogleWorkspace) {
+        await window.EVAConnectors.disconnectGoogleWorkspace(tok.email);
+        _updateCalGoogleBtn();
+      } else if (!r.ok) {
+        var ej = await r.json().catch(function() { return {}; });
+        if (window.toast) toast('Google Agenda HTTP ' + r.status + (ej.error && ej.error.message ? ' : ' + ej.error.message : ''), 'warning');
+      } else {
         var g = await r.json();
         (g.items || []).forEach(function(it) {
           var s = (it.start && (it.start.dateTime || it.start.date)) || '';

@@ -13,21 +13,41 @@
   var ONBOARDING_DISMISSED_KEY = 'eva_gws_onboarding_dismissed';
 
   var DEFAULT_STATE = {
-    calendar:   { mode: 'native', mcpUrl: '' },
-    gmail:      { mode: 'native', mcpUrl: '' },
-    gdrive:     { mode: 'off',    mcpUrl: '' },
-    github:     { mode: 'off',    token: '', mcpUrl: '' },
-    notion:     { mode: 'off',    token: '', mcpUrl: '' },
-    slack:      { mode: 'off',    webhook: '', mcpUrl: '' },
-    discord:    { mode: 'off',    webhook: '', mcpUrl: '' },
-    linear:     { mode: 'off',    token: '', mcpUrl: '' },
-    spotify:    { mode: 'off',    mcpUrl: '' },
-    customMcps: [] // [{ id, name, url, tools: [] }]
+    calendar:          { mode: 'native', mcpUrl: '' },
+    gmail:             { mode: 'native', mcpUrl: '' },
+    gdrive:            { mode: 'off',    mcpUrl: '' },
+    github:            { mode: 'off',    token: '', mcpUrl: '' },
+    notion:            { mode: 'off',    token: '', mcpUrl: '' },
+    slack:             { mode: 'off',    webhook: '', mcpUrl: '' },
+    discord:           { mode: 'off',    webhook: '', mcpUrl: '' },
+    linear:            { mode: 'off',    token: '', mcpUrl: '' },
+    spotify:           { mode: 'off',    mcpUrl: '' },
+    googleAccounts:    [], // [{ email, isPrimary, accessToken, expiresAt, scopes }]
+    activeGoogleEmail: '',
+    customMcps:        []  // [{ id, name, url, tools: [] }]
   };
 
   function _esc(s) {
     return String(s == null ? '' : s)
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  function _mergeAccounts(aList, bList) {
+    var byEmail = {};
+    function ingest(arr) {
+      if (!Array.isArray(arr)) return;
+      arr.forEach(function(acc) {
+        if (!acc || !acc.email) return;
+        var k = String(acc.email).toLowerCase();
+        var cur = byEmail[k];
+        if (!cur || (acc.expiresAt || 0) >= (cur.expiresAt || 0)) {
+          byEmail[k] = Object.assign({}, cur || {}, acc);
+        }
+      });
+    }
+    ingest(bList);
+    ingest(aList);
+    return Object.keys(byEmail).map(function(k) { return byEmail[k]; });
   }
 
   function loadState() {
@@ -37,12 +57,19 @@
     var out = {};
     Object.keys(DEFAULT_STATE).forEach(function(k) {
       if (k === 'customMcps') {
-        var list = Array.isArray(local.customMcps) ? local.customMcps : (Array.isArray(prof.customMcps) ? prof.customMcps : []);
-        out.customMcps = list;
+        out.customMcps = Array.isArray(local.customMcps) && local.customMcps.length ? local.customMcps : (Array.isArray(prof.customMcps) ? prof.customMcps : []);
+      } else if (k === 'googleAccounts') {
+        out.googleAccounts = _mergeAccounts(local.googleAccounts, prof.googleAccounts);
+      } else if (k === 'activeGoogleEmail') {
+        out.activeGoogleEmail = local.activeGoogleEmail || prof.activeGoogleEmail || '';
       } else {
-        out[k] = Object.assign({}, DEFAULT_STATE[k], local[k] || {}, prof[k] || {});
+        out[k] = Object.assign({}, DEFAULT_STATE[k], prof[k] || {}, local[k] || {});
       }
     });
+    if (!out.activeGoogleEmail && out.googleAccounts.length) {
+      var prim = out.googleAccounts.find(function(a) { return a.isPrimary; });
+      out.activeGoogleEmail = (prim || out.googleAccounts[0]).email || '';
+    }
     return out;
   }
 
@@ -56,16 +83,35 @@
     }
   }
 
-  function getGoogleToken() {
+  function _getSecondaryAuth() {
+    var name = 'eva-gws-secondary';
+    var existing = w.firebase.apps && w.firebase.apps.find(function(a) { return a.name === name; });
+    var secApp = existing || w.firebase.initializeApp(w.firebase.app().options, name);
+    return secApp.auth();
+  }
+
+  function getGoogleToken(email) {
+    var st = loadState();
+    var target = email || st.activeGoogleEmail;
+    var accs = st.googleAccounts || [];
+    if (accs.length) {
+      var hit = target ? accs.find(function(a) { return a.email === target; }) : null;
+      if (!hit) hit = accs.find(function(a) { return a.isPrimary; }) || accs[0];
+      if (hit && hit.accessToken && (!hit.expiresAt || Date.now() < hit.expiresAt)) {
+        return hit;
+      }
+    }
     try {
       var raw = JSON.parse(localStorage.getItem(GWS_TOKEN_KEY) || 'null');
       if (!raw || !raw.accessToken) return null;
       if (raw.expiresAt && Date.now() > raw.expiresAt) return null;
+      if (email && raw.email && raw.email !== email) return null;
       return raw;
     } catch(_) { return null; }
   }
 
-  async function connectGoogleWorkspace() {
+  async function connectGoogleWorkspace(opts) {
+    opts = opts || {};
     if (!w.firebase || !w.firebase.auth || !w.auth) {
       if (w.toast) w.toast('Firebase Auth non disponible.', 'error');
       return false;
@@ -74,27 +120,49 @@
       var provider = new w.firebase.auth.GoogleAuthProvider();
       provider.addScope('https://www.googleapis.com/auth/calendar.events');
       provider.addScope('https://www.googleapis.com/auth/gmail.modify');
+      provider.addScope('https://www.googleapis.com/auth/gmail.readonly');
       provider.addScope('https://www.googleapis.com/auth/drive.readonly');
-      provider.setCustomParameters({ prompt: 'consent', access_type: 'offline' });
+      var custom = { prompt: 'consent', access_type: 'offline' };
+      if (opts.secondary) custom.prompt = 'select_account consent';
+      else if (opts.loginHint) custom.login_hint = opts.loginHint;
+      provider.setCustomParameters(custom);
 
+      var result = null;
       var user = w.auth.currentUser;
-      var result = user
-        ? await user.reauthenticateWithPopup(provider).catch(function() { return w.auth.signInWithPopup(provider); })
-        : await w.auth.signInWithPopup(provider);
+      var isGooglePrimary = user && user.providerData && user.providerData.some(function(p) { return p.providerId === 'google.com'; });
+      if (!opts.secondary && user && isGooglePrimary && (!opts.loginHint || opts.loginHint === user.email)) {
+        result = await user.reauthenticateWithPopup(provider).catch(function() {
+          return _getSecondaryAuth().signInWithPopup(provider);
+        });
+      } else {
+        /* App Firebase isolée : n'écrase jamais la session principale S.user */
+        result = await _getSecondaryAuth().signInWithPopup(provider);
+      }
 
       var token = result && result.credential && result.credential.accessToken;
       if (!token) throw new Error('Jeton OAuth Google non reçu');
+      var email = (result.user && result.user.email) || (user && user.email) || '';
+      var isPrimary = !opts.secondary && (!user || !user.email || user.email === email || opts.isPrimary === true);
       var payload = {
+        email: email,
+        isPrimary: isPrimary,
         accessToken: token,
-        email: (result.user && result.user.email) || '',
-        expiresAt: Date.now() + 55 * 60 * 1000
+        expiresAt: Date.now() + 55 * 60 * 1000,
+        connectedAt: Date.now()
       };
-      localStorage.setItem(GWS_TOKEN_KEY, JSON.stringify(payload));
+      try { localStorage.setItem(GWS_TOKEN_KEY, JSON.stringify(payload)); } catch(_) {}
+
       var st = loadState();
+      st.googleAccounts = _mergeAccounts([payload], st.googleAccounts || []);
+      if (isPrimary) {
+        st.googleAccounts.forEach(function(a) { if (a.email !== email) a.isPrimary = false; });
+      }
+      st.activeGoogleEmail = email;
       if (st.calendar.mode === 'off') st.calendar.mode = 'native';
       if (st.gmail.mode === 'off') st.gmail.mode = 'native';
       await saveState(st);
-      if (w.toast) w.toast('✅ Google Workspace (Agenda + Gmail + Drive) connecté !', 'success');
+      _mailLastError = null;
+      if (w.toast) w.toast('Google Workspace connecté (' + (email || 'OAuth') + ')', 'success');
       return true;
     } catch(e) {
       console.warn('[GWS OAuth]', e);
@@ -103,14 +171,37 @@
     }
   }
 
-  function disconnectGoogleWorkspace() {
-    localStorage.removeItem(GWS_TOKEN_KEY);
+  async function disconnectGoogleWorkspace(email) {
     var st = loadState();
-    st.calendar.mode = 'off';
-    st.gmail.mode = 'off';
-    st.gdrive.mode = 'off';
-    saveState(st);
-    if (w.toast) w.toast('Google Workspace déconnecté', 'info');
+    if (email) {
+      st.googleAccounts = (st.googleAccounts || []).filter(function(a) { return a.email !== email; });
+      if (st.activeGoogleEmail === email) {
+        st.activeGoogleEmail = st.googleAccounts[0] ? st.googleAccounts[0].email : '';
+      }
+      try {
+        var curRaw = JSON.parse(localStorage.getItem(GWS_TOKEN_KEY) || 'null');
+        if (curRaw && curRaw.email === email) localStorage.removeItem(GWS_TOKEN_KEY);
+      } catch(_) {}
+    } else {
+      st.googleAccounts = [];
+      st.activeGoogleEmail = '';
+      st.calendar.mode = 'off';
+      st.gmail.mode = 'off';
+      st.gdrive.mode = 'off';
+      localStorage.removeItem(GWS_TOKEN_KEY);
+    }
+    await saveState(st);
+    if (w.toast) w.toast(email ? ('Compte retiré : ' + email) : 'Google Workspace déconnecté', 'info');
+  }
+
+  async function setActiveGoogleAccount(email) {
+    var st = loadState();
+    st.activeGoogleEmail = email || '';
+    var acc = (st.googleAccounts || []).find(function(a) { return a.email === email; });
+    if (acc && acc.accessToken) {
+      try { localStorage.setItem(GWS_TOKEN_KEY, JSON.stringify(acc)); } catch(_) {}
+    }
+    await saveState(st);
   }
 
   /* ── Anti-conflit : 1 seule source de vérité par service ── */
@@ -528,10 +619,23 @@
     };
   }
 
-  /* ── Rendu Paramètres → Connecteurs (Design épuré Linear/SaaS) ── */
+  var _CONN_SVG = {
+    calendar: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>',
+    gmail: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>',
+    gdrive: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>',
+    spotify: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polygon points="10 8 16 12 10 16 10 8"/></svg>',
+    github: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"/></svg>',
+    notion: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/></svg>',
+    slack: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>',
+    discord: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22c5.523 0 10-4.477 10-10S17.523 2 12 2 2 6.477 2 12s4.477 10 10 10z"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/></svg>',
+    linear: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>'
+  };
+
+  /* ── Rendu Paramètres → Connecteurs (Multi-comptes Google + Zéro Autofill) ── */
   function renderSettingsSection(container) {
     var st = loadState();
     var tok = getGoogleToken();
+    var accs = st.googleAccounts || [];
     function modePills(svc, current, allowNative) {
       var opts = allowNative
         ? [{k:'off',l:'Off'},{k:'native',l:'Natif'},{k:'codemod',l:'Codemod'},{k:'mcp',l:'MCP'}]
@@ -542,11 +646,15 @@
       }).join('') + '</div>';
     }
 
-    function rowHtml(icon, name, sub, svc, mode, allowNative, inputHtml) {
+    function secretInputHtml(id, placeholder, val) {
+      return '<input id="' + id + '" name="eva_nofill_' + id + '" type="text" autocomplete="off" data-lpignore="true" data-1p-ignore="true" spellcheck="false" readonly onfocus="this.removeAttribute(\'readonly\')" class="form-input" style="font-size:0.76em;padding:7px 10px;-webkit-text-security:disc;" placeholder="' + placeholder + '" value="' + _esc(val || '') + '">';
+    }
+
+    function rowHtml(svgKey, name, sub, svc, mode, allowNative, inputHtml) {
       return '<div style="padding:12px 14px;border-bottom:1px solid rgba(255,255,255,0.06);">' +
         '<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">' +
           '<div style="display:flex;align-items:center;gap:10px;min-width:0;flex:1;">' +
-            '<span style="width:28px;height:28px;border-radius:8px;background:rgba(255,255,255,0.05);display:inline-flex;align-items:center;justify-content:center;font-size:0.95em;flex-shrink:0;">' + icon + '</span>' +
+            '<span style="width:30px;height:30px;border-radius:8px;background:rgba(255,255,255,0.05);color:#cbd5e1;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;">' + (_CONN_SVG[svgKey] || '') + '</span>' +
             '<div style="min-width:0;">' +
               '<div style="font-weight:600;font-size:0.84em;color:#f3f4f8;">' + name + '</div>' +
               (sub ? '<div style="font-size:0.72em;color:var(--text-muted);margin-top:1px;">' + sub + '</div>' : '') +
@@ -554,9 +662,29 @@
           '</div>' +
           modePills(svc, mode, allowNative) +
         '</div>' +
-        (inputHtml ? '<div style="margin-top:9px;padding-left:38px;">' + inputHtml + '</div>' : '') +
+        (inputHtml ? '<div style="margin-top:9px;padding-left:40px;">' + inputHtml + '</div>' : '') +
       '</div>';
     }
+
+    var accsHtml = accs.map(function(acc) {
+      var isActive = acc.email === (st.activeGoogleEmail || (tok && tok.email));
+      var valid = acc.accessToken && (!acc.expiresAt || Date.now() < acc.expiresAt);
+      return '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 11px;border-radius:9px;background:#131317;border:1px solid ' + (isActive ? 'rgba(0,212,255,0.35)' : 'rgba(255,255,255,0.07)') + ';flex-wrap:wrap;">' +
+        '<div style="min-width:0;flex:1;">' +
+          '<div style="display:flex;align-items:center;gap:7px;font-size:0.8em;font-weight:600;color:#f4f4f8;">' +
+            '<span style="width:7px;height:7px;border-radius:50%;background:' + (valid ? '#4ade80' : '#f59e0b') + ';flex-shrink:0;"></span>' +
+            '<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + _esc(acc.email) + '</span>' +
+            '<span style="font-size:0.82em;padding:1px 7px;border-radius:999px;background:rgba(255,255,255,0.06);color:#9ca3af;">' + (acc.isPrimary ? 'Principal' : 'Secondaire') + '</span>' +
+          '</div>' +
+          '<div style="font-size:0.7em;color:var(--text-muted);margin-top:2px;">' + (valid ? (isActive ? 'Actif pour Mails & Agenda' : 'Prêt en arrière-plan') : 'Jeton expiré — cliquez sur Reconnecter') + '</div>' +
+        '</div>' +
+        '<div style="display:flex;gap:6px;flex-wrap:wrap;">' +
+          (!isActive && valid ? '<button type="button" class="btn btn-secondary" style="font-size:0.72em;padding:4px 9px;" onclick="window.EVAConnectors.uiSwitchGoogle(\'' + _esc(acc.email) + '\')">Utiliser</button>' : '') +
+          (!valid ? '<button type="button" class="btn btn-primary" style="font-size:0.72em;padding:4px 9px;" onclick="window.EVAConnectors.connectGoogleWorkspace({loginHint:\'' + _esc(acc.email) + '\',secondary:' + (!acc.isPrimary) + '}).then(function(){renderSettings(\'connectors\')})">Reconnecter</button>' : '') +
+          '<button type="button" class="btn btn-secondary" style="font-size:0.72em;padding:4px 9px;color:#f87171;" onclick="window.EVAConnectors.uiRemoveGoogle(\'' + _esc(acc.email) + '\')">Retirer</button>' +
+        '</div>' +
+      '</div>';
+    }).join('');
 
     var mcpsHtml = (st.customMcps || []).map(function(m) {
       var ok = m.status === 'ok';
@@ -585,38 +713,43 @@
           '<strong style="color:#d4d4dc;">MCP</strong> (Model Context Protocol)' +
         '</div>' +
 
-        '<div style="background:#18181c;border:1px solid rgba(255,255,255,0.08);border-radius:12px;padding:13px 15px;margin-bottom:14px;">' +
-          '<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">' +
+        '<div style="background:#18181c;border:1px solid rgba(255,255,255,0.08);border-radius:12px;padding:14px;margin-bottom:14px;">' +
+          '<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px;">' +
             '<div>' +
-              '<div style="font-weight:600;font-size:0.86em;color:#f3f4f8;">Compte Google Workspace</div>' +
-              '<div style="font-size:0.73em;color:' + (tok ? '#4ade80' : 'var(--text-muted)') + ';margin-top:2px;">' + (tok ? ('Connecté · ' + _esc(tok.email || 'Google OAuth')) : 'Non connecté (Agenda, Gmail &amp; Drive)') + '</div>' +
+              '<div style="font-weight:600;font-size:0.86em;color:#f3f4f8;">Comptes Google Workspace (Gmail &amp; Agenda)</div>' +
+              '<div style="font-size:0.73em;color:var(--text-muted);margin-top:2px;">Synchronisés avec votre profil Firestore + support comptes secondaires</div>' +
             '</div>' +
-            (tok
-              ? '<button type="button" class="btn btn-secondary" style="font-size:0.75em;padding:6px 12px;" onclick="window.EVAConnectors.disconnectGoogleWorkspace();renderSettings(\'connectors\')">Déconnecter</button>'
-              : '<button type="button" class="btn btn-primary" style="font-size:0.75em;padding:6px 14px;" onclick="window.EVAConnectors.connectGoogleWorkspace().then(function(){renderSettings(\'connectors\')})">Connecter Google</button>') +
+            '<div style="display:flex;gap:7px;flex-wrap:wrap;">' +
+              (!accs.length ? '<button type="button" class="btn btn-primary" style="font-size:0.75em;padding:6px 13px;" onclick="window.EVAConnectors.connectGoogleWorkspace({isPrimary:true}).then(function(){renderSettings(\'connectors\')})">Connecter Google (Principal)</button>' : '') +
+              '<button type="button" class="btn btn-secondary" style="font-size:0.75em;padding:6px 12px;" onclick="window.EVAConnectors.connectGoogleWorkspace({secondary:true}).then(function(){renderSettings(\'connectors\')})">+ Compte secondaire</button>' +
+            '</div>' +
           '</div>' +
-          '<div style="font-size:0.7em;color:var(--text-dim);margin-top:9px;line-height:1.45;">En cas d\'alerte OAuth « application non vérifiée », cliquez sur <strong>Paramètres avancés → Accéder à eva...</strong> pour autoriser votre compte.</div>' +
+          (accsHtml ? '<div style="display:flex;flex-direction:column;gap:7px;margin-bottom:10px;">' + accsHtml + '</div>' : '') +
+          '<details style="font-size:0.71em;color:var(--text-dim);line-height:1.5;background:#131317;padding:8px 11px;border-radius:8px;border:1px solid rgba(255,255,255,0.06);">' +
+            '<summary style="cursor:pointer;color:#cbd5e1;font-weight:600;">Comment valider l\'écran Google (« application non vérifiée ») ?</summary>' +
+            '<div style="margin-top:6px;">Dans <strong>Google Cloud Console → APIs &amp; Services</strong> : (1) Activez <strong>Gmail API</strong> &amp; <strong>Google Calendar API</strong>, (2) Dans <strong>Écran de consentement OAuth</strong> ajoutez les scopes <code>gmail.modify</code> et <code>calendar.events</code> puis publiez en <strong>Production</strong> et lancez la vérification Google (ou ajoutez vos adresses en Utilisateurs tests). En attendant la validation, cliquez sur <em>Paramètres avancés → Accéder</em> et cochez toutes les cases.</div>' +
+          '</details>' +
         '</div>' +
 
         '<div style="background:#18181c;border:1px solid rgba(255,255,255,0.08);border-radius:12px;overflow:hidden;margin-bottom:14px;">' +
-          rowHtml('📅', 'Google Agenda', 'Synchronisé avec votre vue Agenda', 'calendar', st.calendar.mode, true) +
-          rowHtml('✉️', 'Gmail', 'Lecture et rédaction assistée dans Mails', 'gmail', st.gmail.mode, true) +
-          rowHtml('📁', 'Google Drive', 'Recherche de documents Workspace', 'gdrive', st.gdrive.mode, true) +
-          '<div style="border-bottom:none;">' + rowHtml('🎵', 'Spotify &amp; Médias', 'Lecture et contrôle de playlists', 'spotify', st.spotify.mode, false) + '</div>' +
+          rowHtml('calendar', 'Google Agenda', 'Synchronisé avec votre vue Agenda', 'calendar', st.calendar.mode, true) +
+          rowHtml('gmail', 'Gmail', 'Lecture et rédaction assistée dans Mails', 'gmail', st.gmail.mode, true) +
+          rowHtml('gdrive', 'Google Drive', 'Recherche de documents Workspace', 'gdrive', st.gdrive.mode, true) +
+          '<div style="border-bottom:none;">' + rowHtml('spotify', 'Spotify &amp; Médias', 'Lecture et contrôle de playlists', 'spotify', st.spotify.mode, false) + '</div>' +
         '</div>' +
 
         '<div class="settings-section-title" style="margin-top:10px;">Développement &amp; Équipe</div>' +
         '<div style="background:#18181c;border:1px solid rgba(255,255,255,0.08);border-radius:12px;overflow:hidden;margin-bottom:12px;">' +
-          rowHtml('🐙', 'GitHub', 'Dépôts, issues et pull requests', 'github', st.github.mode, false,
-            '<input id="connGithubToken" type="password" class="form-input" style="font-size:0.76em;padding:7px 10px;" placeholder="Token GitHub PAT (ghp_...)" value="' + _esc(st.github.token || '') + '">') +
-          rowHtml('📓', 'Notion', 'Bases de connaissances et pages', 'notion', st.notion.mode, false,
-            '<input id="connNotionToken" type="password" class="form-input" style="font-size:0.76em;padding:7px 10px;" placeholder="Clé d\'intégration Notion (secret_...)" value="' + _esc(st.notion.token || '') + '">') +
-          rowHtml('💬', 'Slack', 'Notifications et canaux d\'équipe', 'slack', st.slack.mode, false,
-            '<input id="connSlackWebhook" type="password" class="form-input" style="font-size:0.76em;padding:7px 10px;" placeholder="Webhook Slack (https://hooks.slack.com/...)" value="' + _esc(st.slack.webhook || '') + '">') +
-          rowHtml('🎮', 'Discord', 'Webhooks serveurs Discord', 'discord', st.discord.mode, false,
-            '<input id="connDiscordWebhook" type="password" class="form-input" style="font-size:0.76em;padding:7px 10px;" placeholder="Webhook Discord (https://discord.com/api/webhooks/...)" value="' + _esc(st.discord.webhook || '') + '">') +
-          rowHtml('📌', 'Linear / Trello', 'Suivi de tâches et sprints', 'linear', st.linear.mode, false,
-            '<input id="connLinearToken" type="password" class="form-input" style="font-size:0.76em;padding:7px 10px;" placeholder="Clé API Linear / Trello" value="' + _esc(st.linear.token || '') + '">') +
+          rowHtml('github', 'GitHub', 'Dépôts, issues et pull requests', 'github', st.github.mode, false,
+            secretInputHtml('connGithubToken', 'Token GitHub PAT (ghp_...)', st.github.token)) +
+          rowHtml('notion', 'Notion', 'Bases de connaissances et pages', 'notion', st.notion.mode, false,
+            secretInputHtml('connNotionToken', 'Clé d\'intégration Notion (secret_...)', st.notion.token)) +
+          rowHtml('slack', 'Slack', 'Notifications et canaux d\'équipe', 'slack', st.slack.mode, false,
+            secretInputHtml('connSlackWebhook', 'Webhook Slack (https://hooks.slack.com/...)', st.slack.webhook)) +
+          rowHtml('discord', 'Discord', 'Webhooks serveurs Discord', 'discord', st.discord.mode, false,
+            secretInputHtml('connDiscordWebhook', 'Webhook Discord (https://discord.com/api/webhooks/...)', st.discord.webhook)) +
+          rowHtml('linear', 'Linear / Trello', 'Suivi de tâches et sprints', 'linear', st.linear.mode, false,
+            secretInputHtml('connLinearToken', 'Clé API Linear / Trello', st.linear.token)) +
           '<div style="padding:11px 14px;background:rgba(255,255,255,0.02);display:flex;justify-content:flex-end;">' +
             '<button type="button" class="btn btn-primary" style="font-size:0.78em;padding:7px 16px;" onclick="window.EVAConnectors.saveTokensFromUI()">Sauvegarder les clés</button>' +
           '</div>' +
@@ -626,8 +759,8 @@
         '<div style="background:#18181c;border:1px solid rgba(255,255,255,0.08);border-radius:12px;overflow:hidden;">' +
           (mcpsHtml || '<div style="padding:12px 14px;font-size:0.76em;color:var(--text-muted);border-bottom:1px solid rgba(255,255,255,0.06);">Aucun serveur MCP configuré.</div>') +
           '<div style="padding:11px 14px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;">' +
-            '<input id="newMcpName" type="text" class="form-input" style="flex:1 1 130px;font-size:0.78em;padding:7px 10px;" placeholder="Nom (ex: Postgres)">' +
-            '<input id="newMcpUrl" type="url" class="form-input" style="flex:2 1 200px;font-size:0.78em;padding:7px 10px;" placeholder="https://mon-serveur-mcp/rpc">' +
+            '<input id="newMcpName" type="text" autocomplete="off" data-lpignore="true" class="form-input" style="flex:1 1 130px;font-size:0.78em;padding:7px 10px;" placeholder="Nom (ex: Postgres)">' +
+            '<input id="newMcpUrl" type="url" autocomplete="off" data-lpignore="true" class="form-input" style="flex:2 1 200px;font-size:0.78em;padding:7px 10px;" placeholder="https://mon-serveur-mcp/rpc">' +
             '<button type="button" class="btn btn-secondary" style="font-size:0.76em;padding:7px 13px;" onclick="window.EVAConnectors.uiAddMcp()">+ Ajouter</button>' +
           '</div>' +
         '</div>' +
@@ -652,6 +785,7 @@
     loadState: loadState,
     saveState: saveState,
     getGoogleToken: getGoogleToken,
+    setActiveGoogleAccount: setActiveGoogleAccount,
     connectGoogleWorkspace: connectGoogleWorkspace,
     disconnectGoogleWorkspace: disconnectGoogleWorkspace,
     setServiceMode: setServiceMode,
@@ -665,6 +799,18 @@
     removeCustomMcp: removeCustomMcp,
     showOnboardingModal: showOnboardingModal,
     renderSettingsSection: renderSettingsSection,
+    uiSwitchGoogle: async function(email) {
+      await setActiveGoogleAccount(email);
+      var c = document.getElementById('settingsContent');
+      if (c) renderSettingsSection(c);
+      if (w.EVAMail && w.EVAMail.load) w.EVAMail.load();
+      if (w.toast) w.toast('Compte Google actif : ' + email, 'success');
+    },
+    uiRemoveGoogle: async function(email) {
+      await disconnectGoogleWorkspace(email);
+      var c = document.getElementById('settingsContent');
+      if (c) renderSettingsSection(c);
+    },
     uiSetMode: async function(svc, mode) {
       await setServiceMode(svc, mode);
       var c = document.getElementById('settingsContent');
@@ -717,6 +863,7 @@
   var _mailQuery = '';
   var _mailItems = [];
   var _mailSelected = null;
+  var _mailLastError = null;
 
   function _decodeB64Url(str) {
     try {
@@ -747,18 +894,53 @@
   function _renderMailView() {
     var root = document.getElementById('mailViewBody');
     if (!root) return;
+    var st = loadState();
+    var accs = st.googleAccounts || [];
     var tok = getGoogleToken();
     if (!tok) {
       root.innerHTML =
         '<div class="mail-onboard-card">' +
-          '<div style="font-size:1.8em;margin-bottom:8px;">✉️</div>' +
-          '<div style="font-family:\'Orbitron\',sans-serif;font-size:1em;font-weight:800;color:#00d4ff;margin-bottom:8px;">Connectez Gmail à E.V.A</div>' +
-          '<p style="font-size:0.84em;color:#9a9aa8;line-height:1.6;margin-bottom:14px;">Consultez votre boîte de réception ici, demandez à E.V.A de résumer un fil ou de préparer une réponse, toujours avec validation explicite avant envoi.</p>' +
-          '<button type="button" class="btn btn-primary" onclick="EVAMail.connect()">Connecter Google Workspace (Gmail + Agenda)</button>' +
-          '<div class="gws-unverified-tip">💡 Si Google affiche <em>« Google n\'a pas pu vérifier cette application »</em>, cliquez sur <strong>Paramètres avancés → Accéder à eva... (non sécurisé)</strong> pour autoriser l\'accès à votre compte.</div>' +
+          '<div style="width:40px;height:40px;border-radius:10px;background:rgba(0,212,255,0.1);color:#00d4ff;display:flex;align-items:center;justify-content:center;margin-bottom:12px;">' + _CONN_SVG.gmail + '</div>' +
+          '<div style="font-size:1.05em;font-weight:700;color:#f4f4f8;margin-bottom:6px;">Connectez Gmail à E.V.A</div>' +
+          '<p style="font-size:0.84em;color:#9a9aa8;line-height:1.6;margin-bottom:14px;">Consultez votre boîte de réception, résumez des fils de discussion et préparez vos réponses avec validation avant envoi.</p>' +
+          '<div style="display:flex;gap:8px;flex-wrap:wrap;">' +
+            '<button type="button" class="btn btn-primary" onclick="EVAMail.connect()">Connecter Gmail &amp; Agenda</button>' +
+            '<button type="button" class="btn btn-secondary" onclick="EVAConnectors.connectGoogleWorkspace({secondary:true}).then(function(){EVAMail.load()})">+ Compte secondaire</button>' +
+          '</div>' +
+          '<div class="gws-unverified-tip">En cas d\'alerte Google « application non vérifiée », cliquez sur <strong>Paramètres avancés → Accéder</strong> et cochez bien les permissions Gmail.</div>' +
         '</div>';
       return;
     }
+
+    if (_mailLastError) {
+      var err = _mailLastError;
+      var isScope = /scope|insufficient|permission/i.test((err.reason || '') + ' ' + (err.detail || ''));
+      var isApiOff = /not been used|disabled|accessNotConfigured/i.test((err.reason || '') + ' ' + (err.detail || ''));
+      root.innerHTML =
+        '<div class="mail-onboard-card">' +
+          '<div style="font-size:1em;font-weight:700;color:#f87171;margin-bottom:6px;">Accès Gmail bloqué (HTTP ' + _esc(err.status) + ')</div>' +
+          '<div style="font-size:0.82em;color:#d4d4dc;line-height:1.55;margin-bottom:12px;">' +
+            (isApiOff
+              ? 'L\'API <strong>Gmail API</strong> (<code>gmail.googleapis.com</code>) n\'est pas encore activée dans votre projet Google Cloud Console.'
+              : isScope
+                ? 'La permission Gmail n\'a pas été cochée lors de la connexion Google OAuth de <strong>' + _esc(tok.email) + '</strong>.'
+                : _esc(err.detail || 'Erreur de permissions Gmail.')) +
+          '</div>' +
+          '<div style="display:flex;gap:8px;flex-wrap:wrap;">' +
+            '<button type="button" class="btn btn-primary" onclick="EVAConnectors.connectGoogleWorkspace({loginHint:\'' + _esc(tok.email || '') + '\',secondary:' + (!tok.isPrimary) + '}).then(function(ok){if(ok)EVAMail.load()})">Ré-autoriser Gmail</button>' +
+            '<button type="button" class="btn btn-secondary" onclick="EVAConnectors.connectGoogleWorkspace({secondary:true}).then(function(ok){if(ok)EVAMail.load()})">Changer / Ajouter un compte</button>' +
+          '</div>' +
+        '</div>';
+      return;
+    }
+
+    var accSelectHtml = accs.length
+      ? '<select class="cw-select" style="max-width:220px;" onchange="EVAMail.switchAccount(this.value)">' +
+          accs.map(function(a) {
+            return '<option value="' + _esc(a.email) + '"' + (a.email === tok.email ? ' selected' : '') + '>' + _esc(a.email) + (a.isPrimary ? ' (Principal)' : '') + '</option>';
+          }).join('') +
+        '</select>'
+      : '<span style="font-size:0.74em;color:#4ade80;">' + _esc(tok.email || 'Gmail connecté') + '</span>';
 
     var listHtml = _mailItems.length
       ? _mailItems.map(function(m) {
@@ -777,9 +959,9 @@
           '<div class="mail-reader-meta">De : <strong>' + _esc(_mailSelected.from) + '</strong>' + (_mailSelected.date ? ' · ' + _esc(_mailSelected.date) : '') + '</div>' +
         '</div>' +
         '<div class="mail-reader-actions">' +
-          '<button type="button" class="btn btn-secondary" style="font-size:0.78em;padding:6px 12px;" onclick="EVAMail.askEvaSummarize()">✨ Résumer avec EVA</button>' +
-          '<button type="button" class="btn btn-secondary" style="font-size:0.78em;padding:6px 12px;" onclick="EVAMail.askEvaReply()">↩ Préparer une réponse</button>' +
-          '<button type="button" class="btn btn-secondary" style="font-size:0.78em;padding:6px 12px;color:#f87171;" onclick="EVAMail.trashMsg(\'' + _esc(_mailSelected.id) + '\')">🗑 Corbeille</button>' +
+          '<button type="button" class="btn btn-secondary" style="font-size:0.78em;padding:6px 12px;" onclick="EVAMail.askEvaSummarize()">Résumer avec EVA</button>' +
+          '<button type="button" class="btn btn-secondary" style="font-size:0.78em;padding:6px 12px;" onclick="EVAMail.askEvaReply()">Préparer une réponse</button>' +
+          '<button type="button" class="btn btn-secondary" style="font-size:0.78em;padding:6px 12px;color:#f87171;" onclick="EVAMail.trashMsg(\'' + _esc(_mailSelected.id) + '\')">Corbeille</button>' +
         '</div>' +
         '<div class="mail-reader-body">' + _esc(_mailSelected.body || _mailSelected.snippet || '(Contenu vide)') + '</div>'
       : '<div style="margin:auto;text-align:center;color:#9a9aa8;font-size:0.86em;">Sélectionnez un e-mail pour le lire ou agir dessus avec E.V.A.</div>';
@@ -793,7 +975,7 @@
             '<button type="button" class="mail-tab' + (_mailFilter === 'sent' ? ' active' : '') + '" onclick="EVAMail.setFilter(\'sent\')">Envoyés</button>' +
           '</div>' +
           '<input type="search" id="mailSearchInput" class="mail-search" placeholder="Rechercher un expéditeur, objet..." value="' + _esc(_mailQuery) + '" onkeydown="if(event.key===\'Enter\')EVAMail.search(this.value)">' +
-          '<span style="font-size:0.74em;color:#4ade80;">● ' + _esc(tok.email || 'Gmail connecté') + '</span>' +
+          accSelectHtml +
         '</div>' +
         '<div class="mail-grid">' +
           '<div class="mail-list">' + listHtml + '</div>' +
@@ -804,8 +986,15 @@
 
   w.EVAMail = {
     connect: async function() {
-      var ok = await connectGoogleWorkspace();
+      var ok = await connectGoogleWorkspace({ isPrimary: true });
       if (ok) this.load();
+    },
+    switchAccount: async function(email) {
+      await setActiveGoogleAccount(email);
+      _mailItems = [];
+      _mailSelected = null;
+      _mailLastError = null;
+      this.load();
     },
     setFilter: function(f) {
       _mailFilter = f;
@@ -818,6 +1007,7 @@
     load: async function() {
       var tok = getGoogleToken();
       if (!tok) { _renderMailView(); return; }
+      _mailLastError = null;
       var root = document.getElementById('mailViewBody');
       if (root && !_mailItems.length) root.innerHTML = '<div class="empty-state"><p>Synchronisation Gmail...</p></div>';
       try {
@@ -830,11 +1020,18 @@
           headers: { 'Authorization': 'Bearer ' + tok.accessToken }
         });
         if (lr.status === 401) {
-          localStorage.removeItem(GWS_TOKEN_KEY);
+          await disconnectGoogleWorkspace(tok.email);
           _renderMailView();
           return;
         }
-        if (!lr.ok) throw new Error('Gmail HTTP ' + lr.status);
+        if (!lr.ok) {
+          var ej = await lr.json().catch(function() { return {}; });
+          var reason = (ej.error && ej.error.errors && ej.error.errors[0] && ej.error.errors[0].reason) || (ej.error && ej.error.status) || '';
+          var detail = (ej.error && ej.error.message) || ('Gmail HTTP ' + lr.status);
+          _mailLastError = { status: lr.status, reason: reason, detail: detail };
+          _renderMailView();
+          return;
+        }
         var lj = await lr.json();
         var ids = (lj.messages || []).slice(0, 15);
         var loaded = await Promise.all(ids.map(async function(item) {

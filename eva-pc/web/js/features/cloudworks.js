@@ -48,133 +48,145 @@ async function loadCloudWorks() {
    LAYOUT PC — injecte les sections principales
 ══════════════════════════════════════════ */
 function _renderPCLayout(container, uid) {
+  var svgCloud = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></svg>';
+  var svgCpu = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><line x1="9" y1="1" x2="9" y2="4"/><line x1="15" y1="1" x2="15" y2="4"/><line x1="9" y1="20" x2="9" y2="23"/><line x1="15" y1="20" x2="15" y2="23"/><line x1="20" y1="9" x2="23" y2="9"/><line x1="20" y1="14" x2="23" y2="14"/><line x1="1" y1="9" x2="4" y2="9"/><line x1="1" y1="14" x2="4" y2="14"/></svg>';
+  var svgZap = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>';
+  var svgCam = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>';
+  var svgMonitor = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>';
+  var svgFolder = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>';
+  var svgList = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>';
+
   container.innerHTML = `
-    <!-- SECTION 0 : CONTRÔLE CLOUDWORKS & VALIDATION -->
-    <div class="cw-section cw-control-section">
-      <div class="cw-section-header">
-        <span class="cw-section-icon">☁️</span>
-        <span class="cw-section-title">Contrôle CloudWorks — Ce PC</span>
-        <div id="cwEnabledBadge" class="cw-badge cw-badge-off">Vérification...</div>
-      </div>
-      <div class="cw-section-body" style="display:flex;flex-direction:column;gap:10px;">
-        <div class="cw-toggle-card">
-          <div>
-            <div style="font-weight:700;font-size:0.84em;color:var(--text);">CloudWorks actif sur ce PC</div>
-            <div style="font-size:0.74em;color:var(--text-muted);margin-top:2px;">Autorise le contrôle Windows local et l'exécution de tâches à distance.</div>
-          </div>
-          <label class="cw-switch">
-            <input type="checkbox" id="cwEnabledToggle" onchange="window._cwToggleEnabled(this.checked)">
-            <span class="cw-switch-slider"></span>
-          </label>
+    <div class="cw-pc-grid">
+      <!-- CARTE 1 : CONTRÔLE & AUTONOMIE -->
+      <div class="cw-section cw-control-section">
+        <div class="cw-section-header">
+          <span class="cw-section-icon cw-svg-icon">${svgCloud}</span>
+          <span class="cw-section-title">Contrôle CloudWorks — Ce PC</span>
+          <div id="cwEnabledBadge" class="cw-badge cw-badge-off">Vérification...</div>
         </div>
-        <div class="cw-toggle-card cw-toggle-warn">
-          <div>
-            <div style="font-weight:700;font-size:0.84em;color:#fbbf24;">Mode autonome <span class="cw-pill-warn">SANS VALIDATION</span></div>
-            <div style="font-size:0.74em;color:var(--text-muted);margin-top:2px;">Désactivé = mode validation (demande Autoriser / Refuser avant action sensible).</div>
+        <div class="cw-section-body" style="display:flex;flex-direction:column;gap:10px;">
+          <div class="cw-toggle-card">
+            <div>
+              <div style="font-weight:600;font-size:0.84em;color:#f4f4f8;">Service actif sur ce PC</div>
+              <div style="font-size:0.73em;color:var(--text-muted);margin-top:2px;">Autorise le contrôle Windows local et l'exécution de tâches à distance.</div>
+            </div>
+            <label class="eva-switch">
+              <input type="checkbox" id="cwEnabledToggle" onchange="window._cwToggleEnabled(this.checked)">
+              <span class="eva-switch-track"></span>
+            </label>
           </div>
-          <label class="cw-switch">
-            <input type="checkbox" id="cwAutonomousToggle" onchange="window._cwToggleAutonomous(this.checked)">
-            <span class="cw-switch-slider"></span>
-          </label>
+          <div class="cw-toggle-card cw-toggle-warn">
+            <div>
+              <div style="font-weight:600;font-size:0.84em;color:#fbbf24;">Mode autonome <span class="cw-pill-warn">SANS VALIDATION</span></div>
+              <div style="font-size:0.73em;color:var(--text-muted);margin-top:2px;">Désactivé par défaut : validation humaine requise avant toute action sensible.</div>
+            </div>
+            <label class="eva-switch">
+              <input type="checkbox" id="cwAutonomousToggle" onchange="window._cwToggleAutonomous(this.checked)">
+              <span class="eva-switch-track"></span>
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <!-- CARTE 2 : MOTEUR IA LOCAL -->
+      <div class="cw-section cw-llm-section">
+        <div class="cw-section-header">
+          <span class="cw-section-icon cw-svg-icon">${svgCpu}</span>
+          <span class="cw-section-title">Moteur IA Local</span>
+          <div id="cwLLMBadge" class="cw-badge cw-badge-off">Arrêté</div>
+        </div>
+        <div class="cw-section-body">
+          <div id="cwLLMInfo" class="cw-llm-info">
+            <div class="cw-info-row"><span class="cw-info-label">Modèle</span><span id="cwLLMModel" class="cw-info-value">EVA V5 · 3B Q4_K_M</span></div>
+            <div class="cw-info-row"><span class="cw-info-label">Moteur</span><span class="cw-info-value">node-llama-cpp (GPU)</span></div>
+            <div class="cw-info-row"><span class="cw-info-label">Statut</span><span id="cwLLMStatus" class="cw-info-value">—</span></div>
+          </div>
+          <div class="cw-llm-actions">
+            <button class="cw-btn cw-btn-primary" id="cwStartLLMBtn" onclick="window._cwStartLLM()">Démarrer le moteur</button>
+            <button class="cw-btn cw-btn-warning" id="cwRestartLLMBtn" onclick="window._cwRestartLLM()">Redémarrer</button>
+            <button class="cw-btn cw-btn-primary" id="cwDownloadLLMBtn" style="display:none;" onclick="window._cwDownloadLLM()">Télécharger le modèle (2.0 Go)</button>
+          </div>
+          <div id="cwDownloadProgressWrap" style="display:none;margin-top:12px;padding:12px;background:#131317;border:1px solid rgba(255,255,255,0.08);border-radius:10px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;font-size:0.75em;margin-bottom:6px;">
+              <span id="cwDownloadStatusText" style="color:#f4f4f8;font-weight:600;">Téléchargement du modèle IA...</span>
+              <span id="cwDownloadPercent" style="color:#00d4ff;font-weight:700;font-variant-numeric:tabular-nums;">0%</span>
+            </div>
+            <div style="background:rgba(255,255,255,0.08);border-radius:8px;height:5px;overflow:hidden;">
+              <div id="cwDownloadBar" style="width:0%;height:100%;background:linear-gradient(90deg,#00d4ff,#b794f6);transition:width 0.3s ease;"></div>
+            </div>
+            <div style="display:flex;justify-content:space-between;font-size:0.68em;color:#9a9aa8;margin-top:6px;">
+              <span id="cwDownloadBytes">0 Mo / 2048 Mo</span>
+              <span>Hugging Face</span>
+            </div>
+            <div id="cwDownloadETA" style="font-size:0.72em;color:#00d4ff;margin-top:5px;display:none;">Calcul...</div>
+            <div style="margin-top:8px;display:flex;justify-content:flex-end;">
+              <button class="cw-btn" id="cwCancelDownloadBtn" style="padding:4px 10px;font-size:0.74em;background:rgba(239,68,68,0.12);border:1px solid rgba(239,68,68,0.35);color:#fca5a5;cursor:pointer;" onclick="window._cwCancelDownloadLLM()">Annuler</button>
+            </div>
+          </div>
         </div>
       </div>
     </div>
 
-    <!-- SECTION 1 : LLM LOCAL -->
-    <div class="cw-section cw-llm-section">
+    <!-- SECTION 2 : COMMANDES RAPIDES & AGENT LOCAL -->
+    <div class="cw-section" style="margin-bottom:14px;">
       <div class="cw-section-header">
-        <span class="cw-section-icon">🤖</span>
-        <span class="cw-section-title">LLM Local</span>
-        <div id="cwLLMBadge" class="cw-badge cw-badge-off">○ Arrêté</div>
-      </div>
-      <div class="cw-section-body">
-        <div id="cwLLMInfo" class="cw-llm-info">
-          <div class="cw-info-row"><span class="cw-info-label">Modèle</span><span id="cwLLMModel" class="cw-info-value">EVA V5 — 3B Q4_K_M</span></div>
-          <div class="cw-info-row"><span class="cw-info-label">Engine</span><span class="cw-info-value">node-llama-cpp</span></div>
-          <div class="cw-info-row"><span class="cw-info-label">Statut</span><span id="cwLLMStatus" class="cw-info-value">—</span></div>
-        </div>
-        <div class="cw-llm-actions">
-          <button class="cw-btn cw-btn-primary" id="cwStartLLMBtn" onclick="window._cwStartLLM()">▶ Démarrer le LLM</button>
-          <button class="cw-btn cw-btn-warning" id="cwRestartLLMBtn" onclick="window._cwRestartLLM()">⟳ Redémarrage d'urgence</button>
-          <button class="cw-btn cw-btn-primary" id="cwDownloadLLMBtn" style="display:none;" onclick="window._cwDownloadLLM()">⬇ Télécharger le modèle IA (2.0 Go)</button>
-        </div>
-        <div id="cwDownloadProgressWrap" style="display:none; margin-top:14px; padding:12px; background:rgba(0,212,255,0.05); border:1px solid rgba(0,212,255,0.2); border-radius:10px;">
-          <div style="display:flex; justify-content:space-between; align-items:center; font-size:0.75em; margin-bottom:6px;">
-            <span id="cwDownloadStatusText" style="color:var(--text,#e4e4ef); font-weight:600;">Téléchargement du modèle IA...</span>
-            <span id="cwDownloadPercent" style="color:var(--cyan,#00d4ff); font-weight:700;">0%</span>
-          </div>
-          <div style="background:rgba(255,255,255,0.08); border-radius:8px; height:8px; overflow:hidden;">
-            <div id="cwDownloadBar" style="width:0%; height:100%; background:linear-gradient(90deg, var(--cyan,#00d4ff), #3b82f6); transition:width 0.3s ease;"></div>
-          </div>
-          <div style="display:flex; justify-content:space-between; font-size:0.68em; color:var(--text-muted,#88889a); margin-top:6px;">
-            <span id="cwDownloadBytes">0 Mo / 2048 Mo</span>
-            <span>Hugging Face (sécurisé)</span>
-          </div>
-          <div id="cwDownloadETA" style="font-size:0.72em; color:var(--cyan,#00d4ff); margin-top:6px; display:none;">Calcul du temps restant...</div>
-          <div style="margin-top:10px; display:flex; justify-content:flex-end;">
-            <button class="cw-btn" id="cwCancelDownloadBtn" style="padding:4px 10px; font-size:0.75em; background:rgba(239,68,68,0.15); border:1px solid rgba(239,68,68,0.4); color:#ef4444; cursor:pointer;" onclick="window._cwCancelDownloadLLM()">✕ Annuler le téléchargement</button>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- SECTION 2 : COMMANDES RAPIDES -->
-    <div class="cw-section">
-      <div class="cw-section-header">
-        <span class="cw-section-icon">⚡</span>
-        <span class="cw-section-title">Commandes rapides — Ce PC</span>
+        <span class="cw-section-icon cw-svg-icon">${svgZap}</span>
+        <span class="cw-section-title">Commandes rapides &amp; Agent</span>
       </div>
       <div class="cw-section-body">
         <div class="cw-quick-grid">
           <button class="cw-quick-btn" onclick="window._cwQuickCmd('screenshot')">
-            <span class="cw-quick-icon">📸</span>
+            <span class="cw-quick-icon">${svgCam}</span>
             <span>Capture d'écran</span>
           </button>
           <button class="cw-quick-btn" onclick="window._cwQuickCmd('sysinfo')">
-            <span class="cw-quick-icon">💻</span>
+            <span class="cw-quick-icon">${svgMonitor}</span>
             <span>Infos système</span>
           </button>
           <button class="cw-quick-btn" onclick="window._cwQuickCmd('open_explorer')">
-            <span class="cw-quick-icon">📁</span>
+            <span class="cw-quick-icon">${svgFolder}</span>
             <span>Explorateur</span>
           </button>
         </div>
         <div class="cw-agentic-box">
-          <div class="cw-agentic-label">Tâche IA libre (LLM local)</div>
-          <textarea id="cwAgenticPrompt" class="cw-textarea" placeholder="Ex: Crée un fichier test.txt sur le Bureau et mets-y 'Bonjour'..." rows="3"></textarea>
-          <button class="cw-btn cw-btn-primary cw-btn-full" onclick="window._cwRunAgenticTask()">🤖 Exécuter avec le LLM</button>
+          <div class="cw-agentic-label">Exécuter une instruction sur ce PC</div>
+          <textarea id="cwAgenticPrompt" class="cw-textarea" placeholder="Ex : Crée un rapport sur le Bureau ou vérifie l'espace disque..." rows="2"></textarea>
+          <button class="cw-btn cw-btn-primary cw-btn-full" onclick="window._cwRunAgenticTask()">Exécuter avec EVA Local</button>
           <div id="cwAgenticStatus" class="cw-agentic-status" style="display:none"></div>
         </div>
       </div>
     </div>
 
-    <!-- SECTION 3 : APPAREILS CONNECTÉS (collapsable) -->
-    <div class="cw-section cw-collapsable" id="cwDevicesSection">
-      <div class="cw-section-header cw-collapsable-header" onclick="window._cwToggleDevices()">
-        <span class="cw-section-icon">🖥️</span>
-        <span class="cw-section-title">Appareils connectés</span>
-        <div class="cw-stat-badges">
-          <span class="cw-stat-badge online"><span id="cwStatOnline">0</span> en ligne</span>
-          <span class="cw-stat-badge offline"><span id="cwStatOffline">0</span> hors ligne</span>
+    <div class="cw-pc-bottom">
+      <!-- SECTION 3 : APPAREILS CONNECTÉS -->
+      <div class="cw-section" id="cwDevicesSection">
+        <div class="cw-section-header" onclick="window._cwToggleDevices()" style="cursor:pointer;">
+          <span class="cw-section-icon cw-svg-icon">${svgMonitor}</span>
+          <span class="cw-section-title">Appareils synchronisés</span>
+          <div class="cw-stat-badges">
+            <span class="cw-stat-badge online"><span id="cwStatOnline">0</span> en ligne</span>
+            <span class="cw-stat-badge offline"><span id="cwStatOffline">0</span> hors ligne</span>
+          </div>
+          <span id="cwDevicesChevron" class="cw-chevron">▾</span>
         </div>
-        <span id="cwDevicesChevron" class="cw-chevron">▼</span>
-      </div>
-      <div class="cw-section-body" id="cwDevicesBody" style="display:none">
-        <div style="display:flex;justify-content:flex-end;margin-bottom:8px;">
-          <button class="cw-btn cw-btn-danger" style="font-size:0.72em;padding:5px 10px;" onclick="window._cwPurgeOfflineDevices()">🧹 Purger appareils hors ligne</button>
+        <div class="cw-section-body" id="cwDevicesBody">
+          <div style="display:flex;justify-content:flex-end;margin-bottom:8px;">
+            <button class="cw-btn cw-btn-danger" style="font-size:0.72em;padding:5px 10px;" onclick="window._cwPurgeOfflineDevices()">Purger hors ligne</button>
+          </div>
+          <div id="cwDeviceListInner"><div class="cw-empty"><div class="cw-spinner"></div>Chargement…</div></div>
         </div>
-        <div id="cwDeviceListInner"><div class="cw-empty"><div class="cw-spinner"></div>Chargement…</div></div>
       </div>
-    </div>
 
-    <!-- SECTION 4 : ACTIVITÉ RÉCENTE -->
-    <div class="cw-section">
-      <div class="cw-section-header">
-        <span class="cw-section-icon">📋</span>
-        <span class="cw-section-title">Activité récente</span>
-      </div>
-      <div class="cw-section-body">
-        <div id="cwActivityList"><div class="cw-empty">Aucune commande récente</div></div>
+      <!-- SECTION 4 : ACTIVITÉ RÉCENTE -->
+      <div class="cw-section">
+        <div class="cw-section-header">
+          <span class="cw-section-icon cw-svg-icon">${svgList}</span>
+          <span class="cw-section-title">Journal d'activité</span>
+        </div>
+        <div class="cw-section-body">
+          <div id="cwActivityList"><div class="cw-empty">Aucune commande récente</div></div>
+        </div>
       </div>
     </div>
   `;

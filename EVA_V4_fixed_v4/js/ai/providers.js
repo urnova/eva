@@ -85,8 +85,11 @@ async function _getOrCreateWebLLMEngine(modelId, label, opts = {}) {
         if (hit && hit.model_id) resolvedId = hit.model_id;
       }
 
-      // Toujours activer useIndexedDBCache: true pour éviter "Cache.add() encountered a network error"
-      const appConfig = Object.assign({}, prebuilt, { useIndexedDBCache: true });
+      // IMPORTANT (@mlc-ai/web-llm >= 0.2.72): cacheBackend: 'indexeddb' évite CacheStorage.add() (CORS/opaque/quota)
+      const appConfig = Object.assign({}, prebuilt, {
+        cacheBackend: 'indexeddb',
+        useIndexedDBCache: true
+      });
 
       const engine = await CreateMLCEngine(resolvedId, {
         appConfig,
@@ -102,8 +105,8 @@ async function _getOrCreateWebLLMEngine(modelId, label, opts = {}) {
     } catch (error) {
       if (window.hideQwenDownloadModal) window.hideQwenDownloadModal();
       const rawMsg = (error && error.message) ? error.message : String(error || '');
-      if (/Cache\.add|CacheStorage|network error/i.test(rawMsg)) {
-        throw new Error('Impossible de télécharger ce modèle WebGPU dans le cache du navigateur (CORS/réseau). Essayez EVA Rapide (1B) ou basculez sur Google Gemini / Pollinations.');
+      if (/Cache\.add|CacheStorage/i.test(rawMsg)) {
+        throw new Error('Cache navigateur bloqué pour WebLLM (' + rawMsg + '). Essayez EVA Rapide (1B) ou basculez sur Google Gemini / Pollinations.');
       }
       throw error;
     } finally {
@@ -161,6 +164,31 @@ class QwenProvider {
       }
       if (typeof navigator !== 'undefined' && navigator.onLine === false) {
         throw new Error('Modèle local PC non encore téléchargé. Téléchargez-le une fois en ligne dans Paramètres → IA.');
+      }
+      if (!silent && window.eva.system.llmDownload) {
+        if (window.showQwenDownloadModal) window.showQwenDownloadModal('EVA / Qwen 3B (GPU PC)');
+        const offProg = window.eva.onLLMDownloadProgress?.(d => {
+          if (d && typeof d.progress === 'number' && window.updateQwenDownloadProgress) {
+            window.updateQwenDownloadProgress({
+              progress: d.progress / 100,
+              text: `Téléchargement modèle PC (${Math.round((d.downloadedBytes||0)/1048576)} / ${Math.round((d.totalBytes||2097152000)/1048576)} Mo)…`
+            }, 'Modèle local PC');
+          }
+        });
+        try {
+          const dl = await window.eva.system.llmDownload();
+          if (dl && dl.success) {
+            await window.eva.system.llmStart?.().catch(() => {});
+            this._useNativePC = true;
+            this.ready = true;
+            if (window.hideQwenDownloadModal) window.hideQwenDownloadModal('Modèle local PC');
+            return;
+          }
+          throw new Error((dl && dl.error) || 'Téléchargement modèle PC interrompu.');
+        } finally {
+          if (window.hideQwenDownloadModal) window.hideQwenDownloadModal('Modèle local PC');
+          if (typeof offProg === 'function') offProg();
+        }
       }
       throw new Error('Modèle local PC (Qwen/EVA 3B) non téléchargé. Lancez le téléchargement dans Paramètres → IA.');
     }

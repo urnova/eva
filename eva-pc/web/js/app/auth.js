@@ -359,40 +359,33 @@ function renderUserUI(p) {
     var variants = name ? [
       period + ' ' + name,
       'Prêt à avancer, ' + name + ' ?',
-      'Content de vous retrouver, ' + name,
-      'Que préparons-nous, ' + name + ' ?',
-      period + ' ' + name + ' — EVA est prête'
+      'Ravi de vous retrouver, ' + name,
+      'Sur quoi travaillons-nous, ' + name + ' ?',
+      'Session prête, ' + name,
+      period + ', ' + name
     ] : [
-      period + ' !',
+      period,
       'Que préparons-nous ?',
-      'EVA est prête'
+      'Session prête'
     ];
-    window._evaWelcomeIdx = ((window._evaWelcomeIdx || 0) + 1) % variants.length;
+    var lastIdx = -1;
+    try { lastIdx = parseInt(localStorage.getItem('eva_welcome_last_idx') || '-1', 10); } catch(_) {}
+    var idx = Math.floor(Math.random() * variants.length);
+    if (variants.length > 1 && idx === lastIdx) idx = (idx + 1) % variants.length;
+    try { localStorage.setItem('eva_welcome_last_idx', String(idx)); } catch(_) {}
     var wEl = document.getElementById('welcomeGreeting');
-    if (wEl) wEl.textContent = variants[window._evaWelcomeIdx];
+    if (wEl) wEl.textContent = variants[idx];
 
-    var now = new Date();
-    var dateStr = now.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
-    var subEl = document.getElementById('welcomeSub');
-    if (subEl) subEl.textContent = dateStr.charAt(0).toUpperCase() + dateStr.slice(1) + ' · Assistant IA personnel';
-
-    var metaRow = document.getElementById('welcomeMetaRow');
-    if (metaRow) {
-      var prov = (window.S && window.S.config && (window.S.config.aiProvider || window.S.config.provider)) || 'pollinations';
-      var provNames = { eva: 'EVA Local', qwen: 'Qwen Local GPU', gemini: 'Google Gemini', openai: 'OpenAI', claude: 'Claude', groq: 'Groq', deepseek: 'DeepSeek', pollinations: 'EVA Cloud', ollama: 'Ollama', lmstudio: 'LM Studio', puter: 'Puter AI' };
-      var provLabel = provNames[prov] || prov.toUpperCase();
-      var netStr = (typeof navigator !== 'undefined' && navigator.onLine === false) ? 'Hors-ligne' : (window.eva?.isElectron ? 'Application PC' : 'Web connecté');
-      var evCount = (window.S && Array.isArray(window.S.events)) ? window.S.events.length : null;
-      var pills = [
-        '<span class="welcome-meta-pill"><span class="wmp-dot"></span>' + esc(provLabel) + '</span>',
-        '<span class="welcome-meta-pill">' + esc(netStr) + '</span>'
-      ];
-      if (evCount !== null && evCount > 0) {
-        pills.push('<span class="welcome-meta-pill" onclick="setView(\'calendar\')" style="cursor:pointer;">📅 ' + evCount + ' événement' + (evCount > 1 ? 's' : '') + '</span>');
-      } else {
-        pills.push('<span class="welcome-meta-pill" onclick="if(window.openLiveMode)openLiveMode()" style="cursor:pointer;">🎙️ Mode Live vocal</span>');
-      }
-      metaRow.innerHTML = pills.join('');
+    function _updateClock() {
+      var now = new Date();
+      var dateStr = now.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+      var timeStr = now.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+      var subEl = document.getElementById('welcomeSub');
+      if (subEl) subEl.textContent = dateStr.charAt(0).toUpperCase() + dateStr.slice(1) + '  ·  ' + timeStr;
+    }
+    _updateClock();
+    if (!window._evaWelcomeClockTimer) {
+      window._evaWelcomeClockTimer = setInterval(_updateClock, 15000);
     }
   };
   window.renderDynamicWelcome(p);

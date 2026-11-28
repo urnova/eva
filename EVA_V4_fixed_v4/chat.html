@@ -332,12 +332,31 @@
 
     <!-- View: Chat -->
     <div class="view active" id="viewChat">
-      <div class="chat-bg-watermark" aria-hidden="true"></div>
+      <div class="chat-bg-watermark" aria-hidden="true">
+        <svg class="eva-watermark-svg" viewBox="0 0 360 110" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <defs>
+            <linearGradient id="evaWmGrad" x1="0" y1="0" x2="360" y2="110" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#00d4ff"/>
+              <stop offset="55%" stop-color="#7b8bf5"/>
+              <stop offset="100%" stop-color="#b794f6"/>
+            </linearGradient>
+          </defs>
+          <!-- E -->
+          <path d="M22 18 H94 L82 32 H22 Z" fill="url(#evaWmGrad)"/>
+          <path d="M22 48 H84 L74 62 H22 Z" fill="url(#evaWmGrad)"/>
+          <path d="M34 78 H94 V92 H22 Z" fill="url(#evaWmGrad)"/>
+          <!-- V + slash -->
+          <path d="M118 18 H136 L176 92 H158 Z" fill="url(#evaWmGrad)"/>
+          <path d="M226 10 L118 82 L126 70 L214 14 Z" fill="url(#evaWmGrad)"/>
+          <path d="M174 92 L214 18 H196 L165 76 Z" fill="url(#evaWmGrad)"/>
+          <!-- A -->
+          <path d="M242 92 L276 18 H296 L332 92 H313 L286 34 L260 92 Z" fill="url(#evaWmGrad)"/>
+        </svg>
+      </div>
       <div class="messages-area" id="messagesArea">
         <div class="chat-welcome" id="chatWelcome">
           <div class="welcome-title" id="welcomeGreeting">Bonjour !</div>
-          <div class="welcome-sub" id="welcomeSub">Votre assistant est prêt.</div>
-          <div class="welcome-meta-row" id="welcomeMetaRow"></div>
+          <div class="welcome-sub" id="welcomeSub"></div>
         </div>
         <div id="messagesList"></div>
       </div>
@@ -507,7 +526,8 @@
           <div class="view-sub">Agenda E.V.A natif &amp; synchronisation Google Agenda</div>
         </div>
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-          <button class="btn btn-secondary cal-gws-btn" id="calGoogleSyncBtn">🔗 Connecter Google Agenda</button>
+          <select id="calAccountSelect" class="cw-select" style="display:none;max-width:195px;" onchange="if(window._calSwitchAccount)window._calSwitchAccount(this.value)"></select>
+          <button class="btn btn-secondary cal-gws-btn" id="calGoogleSyncBtn">Google Agenda</button>
           <button class="btn btn-primary" id="newEventBtn">+ Événement</button>
         </div>
       </div>
@@ -556,12 +576,12 @@
         <div class="cal-bento">
           <div class="card cal-card" style="padding:16px 18px">
             <div class="cal-header">
-              <button class="cal-nav" id="calPrevBtn">◀</button>
+              <button class="cal-nav" id="calPrevBtn" aria-label="Mois précédent"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg></button>
               <div style="display:flex;align-items:center;gap:10px">
                 <span class="cal-month-year" id="calMonthYear">Mars 2026</span>
                 <button class="cal-today-btn" onclick="goToday()">Aujourd'hui</button>
               </div>
-              <button class="cal-nav" id="calNextBtn">▶</button>
+              <button class="cal-nav" id="calNextBtn" aria-label="Mois suivant"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg></button>
             </div>
             <div class="cal-grid" style="margin-top:8px">
               <div class="cal-day-label">LUN</div><div class="cal-day-label">MAR</div>

@@ -1,5 +1,5 @@
 /* EVA V4 PWA Service Worker — Shell, Fonts & Offline Support */
-const CACHE_NAME = 'eva-v4-pwa-v2';
+const CACHE_NAME = 'eva-v4-pwa-v4';
 const CORE_ASSETS = [
   '/chat',
   '/chat.html',
@@ -8,7 +8,6 @@ const CORE_ASSETS = [
   '/assets/styles/chat.css',
   '/assets/styles/cloudworks.css',
   '/assets/images/eva-logo.png',
-  '/assets/images/eva-logo.svg',
   '/assets/images/eva-icon.png'
 ];
 
@@ -31,8 +30,8 @@ self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
   const url = req.url || '';
-  // Never intercept Firebase, OpenAI, Gemini, Google APIs or Pollinations API calls
-  if (/googleapis\.com|firebaseio\.com|pollinations\.ai|duckduckgo\.com|wikipedia\.org/i.test(url)) return;
+  // Never intercept APIs or HuggingFace/GitHub model weights
+  if (/googleapis\.com|firebaseio\.com|pollinations\.ai|duckduckgo\.com|wikipedia\.org|huggingface\.co|xethub\.hf\.co|raw\.githubusercontent\.com/i.test(url)) return;
 
   // Cache-first for local fonts, images & WebLLM ESM CDN
   if (/\/assets\/fonts\/|esm\.run\/@mlc-ai\/web-llm|cdn\.jsdelivr\.net\/npm\/@mlc-ai\/web-llm/i.test(url)) {
