@@ -1,24 +1,24 @@
-/* ═══ LOCAL MODEL BACKGROUND PROGRESS PILL (NON-BLOCKING) ═══ */
+/* ═══ LOCAL MODEL BACKGROUND PROGRESS PILL (SLEEK V4 NON-BLOCKING) ═══ */
 function _ensureLocalPill() {
   var pill = document.getElementById('evaLocalModelPill');
   if (pill) return pill;
   pill = document.createElement('div');
   pill.id = 'evaLocalModelPill';
-  pill.style.cssText = 'position:fixed;right:20px;bottom:84px;z-index:9990;width:320px;max-width:calc(100vw - 32px);' +
-    'background:rgba(13,13,20,0.94);backdrop-filter:blur(16px);border:1px solid rgba(0,212,255,0.35);' +
-    'border-radius:14px;padding:12px 14px;box-shadow:0 12px 32px rgba(0,0,0,0.55);color:#e8eaf6;' +
-    'font-family:"Inter","Segoe UI",sans-serif;transition:opacity 0.25s ease,transform 0.25s ease;';
+  pill.className = 'eva-local-pill';
   pill.innerHTML =
-    '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;">' +
-      '<div style="display:flex;align-items:center;gap:8px;">' +
-        '<span style="width:8px;height:8px;border-radius:50%;background:linear-gradient(135deg,#00d4ff,#8b5cf6);box-shadow:0 0 8px #00d4ff;"></span>' +
-        '<span id="evaLocalPillTitle" style="font-size:11.5px;font-weight:700;letter-spacing:0.5px;color:#00d4ff;">MODÈLE LOCAL E.V.A</span>' +
+    '<div class="eva-local-pill-top">' +
+      '<div class="eva-local-pill-id">' +
+        '<span class="eva-local-pill-orb"></span>' +
+        '<span id="evaLocalPillTitle" class="eva-local-pill-title">MODÈLE LOCAL E.V.A</span>' +
       '</div>' +
-      '<span id="evaLocalPillPct" style="font-size:11px;font-weight:700;color:#a78bfa;">0%</span>' +
+      '<div style="display:flex;align-items:center;gap:8px;">' +
+        '<span id="evaLocalPillPct" class="eva-local-pill-pct">0%</span>' +
+        '<button type="button" class="eva-local-pill-min" title="Masquer en arrière-plan" onclick="var p=document.getElementById(\'evaLocalModelPill\');if(p)p.style.display=\'none\';">✕</button>' +
+      '</div>' +
     '</div>' +
-    '<div id="evaLocalPillSub" style="font-size:12px;color:#94a3b8;line-height:1.35;margin-bottom:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Préparation en arrière-plan…</div>' +
-    '<div style="height:5px;background:rgba(255,255,255,0.08);border-radius:99px;overflow:hidden;">' +
-      '<div id="evaLocalPillBar" style="height:100%;width:0%;background:linear-gradient(90deg,#00d4ff,#8b5cf6);transition:width 0.2s ease;"></div>' +
+    '<div id="evaLocalPillSub" class="eva-local-pill-sub">Préparation en arrière-plan…</div>' +
+    '<div class="eva-local-pill-track">' +
+      '<div id="evaLocalPillBar" class="eva-local-pill-bar"></div>' +
     '</div>';
   document.body.appendChild(pill);
   return pill;

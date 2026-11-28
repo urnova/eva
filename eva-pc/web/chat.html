@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>E.V.A — Assistant</title>
 <script>
 (function(){document.documentElement.setAttribute('data-theme','dark');})();
@@ -124,6 +124,10 @@
         <svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
         Chat
       </div>
+      <div class="nav-item" id="navVoiceChat" onclick="if(window.closeSidebar)closeSidebar();if(window.openLiveMode)openLiveMode();">
+        <svg viewBox="0 0 24 24"><path d="M2 10v3"/><path d="M6 6v11"/><path d="M10 3v18"/><path d="M14 8v7"/><path d="M18 5v13"/><path d="M22 10v3"/></svg>
+        Chat vocal Live
+      </div>
       <div class="nav-item" data-view="notes">
         <svg viewBox="0 0 24 24"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/></svg>
         Notes
@@ -172,10 +176,13 @@
     </div>
 
     <div class="conv-section">
-      <button class="new-conv-v4" id="newConvBtn" title="Nouvelle conversation" aria-label="Nouvelle conversation">
-        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-        <span>Nouvelle conversation</span>
-      </button>
+      <div class="conv-header">
+        <span class="conv-label">Conversations</span>
+        <button type="button" class="new-conv-mini" id="newConvBtn" title="Nouvelle conversation" aria-label="Nouvelle conversation">
+          <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          <span>Nouveau</span>
+        </button>
+      </div>
       <div class="conv-tabs" id="convTabs">
         <button type="button" class="conv-tab active" id="convTabChat" onclick="setConvTab('chat')">Chats <span class="conv-tab-count" id="convTabChatCount">0</span></button>
         <button type="button" class="conv-tab" id="convTabVoice" onclick="setConvTab('voice')">Vocal <span class="conv-tab-count" id="convTabVoiceCount">0</span></button>
@@ -191,7 +198,7 @@
         <div class="user-name" id="userNameText">Chargement...</div>
         <div class="user-role" id="userBadgeText">👤 Utilisateur</div>
       </div>
-      <div class="user-card-gear"><svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="21" x2="14" y1="4" y2="4"/><line x1="10" x2="3" y1="4" y2="4"/><line x1="21" x2="12" y1="12" y2="12"/><line x1="8" x2="3" y1="12" y2="12"/><line x1="21" x2="16" y1="20" y2="20"/><line x1="12" x2="3" y1="20" y2="20"/><line x1="14" x2="14" y1="2" y2="6"/><line x1="8" x2="8" y1="10" y2="14"/><line x1="16" x2="16" y1="18" y2="22"/></svg></div>
+      <button type="button" class="user-card-gear" id="userCardGearBtn" title="Ouvrir les paramètres" onclick="event.stopPropagation();document.getElementById('userCard')?.classList.remove('open');if(window.closeSidebar)closeSidebar();if(window.openSettings)openSettings('profile');"><svg viewBox="0 0 24 24" width="15" height="15" stroke="currentColor" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="21" x2="14" y1="4" y2="4"/><line x1="10" x2="3" y1="4" y2="4"/><line x1="21" x2="12" y1="12" y2="12"/><line x1="8" x2="3" y1="12" y2="12"/><line x1="21" x2="16" y1="20" y2="20"/><line x1="12" x2="3" y1="20" y2="20"/><line x1="14" x2="14" y1="2" y2="6"/><line x1="8" x2="8" y1="10" y2="14"/><line x1="16" x2="16" y1="18" y2="22"/></svg></button>
       <div class="user-menu">
         <button class="menu-item" id="settingsMenuBtn">
           <svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="21" x2="14" y1="4" y2="4"/><line x1="10" x2="3" y1="4" y2="4"/><line x1="21" x2="12" y1="12" y2="12"/><line x1="8" x2="3" y1="12" y2="12"/><line x1="21" x2="16" y1="20" y2="20"/><line x1="12" x2="3" y1="20" y2="20"/><line x1="14" x2="14" y1="2" y2="6"/><line x1="8" x2="8" y1="10" y2="14"/><line x1="16" x2="16" y1="18" y2="22"/></svg>
@@ -404,18 +411,10 @@
 
     <!-- View: Chat -->
     <div class="view active" id="viewChat">
+      <div class="chat-bg-watermark" aria-hidden="true"></div>
       <div class="messages-area" id="messagesArea">
         <div class="chat-welcome" id="chatWelcome">
-          <div class="welcome-orb"><img src="/assets/images/eva-logo.png" alt="EVA"></div>
           <div class="welcome-title" id="welcomeGreeting">Bonjour !</div>
-          <div class="welcome-sub">Votre assistante virtuelle intelligente. Posez une question, créez une alarme, prenez une note...</div>
-          <div class="prompt-chips">
-            <div class="prompt-chip" data-prompt="Bonjour Eva ! Présente-toi en quelques mots.">👋 Présente-toi Eva</div>
-            <div class="prompt-chip" data-prompt="Quelles sont tes fonctionnalités principales ?">⚡ Tes fonctionnalités</div>
-            <div class="prompt-chip" data-prompt="Aide-moi à organiser ma journée de demain.">📅 Organiser ma journée</div>
-            <div class="prompt-chip" data-prompt="Raconte-moi quelque chose d'intéressant.">✨ Surprends-moi</div>
-            <div class="prompt-chip" data-prompt="Dis-moi ce que tu sais sur moi.">🧠 Ce que tu sais sur moi</div>
-          </div>
         </div>
         <div id="messagesList"></div>
       </div>
@@ -452,14 +451,38 @@
                   <button class="tone-option" data-tone="trading" data-icon="📈" data-label="Trading" onclick="selectTone(this)" role="menuitem"><span class="tone-opt-icon">📈</span><span class="tone-opt-label">Trading</span></button>
                 </div>
               </div>
-              <button type="button" class="input-pill-toggle" id="deepSearchBtn" title="Activer l'agent Recherche approfondie multi-sources">
-                <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
-                <span>Recherche approfondie</span>
-              </button>
-              <button type="button" class="input-pill-toggle live-btn" id="liveModeBtn" title="Démarrer une session vocale Live mains libres">
-                <svg viewBox="0 0 24 24"><path d="M2 10v3"/><path d="M6 6v11"/><path d="M10 3v18"/><path d="M14 8v7"/><path d="M18 5v13"/><path d="M22 10v3"/></svg>
-                <span>Live</span>
-              </button>
+              <div class="tone-select-wrap" id="chatToolsWrap">
+                <button type="button" class="input-pill-toggle" id="chatToolsBtn" title="Outils & modes (Recherche, Wake Word, Médias...)" onclick="toggleChatToolsMenu(event)">
+                  <svg viewBox="0 0 24 24"><line x1="21" x2="14" y1="4" y2="4"/><line x1="10" x2="3" y1="4" y2="4"/><line x1="21" x2="12" y1="12" y2="12"/><line x1="8" x2="3" y1="12" y2="12"/><line x1="21" x2="16" y1="20" y2="20"/><line x1="12" x2="3" y1="20" y2="20"/><line x1="14" x2="14" y1="2" y2="6"/><line x1="8" x2="8" y1="10" y2="14"/><line x1="16" x2="16" y1="18" y2="22"/></svg>
+                  <span id="chatToolsActiveDot" class="tools-active-dot" style="display:none;"></span>
+                </button>
+                <div class="tone-dropdown chat-tools-menu" id="chatToolsMenu" role="menu">
+                  <button type="button" class="tone-option" id="deepSearchBtn" onclick="toggleDeepSearchOption()">
+                    <span class="tone-opt-icon">🔍</span>
+                    <span class="tone-opt-label">Recherche approfondie</span>
+                    <span class="tool-state-pill" id="deepSearchState">Off</span>
+                  </button>
+                  <button type="button" class="tone-option" id="toolMediaBtn" onclick="toggleMediaGenOption()">
+                    <span class="tone-opt-icon">🎨</span>
+                    <span class="tone-opt-label">Génération média</span>
+                    <span class="tool-state-pill" id="mediaGenState">Off</span>
+                  </button>
+                  <button type="button" class="tone-option" id="toolTtsBtn" onclick="document.getElementById('ttsBtn')?.click();syncChatToolsUI()">
+                    <span class="tone-opt-icon">🔊</span>
+                    <span class="tone-opt-label">Voix (TTS)</span>
+                    <span class="tool-state-pill" id="toolTtsState">On</span>
+                  </button>
+                  <button type="button" class="tone-option" id="toolWakeBtn" onclick="document.getElementById('wakeWordBtn')?.click();syncChatToolsUI()">
+                    <span class="tone-opt-icon">🎤</span>
+                    <span class="tone-opt-label">Hey EVA (micro continu)</span>
+                    <span class="tool-state-pill" id="toolWakeState">Off</span>
+                  </button>
+                  <button type="button" class="tone-option" onclick="closeChatToolsMenu();if(window.openSettings)openSettings('connectors')">
+                    <span class="tone-opt-icon">🔌</span>
+                    <span class="tone-opt-label">Connecteurs &amp; MCP</span>
+                  </button>
+                </div>
+              </div>
             </div>
             <div class="input-tools-right">
               <div class="tone-select-wrap" id="convModelWrap">
@@ -471,6 +494,10 @@
                 <div class="tone-dropdown model-dropdown" id="modelDropdown" role="menu"></div>
                 <select id="convModelSelect" style="display:none;" onchange="changeConvModel(this.value)"></select>
               </div>
+              <button type="button" class="input-pill-toggle live-btn" id="liveModeBtn" title="Conversation vocale Live mains libres">
+                <svg viewBox="0 0 24 24"><path d="M2 10v3"/><path d="M6 6v11"/><path d="M10 3v18"/><path d="M14 8v7"/><path d="M18 5v13"/><path d="M22 10v3"/></svg>
+                <span>Live</span>
+              </button>
               <button class="input-btn" id="micBtn" title="Message vocal">
                 <svg viewBox="0 0 24 24"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
                 <span class="mic-bars" aria-hidden="true"><span></span><span></span><span></span><span></span></span>
@@ -1181,6 +1208,7 @@
 <script src="/js/app/reports.js"></script>
 <script src="/js/app/advanced.js"></script>
 <script src="/js/app/experimental.js"></script>
+<script src="/js/app/pwa.js"></script>
 
 <!-- File Viewer Overlay -->
 <div id="fileViewerOverlay" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.85);backdrop-filter:blur(5px);z-index:999999;align-items:center;justify-content:center;flex-direction:column;opacity:0;transition:opacity 0.2s;">

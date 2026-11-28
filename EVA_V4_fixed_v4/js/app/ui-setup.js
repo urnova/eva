@@ -65,14 +65,56 @@ function setupUI() {
       if (ep) { S.evaOpen = !S.evaOpen; ep.classList.toggle('collapsed', !S.evaOpen); }
     });
   }
-  var deepBtn = document.getElementById('deepSearchBtn');
-  if (deepBtn) {
-    deepBtn.addEventListener('click', function() {
-      window._evaDeepSearch = !window._evaDeepSearch;
-      this.classList.toggle('active', !!window._evaDeepSearch);
-      toast(window._evaDeepSearch ? '🔍 Recherche approfondie activée pour ce chat' : 'Recherche approfondie désactivée', 'info');
-    });
-  }
+  window.syncChatToolsUI = function() {
+    var dsBtn = document.getElementById('deepSearchBtn');
+    var dsSt = document.getElementById('deepSearchState');
+    var mSt = document.getElementById('mediaGenState');
+    var tSt = document.getElementById('toolTtsState');
+    var wSt = document.getElementById('toolWakeState');
+    var dot = document.getElementById('chatToolsActiveDot');
+    var deepOn = !!window._evaDeepSearch;
+    var mediaOn = !!(window.S && window.S.config && window.S.config.mediaEnabled === true);
+    var ttsOn = !!(window.S && window.S.ttsOn);
+    var wakeOn = !!(window.S && window.S.wakeWordOn);
+    if (dsBtn) dsBtn.classList.toggle('active', deepOn);
+    if (dsSt) { dsSt.textContent = deepOn ? 'On' : 'Off'; dsSt.classList.toggle('on', deepOn); }
+    if (mSt) { mSt.textContent = mediaOn ? 'On' : 'Off'; mSt.classList.toggle('on', mediaOn); }
+    if (tSt) { tSt.textContent = ttsOn ? 'On' : 'Off'; tSt.classList.toggle('on', ttsOn); }
+    if (wSt) { wSt.textContent = wakeOn ? 'On' : 'Off'; wSt.classList.toggle('on', wakeOn); }
+    if (dot) dot.style.display = (deepOn || mediaOn) ? 'inline-block' : 'none';
+  };
+  window.closeChatToolsMenu = function() {
+    var m = document.getElementById('chatToolsMenu');
+    var b = document.getElementById('chatToolsBtn');
+    if (m) m.classList.remove('open');
+    if (b) b.classList.remove('active');
+  };
+  window.toggleChatToolsMenu = function(e) {
+    if (e) e.stopPropagation();
+    closeToneMenu();
+    var m = document.getElementById('chatToolsMenu');
+    var b = document.getElementById('chatToolsBtn');
+    if (!m) return;
+    var open = m.classList.contains('open');
+    window.syncChatToolsUI();
+    m.classList.toggle('open', !open);
+    if (b) b.classList.toggle('active', !open);
+  };
+  window.toggleDeepSearchOption = function() {
+    window._evaDeepSearch = !window._evaDeepSearch;
+    window.syncChatToolsUI();
+    toast(window._evaDeepSearch ? '🔍 Recherche approfondie activée' : 'Recherche approfondie désactivée', 'info');
+  };
+  window.toggleMediaGenOption = function() {
+    if (!window.S) return;
+    if (!window.S.config) window.S.config = {};
+    window.S.config.mediaEnabled = !(window.S.config.mediaEnabled === true);
+    if (typeof saveCfg === 'function') saveCfg();
+    window.syncChatToolsUI();
+    toast(window.S.config.mediaEnabled ? '🎨 Génération média activée' : 'Génération média désactivée', 'info');
+  };
+  setTimeout(window.syncChatToolsUI, 100);
+
   var liveBtn = document.getElementById('liveModeBtn');
   if (liveBtn) {
     liveBtn.addEventListener('click', function() {
@@ -83,7 +125,10 @@ function setupUI() {
 
   // Nav
   document.querySelectorAll('.nav-item[data-view]').forEach(function(el) {
-    el.addEventListener('click', function() { setView(this.dataset.view); });
+    el.addEventListener('click', function() {
+      setView(this.dataset.view);
+      if (window.innerWidth <= 820) closeSidebar();
+    });
   });
 
   // New conv
@@ -144,6 +189,8 @@ function setupUI() {
   document.addEventListener('click', function(e) {
     var wrap = document.getElementById('toneSelectWrap');
     if (wrap && !wrap.contains(e.target)) closeToneMenu();
+    var toolsWrap = document.getElementById('chatToolsWrap');
+    if (toolsWrap && !toolsWrap.contains(e.target) && window.closeChatToolsMenu) closeChatToolsMenu();
     /* Fermer le dropdown modèle si clic ailleurs */
     var modelWrap = document.getElementById('convModelWrap');
     if (modelWrap && !modelWrap.contains(e.target)) {
@@ -157,6 +204,7 @@ function setupUI() {
   document.addEventListener('keydown', function(e) {
     if (e.key === 'Escape') {
       closeToneMenu();
+      if (window.closeChatToolsMenu) closeChatToolsMenu();
       var mb = document.getElementById('convModelBtn');
       var md = document.getElementById('modelDropdown');
       if (mb) { mb.classList.remove('open'); mb.setAttribute('aria-expanded','false'); }
@@ -173,8 +221,14 @@ function setupUI() {
     });
   });
 
-  // Settings (accessible uniquement via le menu utilisateur)
-  document.getElementById('settingsMenuBtn').addEventListener('click', function() { openSettings('profile'); });
+  // Settings (menu utilisateur + clic direct icône engrenage)
+  document.getElementById('settingsMenuBtn').addEventListener('click', function(e) {
+    e.stopPropagation();
+    var uc = document.getElementById('userCard');
+    if (uc) uc.classList.remove('open');
+    closeSidebar();
+    openSettings('profile');
+  });
   document.getElementById('closeSettingsBtn').addEventListener('click', closeSettings);
   document.getElementById('settingsModal').addEventListener('click', function(e) {
     if (e.target === this) closeSettings();

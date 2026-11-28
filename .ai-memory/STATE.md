@@ -1,6 +1,13 @@
 ﻿# STATE — E.V.A Multiplateforme
 
-- **Phase actuelle** : **V4.1 / D2.1 publiée** (`eva-pc` **v5.6.37** compilée et publiée sur GitHub Releases + miroir complet `EVA_V4_fixed_v4/` prêt pour `origin/main` / Vercel).
+- **Phase actuelle** : **V4.2 publiée** (`eva-pc` **v5.6.38** compilée et publiée sur GitHub Releases + miroir complet `EVA_V4_fixed_v4/` prêt pour `origin/main` / Vercel).
+- **Correctifs V4.2 (Settings, Watermark statique, Barre d'outils compacte, Responsive Mobile & PWA)** :
+  - Fix bouton Paramètres : `.user-card { overflow: visible !important; }` pour ne plus couper `.user-menu` + clic direct sur `.user-card-gear` (`#userCardGearBtn`) + fermeture automatique de la sidebar mobile ;
+  - Fond `#viewChat` : suppression de la bulle `.welcome-orb`, du sous-titre et des chips d'accueil au profit d'un **logo E.V.A statique en filigrane dégradé semi-transparent** (`.chat-bg-watermark`) qui reste fixe pendant le défilement de la conversation ;
+  - Sidebar affinée : en-tête `Conversations` + bouton pilule fin `+ Nouveau` (`.new-conv-mini`), onglets segmentés compacts `Chats | Vocal`, et entrée directe **`Chat vocal Live`** (`#navVoiceChat`) dans la navigation ;
+  - Barre de saisie épurée : bouton compact Outils (`#chatToolsBtn` -> popover `#chatToolsMenu` activant/désactivant Recherche approfondie, Génération média, Voix TTS, Hey EVA, Connecteurs), bouton `Live` dédié, `Modèle`, `Micro`, `Envoyer` ;
+  - Responsive mobile (`@media (max-width: 820px)`) : neutralisation du vieux `button { min-width: 44px; min-height: 44px; }` qui entassait tous les boutons, disposition mono-ligne propre et adaptative, plus carte flottante affinée pour le chargement des modèles locaux (`.eva-local-pill`) ;
+  - **PWA complète** : `EVA_V4_fixed_v4/service-worker.js`, `manifest.json` aligné `#111113`, `js/app/pwa.js` avec détection automatique du mode standalone (`html.eva-pwa`, badge `PWA`) et bannière d'installation mobile discrète (`#evaPwaInstallBar`).
 - **Sauvegarde pré-D2** :
   - Dossier local complet : `F:\code\eva\backup-pre-d2` (250 fichiers).
   - Tag Git distant : `backup-pre-d2` sur `e8b0629`.

@@ -16,20 +16,20 @@
     if (ov) return ov;
     ov = document.createElement('div');
     ov.id = 'evaLiveOverlay';
-    ov.style.cssText = 'display:none;position:fixed;inset:0;z-index:999900;background:radial-gradient(circle at 50% 35%,rgba(19,19,31,0.98),rgba(13,13,20,0.99));backdrop-filter:blur(22px);flex-direction:column;align-items:center;justify-content:center;padding:24px;color:#eef2ff;font-family:"Inter",sans-serif;';
+    ov.style.cssText = 'display:none;position:fixed;inset:0;z-index:999900;background:radial-gradient(circle at 50% 35%,rgba(24,24,28,0.98),rgba(17,17,19,0.99));backdrop-filter:blur(22px);flex-direction:column;align-items:center;justify-content:center;padding:calc(24px + env(safe-area-inset-top,0px)) 18px calc(24px + env(safe-area-inset-bottom,0px));color:#ededf2;font-family:"Inter",sans-serif;';
     ov.innerHTML =
-      '<div style="position:relative;width:180px;height:180px;display:flex;align-items:center;justify-content:center;margin-bottom:26px;">' +
-        '<div id="liveOrbRing" style="position:absolute;inset:0;border-radius:50%;border:2px solid transparent;border-top-color:#00d4ff;border-bottom-color:#8b5cf6;animation:splashSpin 3s linear infinite;"></div>' +
-        '<div id="liveOrbCore" style="width:128px;height:128px;border-radius:50%;background:radial-gradient(circle at 35% 30%,rgba(0,212,255,0.45),rgba(139,92,246,0.3) 60%,#0d0d14);border:1px solid rgba(0,212,255,0.5);box-shadow:0 0 50px rgba(0,212,255,0.3);display:flex;align-items:center;justify-content:center;">' +
-          '<img src="/assets/images/eva-logo.png" alt="EVA Live" style="width:62px;height:62px;object-fit:contain;">' +
+      '<div style="position:relative;width:160px;height:160px;display:flex;align-items:center;justify-content:center;margin-bottom:24px;">' +
+        '<div id="liveOrbRing" style="position:absolute;inset:0;border-radius:50%;border:2px solid transparent;border-top-color:#00d4ff;border-bottom-color:#b794f6;animation:splashSpin 3s linear infinite;"></div>' +
+        '<div id="liveOrbCore" style="width:118px;height:118px;border-radius:50%;background:radial-gradient(circle at 35% 30%,rgba(0,212,255,0.34),rgba(183,148,246,0.24) 60%,#111113);border:1px solid rgba(0,212,255,0.45);box-shadow:0 0 42px rgba(0,212,255,0.24);display:flex;align-items:center;justify-content:center;">' +
+          '<img src="/assets/images/eva-logo.png" alt="EVA Live" style="width:56px;height:56px;object-fit:contain;">' +
         '</div>' +
       '</div>' +
-      '<div id="liveStatusText" style="font-family:\'Orbitron\',sans-serif;font-size:1.05em;letter-spacing:2px;color:#00d4ff;margin-bottom:10px;">MODE LIVE ACTIF</div>' +
-      '<div id="liveTranscriptBox" style="max-width:560px;min-height:54px;text-align:center;font-size:0.92em;color:#cbd5e1;line-height:1.6;margin-bottom:26px;padding:0 16px;">Parlez naturellement, E.V.A vous écoute…</div>' +
-      '<div style="display:flex;gap:12px;align-items:center;">' +
-        '<button type="button" id="liveMuteBtn" style="padding:11px 20px;border-radius:999px;border:1px solid rgba(255,255,255,0.16);background:rgba(26,26,46,0.9);color:#eef2ff;font-size:0.84em;font-weight:600;cursor:pointer;">🎙️ Couper micro</button>' +
-        '<button type="button" id="liveStopSpeakBtn" style="padding:11px 20px;border-radius:999px;border:1px solid rgba(0,212,255,0.35);background:rgba(0,212,255,0.12);color:#00d4ff;font-size:0.84em;font-weight:600;cursor:pointer;">⏭️ Interrompre</button>' +
-        '<button type="button" id="liveExitBtn" style="padding:11px 22px;border-radius:999px;border:none;background:linear-gradient(135deg,#ef4444,#b91c1c);color:#fff;font-size:0.84em;font-weight:700;cursor:pointer;">✕ Quitter Live</button>' +
+      '<div id="liveStatusText" style="font-family:\'Orbitron\',sans-serif;font-size:1em;letter-spacing:2px;color:#00d4ff;margin-bottom:10px;text-align:center;">MODE LIVE ACTIF</div>' +
+      '<div id="liveTranscriptBox" style="max-width:520px;min-height:54px;text-align:center;font-size:0.9em;color:#cbd5e1;line-height:1.6;margin-bottom:26px;padding:0 12px;">Parlez naturellement, E.V.A vous écoute…</div>' +
+      '<div style="display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap;width:100%;max-width:460px;">' +
+        '<button type="button" id="liveMuteBtn" style="padding:10px 18px;border-radius:999px;border:1px solid rgba(255,255,255,0.12);background:#18181c;color:#ededf2;font-size:0.82em;font-weight:600;cursor:pointer;">🎙️ Couper micro</button>' +
+        '<button type="button" id="liveStopSpeakBtn" style="padding:10px 18px;border-radius:999px;border:1px solid rgba(0,212,255,0.32);background:rgba(0,212,255,0.1);color:#00d4ff;font-size:0.82em;font-weight:600;cursor:pointer;">⏭️ Interrompre</button>' +
+        '<button type="button" id="liveExitBtn" style="padding:10px 20px;border-radius:999px;border:none;background:linear-gradient(135deg,#ef4444,#b91c1c);color:#fff;font-size:0.82em;font-weight:700;cursor:pointer;">✕ Quitter Live</button>' +
       '</div>';
     document.body.appendChild(ov);
     ov.querySelector('#liveMuteBtn').onclick = function() {
