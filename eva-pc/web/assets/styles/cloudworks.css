@@ -1154,3 +1154,45 @@ body[data-view="cloudworks"] .eva-panel {
   .mail-grid { grid-template-columns: 1fr; }
   .mail-list { max-height: 280px; }
 }
+
+/* ═══ POLISH SAAS OBSIDIAN — CLOUDWORKS & MAIL ═══ */
+.cw-page-header {
+  background: #131317 !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
+}
+.cw-page-icon {
+  background: #1a1a20 !important;
+  border: 1px solid rgba(255, 255, 255, 0.1) !important;
+}
+.cw-page-title {
+  font-family: 'Inter', 'Segoe UI', system-ui, sans-serif !important;
+  font-weight: 700 !important;
+  letter-spacing: -0.02em !important;
+  background: none !important;
+  -webkit-text-fill-color: #f4f4f8 !important;
+  color: #f4f4f8 !important;
+}
+.cw-section-title,
+.cw-stat-val,
+.cw-add-btn {
+  font-family: 'Inter', 'Segoe UI', system-ui, sans-serif !important;
+}
+.cw-stat-card {
+  background: #18181c !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  border-radius: 14px !important;
+  box-shadow: none !important;
+}
+.cw-quick-btn {
+  background: #131317 !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  border-radius: 11px !important;
+}
+.cw-quick-btn:hover {
+  border-color: rgba(0, 212, 255, 0.35) !important;
+  background: rgba(0, 212, 255, 0.06) !important;
+}
+.cw-action-btn {
+  border-radius: 8px !important;
+  font-weight: 500 !important;
+}

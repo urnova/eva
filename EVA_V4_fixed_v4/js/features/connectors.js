@@ -528,28 +528,49 @@
     };
   }
 
-  /* ── Rendu Paramètres → Connecteurs (Architecture claire + Catalogue complet) ── */
+  /* ── Rendu Paramètres → Connecteurs (Design épuré Linear/SaaS) ── */
   function renderSettingsSection(container) {
     var st = loadState();
     var tok = getGoogleToken();
     function modePills(svc, current, allowNative) {
       var opts = allowNative
-        ? [{k:'native',l:'Agent Natif'},{k:'codemod',l:'Codemod'},{k:'mcp',l:'MCP'},{k:'off',l:'Désactivé'}]
-        : [{k:'codemod',l:'Codemod'},{k:'mcp',l:'MCP'},{k:'off',l:'Désactivé'}];
-      return '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;">' + opts.map(function(o) {
+        ? [{k:'off',l:'Off'},{k:'native',l:'Natif'},{k:'codemod',l:'Codemod'},{k:'mcp',l:'MCP'}]
+        : [{k:'off',l:'Off'},{k:'codemod',l:'Codemod'},{k:'mcp',l:'MCP'}];
+      return '<div style="display:inline-flex;align-items:center;gap:2px;background:#111114;border:1px solid rgba(255,255,255,0.08);border-radius:9px;padding:2px;flex-shrink:0;">' + opts.map(function(o) {
         var act = current === o.k;
-        return '<button type="button" onclick="window.EVAConnectors.uiSetMode(\'' + svc + '\',\'' + o.k + '\')" style="padding:5px 10px;border-radius:999px;font-size:0.72em;font-weight:600;cursor:pointer;border:1px solid ' + (act ? '#00d4ff' : 'rgba(255,255,255,0.1)') + ';background:' + (act ? 'rgba(0,212,255,0.14)' : '#131316') + ';color:' + (act ? '#00d4ff' : '#9a9aa8') + ';">' + o.l + '</button>';
+        return '<button type="button" onclick="window.EVAConnectors.uiSetMode(\'' + svc + '\',\'' + o.k + '\')" style="padding:4px 9px;border-radius:7px;font-size:0.72em;font-weight:600;cursor:pointer;border:none;transition:all 0.15s;background:' + (act ? 'rgba(255,255,255,0.12)' : 'transparent') + ';color:' + (act ? '#f4f4f8' : '#7f818d') + ';">' + o.l + '</button>';
       }).join('') + '</div>';
     }
 
+    function rowHtml(icon, name, sub, svc, mode, allowNative, inputHtml) {
+      return '<div style="padding:12px 14px;border-bottom:1px solid rgba(255,255,255,0.06);">' +
+        '<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">' +
+          '<div style="display:flex;align-items:center;gap:10px;min-width:0;flex:1;">' +
+            '<span style="width:28px;height:28px;border-radius:8px;background:rgba(255,255,255,0.05);display:inline-flex;align-items:center;justify-content:center;font-size:0.95em;flex-shrink:0;">' + icon + '</span>' +
+            '<div style="min-width:0;">' +
+              '<div style="font-weight:600;font-size:0.84em;color:#f3f4f8;">' + name + '</div>' +
+              (sub ? '<div style="font-size:0.72em;color:var(--text-muted);margin-top:1px;">' + sub + '</div>' : '') +
+            '</div>' +
+          '</div>' +
+          modePills(svc, mode, allowNative) +
+        '</div>' +
+        (inputHtml ? '<div style="margin-top:9px;padding-left:38px;">' + inputHtml + '</div>' : '') +
+      '</div>';
+    }
+
     var mcpsHtml = (st.customMcps || []).map(function(m) {
-      var badge = m.status === 'ok'
-        ? '<span style="color:#4ade80;font-size:0.72em;">● ' + (m.tools ? m.tools.length : 0) + ' outil(s)</span>'
-        : '<span style="color:#f59e0b;font-size:0.72em;">● Non vérifié</span>';
-      return '<div style="background:#131316;border:1px solid rgba(255,255,255,0.08);border-radius:10px;padding:10px 12px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">' +
-        '<div style="min-width:0;flex:1;"><div style="font-weight:700;font-size:0.82em;">🔌 ' + _esc(m.name) + ' ' + badge + '</div><div style="font-size:0.7em;color:var(--text-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + _esc(m.url) + '</div></div>' +
+      var ok = m.status === 'ok';
+      return '<div style="padding:10px 14px;border-bottom:1px solid rgba(255,255,255,0.06);display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">' +
+        '<div style="min-width:0;flex:1;">' +
+          '<div style="display:flex;align-items:center;gap:7px;font-weight:600;font-size:0.82em;color:#f3f4f8;">' +
+            '<span style="width:7px;height:7px;border-radius:50%;background:' + (ok ? '#4ade80' : '#f59e0b') + ';flex-shrink:0;"></span>' +
+            '<span>' + _esc(m.name) + '</span>' +
+            '<span style="font-size:0.85em;color:var(--text-muted);font-weight:500;">' + (ok ? ((m.tools ? m.tools.length : 0) + ' outil(s)') : 'Hors ligne') + '</span>' +
+          '</div>' +
+          '<div style="font-size:0.71em;color:var(--text-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:2px;">' + _esc(m.url) + '</div>' +
+        '</div>' +
         '<div style="display:flex;gap:6px;">' +
-          '<button type="button" class="btn btn-secondary" style="font-size:0.72em;padding:4px 9px;" onclick="window.EVAConnectors.uiTestMcp(\'' + _esc(m.id) + '\')">Tester</button>' +
+          '<button type="button" class="btn btn-secondary" style="font-size:0.72em;padding:4px 10px;" onclick="window.EVAConnectors.uiTestMcp(\'' + _esc(m.id) + '\')">Tester</button>' +
           '<button type="button" class="btn btn-secondary" style="font-size:0.72em;padding:4px 9px;color:#f87171;" onclick="window.EVAConnectors.uiRemoveMcp(\'' + _esc(m.id) + '\')">✕</button>' +
         '</div>' +
       '</div>';
@@ -557,83 +578,57 @@
 
     container.innerHTML =
       '<div class="settings-section">' +
-        '<div class="settings-section-title">Connecteurs · Natif, Codemod &amp; MCP</div>' +
-        '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:8px;margin-bottom:14px;">' +
-          '<div style="background:#131316;border:1px solid rgba(0,212,255,0.22);border-radius:11px;padding:10px 12px;font-size:0.74em;line-height:1.5;"><strong style="color:#00d4ff;">⚡ Agent Natif</strong><br><span style="color:var(--text-muted);">Connexion directe par EVA via API officielle (ex: Google OAuth), avec carte de validation avant action.</span></div>' +
-          '<div style="background:#131316;border:1px solid rgba(183,148,246,0.24);border-radius:11px;padding:10px 12px;font-size:0.74em;line-height:1.5;"><strong style="color:#b794f6;">🧩 Codemod</strong><br><span style="color:var(--text-muted);">Exécution compacte par script/action ciblée pour économiser tes tokens IA et accélérer les tâches.</span></div>' +
-          '<div style="background:#131316;border:1px solid rgba(74,222,128,0.22);border-radius:11px;padding:10px 12px;font-size:0.74em;line-height:1.5;"><strong style="color:#4ade80;">🔌 Protocole MCP</strong><br><span style="color:var(--text-muted);">Connecte un serveur Model Context Protocol externe (JSON-RPC URL) avec découverte auto des outils.</span></div>' +
+        '<div class="settings-section-title">Connecteurs &amp; Outils</div>' +
+        '<div style="font-size:0.75em;color:var(--text-muted);line-height:1.5;margin-bottom:14px;">' +
+          '<strong style="color:#d4d4dc;">Natif</strong> (API directe OAuth) · ' +
+          '<strong style="color:#d4d4dc;">Codemod</strong> (scripts compacts) · ' +
+          '<strong style="color:#d4d4dc;">MCP</strong> (Model Context Protocol)' +
         '</div>' +
 
-        '<div style="background:var(--surface2);border:1px solid var(--border);border-radius:12px;padding:14px;margin-bottom:12px;">' +
-          '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">' +
-            '<div><div style="font-weight:700;font-size:0.88em;">Google Workspace (Agenda, Gmail &amp; Drive)</div><div style="font-size:0.72em;color:var(--text-muted);">' + (tok ? ('🟢 Connecté (' + _esc(tok.email || 'Google OAuth') + ')') : '⚪ Non connecté — OAuth 1 clic') + '</div></div>' +
+        '<div style="background:#18181c;border:1px solid rgba(255,255,255,0.08);border-radius:12px;padding:13px 15px;margin-bottom:14px;">' +
+          '<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">' +
+            '<div>' +
+              '<div style="font-weight:600;font-size:0.86em;color:#f3f4f8;">Compte Google Workspace</div>' +
+              '<div style="font-size:0.73em;color:' + (tok ? '#4ade80' : 'var(--text-muted)') + ';margin-top:2px;">' + (tok ? ('Connecté · ' + _esc(tok.email || 'Google OAuth')) : 'Non connecté (Agenda, Gmail &amp; Drive)') + '</div>' +
+            '</div>' +
             (tok
-              ? '<button type="button" class="btn btn-secondary" style="font-size:0.74em;padding:5px 10px;" onclick="window.EVAConnectors.disconnectGoogleWorkspace();renderSettings(\'connectors\')">Déconnecter</button>'
-              : '<button type="button" class="btn btn-primary" style="font-size:0.74em;padding:6px 12px;" onclick="window.EVAConnectors.connectGoogleWorkspace().then(function(){renderSettings(\'connectors\')})">Connecter Google</button>') +
+              ? '<button type="button" class="btn btn-secondary" style="font-size:0.75em;padding:6px 12px;" onclick="window.EVAConnectors.disconnectGoogleWorkspace();renderSettings(\'connectors\')">Déconnecter</button>'
+              : '<button type="button" class="btn btn-primary" style="font-size:0.75em;padding:6px 14px;" onclick="window.EVAConnectors.connectGoogleWorkspace().then(function(){renderSettings(\'connectors\')})">Connecter Google</button>') +
           '</div>' +
-          '<div class="gws-unverified-tip">💡 Si Google affiche <em>« Google n\'a pas pu vérifier cette application »</em>, cliquez sur <strong>Paramètres avancés → Accéder à eva... (non sécurisé)</strong> pour valider l\'accès à votre propre compte.</div>' +
+          '<div style="font-size:0.7em;color:var(--text-dim);margin-top:9px;line-height:1.45;">En cas d\'alerte OAuth « application non vérifiée », cliquez sur <strong>Paramètres avancés → Accéder à eva...</strong> pour autoriser votre compte.</div>' +
         '</div>' +
 
-        '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;margin-bottom:14px;">' +
-          '<div style="background:var(--surface2);border:1px solid var(--border);border-radius:12px;padding:12px;">' +
-            '<div style="font-weight:700;font-size:0.84em;">📅 Google Agenda</div>' +
-            '<div style="font-size:0.71em;color:var(--text-muted);">Synchronisé avec votre onglet Agenda</div>' +
-            modePills('calendar', st.calendar.mode, true) +
-          '</div>' +
-          '<div style="background:var(--surface2);border:1px solid var(--border);border-radius:12px;padding:12px;">' +
-            '<div style="font-weight:700;font-size:0.84em;">✉️ Gmail</div>' +
-            '<div style="font-size:0.71em;color:var(--text-muted);">Synchronisé avec l\'onglet Mails (envoi validé)</div>' +
-            modePills('gmail', st.gmail.mode, true) +
-          '</div>' +
-          '<div style="background:var(--surface2);border:1px solid var(--border);border-radius:12px;padding:12px;">' +
-            '<div style="font-weight:700;font-size:0.84em;">📁 Google Drive</div>' +
-            '<div style="font-size:0.71em;color:var(--text-muted);">Recherche de documents via Google OAuth</div>' +
-            modePills('gdrive', st.gdrive.mode, true) +
-          '</div>' +
-          '<div style="background:var(--surface2);border:1px solid var(--border);border-radius:12px;padding:12px;">' +
-            '<div style="font-weight:700;font-size:0.84em;">🎵 Spotify / Multimédia</div>' +
-            '<div style="font-size:0.71em;color:var(--text-muted);">Contrôle playlists &amp; lecture via Codemod/MCP</div>' +
-            modePills('spotify', st.spotify.mode, false) +
+        '<div style="background:#18181c;border:1px solid rgba(255,255,255,0.08);border-radius:12px;overflow:hidden;margin-bottom:14px;">' +
+          rowHtml('📅', 'Google Agenda', 'Synchronisé avec votre vue Agenda', 'calendar', st.calendar.mode, true) +
+          rowHtml('✉️', 'Gmail', 'Lecture et rédaction assistée dans Mails', 'gmail', st.gmail.mode, true) +
+          rowHtml('📁', 'Google Drive', 'Recherche de documents Workspace', 'gdrive', st.gdrive.mode, true) +
+          '<div style="border-bottom:none;">' + rowHtml('🎵', 'Spotify &amp; Médias', 'Lecture et contrôle de playlists', 'spotify', st.spotify.mode, false) + '</div>' +
+        '</div>' +
+
+        '<div class="settings-section-title" style="margin-top:10px;">Développement &amp; Équipe</div>' +
+        '<div style="background:#18181c;border:1px solid rgba(255,255,255,0.08);border-radius:12px;overflow:hidden;margin-bottom:12px;">' +
+          rowHtml('🐙', 'GitHub', 'Dépôts, issues et pull requests', 'github', st.github.mode, false,
+            '<input id="connGithubToken" type="password" class="form-input" style="font-size:0.76em;padding:7px 10px;" placeholder="Token GitHub PAT (ghp_...)" value="' + _esc(st.github.token || '') + '">') +
+          rowHtml('📓', 'Notion', 'Bases de connaissances et pages', 'notion', st.notion.mode, false,
+            '<input id="connNotionToken" type="password" class="form-input" style="font-size:0.76em;padding:7px 10px;" placeholder="Clé d\'intégration Notion (secret_...)" value="' + _esc(st.notion.token || '') + '">') +
+          rowHtml('💬', 'Slack', 'Notifications et canaux d\'équipe', 'slack', st.slack.mode, false,
+            '<input id="connSlackWebhook" type="password" class="form-input" style="font-size:0.76em;padding:7px 10px;" placeholder="Webhook Slack (https://hooks.slack.com/...)" value="' + _esc(st.slack.webhook || '') + '">') +
+          rowHtml('🎮', 'Discord', 'Webhooks serveurs Discord', 'discord', st.discord.mode, false,
+            '<input id="connDiscordWebhook" type="password" class="form-input" style="font-size:0.76em;padding:7px 10px;" placeholder="Webhook Discord (https://discord.com/api/webhooks/...)" value="' + _esc(st.discord.webhook || '') + '">') +
+          rowHtml('📌', 'Linear / Trello', 'Suivi de tâches et sprints', 'linear', st.linear.mode, false,
+            '<input id="connLinearToken" type="password" class="form-input" style="font-size:0.76em;padding:7px 10px;" placeholder="Clé API Linear / Trello" value="' + _esc(st.linear.token || '') + '">') +
+          '<div style="padding:11px 14px;background:rgba(255,255,255,0.02);display:flex;justify-content:flex-end;">' +
+            '<button type="button" class="btn btn-primary" style="font-size:0.78em;padding:7px 16px;" onclick="window.EVAConnectors.saveTokensFromUI()">Sauvegarder les clés</button>' +
           '</div>' +
         '</div>' +
 
-        '<div class="settings-section-title" style="margin-top:8px;">Développement, Équipe &amp; Productivité</div>' +
-        '<div style="display:flex;flex-direction:column;gap:10px;margin-bottom:14px;">' +
-          '<div style="background:var(--surface2);border:1px solid var(--border);border-radius:12px;padding:12px;">' +
-            '<div style="font-weight:700;font-size:0.84em;">🐙 GitHub</div>' +
-            modePills('github', st.github.mode, false) +
-            '<input id="connGithubToken" type="password" class="form-input" style="margin-top:8px;font-size:0.76em;" placeholder="Token GitHub PAT (ghp_...)" value="' + _esc(st.github.token || '') + '">' +
-          '</div>' +
-          '<div style="background:var(--surface2);border:1px solid var(--border);border-radius:12px;padding:12px;">' +
-            '<div style="font-weight:700;font-size:0.84em;">📓 Notion</div>' +
-            modePills('notion', st.notion.mode, false) +
-            '<input id="connNotionToken" type="password" class="form-input" style="margin-top:8px;font-size:0.76em;" placeholder="Clé Notion (secret_...)" value="' + _esc(st.notion.token || '') + '">' +
-          '</div>' +
-          '<div style="background:var(--surface2);border:1px solid var(--border);border-radius:12px;padding:12px;">' +
-            '<div style="font-weight:700;font-size:0.84em;">💬 Slack</div>' +
-            modePills('slack', st.slack.mode, false) +
-            '<input id="connSlackWebhook" type="password" class="form-input" style="margin-top:8px;font-size:0.76em;" placeholder="Webhook Slack (https://hooks.slack.com/...)" value="' + _esc(st.slack.webhook || '') + '">' +
-          '</div>' +
-          '<div style="background:var(--surface2);border:1px solid var(--border);border-radius:12px;padding:12px;">' +
-            '<div style="font-weight:700;font-size:0.84em;">🎮 Discord</div>' +
-            modePills('discord', st.discord.mode, false) +
-            '<input id="connDiscordWebhook" type="password" class="form-input" style="margin-top:8px;font-size:0.76em;" placeholder="Webhook Discord (https://discord.com/api/webhooks/...)" value="' + _esc(st.discord.webhook || '') + '">' +
-          '</div>' +
-          '<div style="background:var(--surface2);border:1px solid var(--border);border-radius:12px;padding:12px;">' +
-            '<div style="font-weight:700;font-size:0.84em;">📌 Linear / Trello</div>' +
-            modePills('linear', st.linear.mode, false) +
-            '<input id="connLinearToken" type="password" class="form-input" style="margin-top:8px;font-size:0.76em;" placeholder="Clé API Linear / Trello" value="' + _esc(st.linear.token || '') + '">' +
-          '</div>' +
-        '</div>' +
-        '<button type="button" class="btn btn-primary" onclick="window.EVAConnectors.saveTokensFromUI()">Sauvegarder les connecteurs</button>' +
-
-        '<div class="settings-section-title" style="margin-top:18px;">Serveurs MCP personnalisés (JSON-RPC 2.0)</div>' +
-        '<div style="background:var(--surface2);border:1px solid var(--border);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:8px;">' +
-          (mcpsHtml || '<div style="font-size:0.76em;color:var(--text-muted);">Aucun serveur MCP personnalisé ajouté.</div>') +
-          '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;">' +
-            '<input id="newMcpName" type="text" class="form-input" style="flex:1 1 130px;font-size:0.78em;" placeholder="Nom (ex: Postgres)">' +
-            '<input id="newMcpUrl" type="url" class="form-input" style="flex:2 1 200px;font-size:0.78em;" placeholder="https://mon-serveur-mcp/rpc">' +
-            '<button type="button" class="btn btn-primary" style="font-size:0.76em;padding:7px 14px;" onclick="window.EVAConnectors.uiAddMcp()">+ Ajouter MCP</button>' +
+        '<div class="settings-section-title" style="margin-top:16px;">Serveurs MCP personnalisés</div>' +
+        '<div style="background:#18181c;border:1px solid rgba(255,255,255,0.08);border-radius:12px;overflow:hidden;">' +
+          (mcpsHtml || '<div style="padding:12px 14px;font-size:0.76em;color:var(--text-muted);border-bottom:1px solid rgba(255,255,255,0.06);">Aucun serveur MCP configuré.</div>') +
+          '<div style="padding:11px 14px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;">' +
+            '<input id="newMcpName" type="text" class="form-input" style="flex:1 1 130px;font-size:0.78em;padding:7px 10px;" placeholder="Nom (ex: Postgres)">' +
+            '<input id="newMcpUrl" type="url" class="form-input" style="flex:2 1 200px;font-size:0.78em;padding:7px 10px;" placeholder="https://mon-serveur-mcp/rpc">' +
+            '<button type="button" class="btn btn-secondary" style="font-size:0.76em;padding:7px 13px;" onclick="window.EVAConnectors.uiAddMcp()">+ Ajouter</button>' +
           '</div>' +
         '</div>' +
       '</div>';

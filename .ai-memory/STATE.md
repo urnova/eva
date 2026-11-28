@@ -1,35 +1,14 @@
 ﻿# STATE — E.V.A Multiplateforme
 
-- **Phase actuelle** : **V4.2 publiée** (`eva-pc` **v5.6.38** compilée et publiée sur GitHub Releases + miroir complet `EVA_V4_fixed_v4/` prêt pour `origin/main` / Vercel).
-- **Correctifs V4.2 (Settings, Watermark statique, Barre d'outils compacte, Responsive Mobile & PWA)** :
-  - Fix bouton Paramètres : `.user-card { overflow: visible !important; }` pour ne plus couper `.user-menu` + clic direct sur `.user-card-gear` (`#userCardGearBtn`) + fermeture automatique de la sidebar mobile ;
-  - Fond `#viewChat` : suppression de la bulle `.welcome-orb`, du sous-titre et des chips d'accueil au profit d'un **logo E.V.A statique en filigrane dégradé semi-transparent** (`.chat-bg-watermark`) qui reste fixe pendant le défilement de la conversation ;
-  - Sidebar affinée : en-tête `Conversations` + bouton pilule fin `+ Nouveau` (`.new-conv-mini`), onglets segmentés compacts `Chats | Vocal`, et entrée directe **`Chat vocal Live`** (`#navVoiceChat`) dans la navigation ;
-  - Barre de saisie épurée : bouton compact Outils (`#chatToolsBtn` -> popover `#chatToolsMenu` activant/désactivant Recherche approfondie, Génération média, Voix TTS, Hey EVA, Connecteurs), bouton `Live` dédié, `Modèle`, `Micro`, `Envoyer` ;
-  - Responsive mobile (`@media (max-width: 820px)`) : neutralisation du vieux `button { min-width: 44px; min-height: 44px; }` qui entassait tous les boutons, disposition mono-ligne propre et adaptative, plus carte flottante affinée pour le chargement des modèles locaux (`.eva-local-pill`) ;
-  - **PWA complète** : `EVA_V4_fixed_v4/service-worker.js`, `manifest.json` aligné `#111113`, `js/app/pwa.js` avec détection automatique du mode standalone (`html.eva-pwa`, badge `PWA`) et bannière d'installation mobile discrète (`#evaPwaInstallBar`).
-- **Sauvegarde pré-D2** :
-  - Dossier local complet : `F:\code\eva\backup-pre-d2` (250 fichiers).
-  - Tag Git distant : `backup-pre-d2` sur `e8b0629`.
-- **Correctifs & Évolutions V4.1 (PC + Web + Mobile)** :
-  - **Modèles locaux hors-ligne & Deep Search** :
-    - `_formatNativeMessages` borné à `46000` caractères (sous la limite IPC 64 KB de `main.ts`) ;
-    - Timeout IA porté à `120000 ms` pour les providers locaux (`eva`, `qwen`, `lmstudio`, `ollama`) vs `40000 ms` cloud ;
-    - `chat-handler.js` et `messages.js` n'affichent plus jamais `"Erreur réseau. Vérifiez votre connexion."` ni `#networkErrorBanner` quand le provider actif est local ou hors-ligne ;
-    - `web-search.js` : `deepSearch` corrigé (`_fetchWithTimeout` + Wikipedia FR/EN CORS-safe `w/api.php` + court-circuit propre hors-ligne).
-  - **Design Showcase + Prototype V4 & Responsive Mobile** :
-    - Palette alignée à la page vitrine : `#111113` / `#131316` / `#18181b` / `#222228`, `--cyan: #00d4ff`, `--purple: #b794f6` ;
-    - Suppression de `#providerChip`, `#localModeBanner`, tutoriels PC/Mobile cassés (`#tutorialOverlay`, `tutorial.js`, section `tutorial`) et de l'ancien step 8 `L'ORBE D'E.V.A` d'`onboarding.html` (remplacé par Google Workspace 1 clic + aide écran non vérifié) ;
-    - Sidebar V4 : bouton pleine largeur `+ Nouvelle conversation`, onglets segmentés `Chats | Vocal`, badge rôle tronqué (`min-width: 0`, `text-overflow: ellipsis`) ne chevauchant plus l'engrenage Paramètres ;
-    - Thread chat centré (`max-width: 780px`), bulle utilisateur cyan-indigo, suppression du spam de 3 chips et des badges heuristiques sur les réponses ordinaires ;
-    - Responsive mobile `< 820px` / `< 540px` (`100dvh`, `overflow-x: hidden`, modales plein écran, barre d'outils compacte sans coupure).
-  - **Mails (`#viewMail`), Agenda Google Sync & CloudWorks V4** :
-    - Vue dédiée **`#viewMail` (`EVAMail`)** avec boîte de réception Gmail, filtres Récents / Non lus / Envoyés, recherche, lecteur, **Résumer / Répondre avec EVA**, corbeille et composition ;
-    - **Agenda (`#viewCalendar`)** conservant l'agenda natif EVA + synchronisation bidirectionnelle Google Agenda (`#calGoogleSyncBtn` + création/suppression synced) ;
-    - **CloudWorks** (`cloudworks.css`, `cloudworks.js`, `cw-modal.js`) refait en surface matte `#18181c` PC & Web ;
-    - **Connecteurs & Live Code** : catalogue élargi (Google Agenda/Gmail/Drive, GitHub, Notion, Slack, Discord, Linear/Trello, Spotify), serveurs **MCP JSON-RPC 2.0 personnalisés** (`tools/list` + `tools/call`), cartes explicatives Natif vs Codemod vs MCP, et **Live Code** (`▶ Exécuter Live` en iframe sandbox HTML/SVG/JS + `[ACTION:{"type":"live_code"}]`).
-- **Vérifications exécutées** :
-  - `verify_v41_all.js` : **167 fichiers** (`125` JS, `28` HTML), UTF-8 strict, syntaxe JS/HTML, tests VM Offline/DeepSearch/Connectors+MCP/LiveCode, 0 erreur ;
+- **Phase actuelle** : **V4.3 publiée** (`eva-pc` **v5.6.39** compilée et publiée sur GitHub Releases (`E.V.A-Setup-5.6.39.exe`) + miroir complet `EVA_V4_fixed_v4/` synchronisé pour `origin/main` / Vercel).
+- **Correctifs V4.3 (IA locale/WebLLM/Quotas, Composer Popovers, Leviers, Mode Live, Modules & Vitrine)** :
+  - **IA Locale & Quotas** : garde explicite sur Electron (`file://`) bloquant WebLLM CDN `Cache.add()` au profit du moteur natif GPU (`node-llama-cpp`), `useIndexedDBCache: true` + résolution dynamique `prebuiltAppConfig.model_list` sur Web, double endpoint Pollinations (`text.pollinations.ai` + `gen.pollinations.ai`), et `EVAQuotas` basé sur des compteurs journaliers réels avec bouton Réinitialiser + plafond personnel optionnel (`0 = illimité`).
+  - **Nettoyage Interface & Sidebar/Header** : suppression du badge `#pcDesktopBadge` (`PC DESKTOP`), de `#navVoiceChat` (*Chat vocal Live*), des vues/onglets **Alarmes** (`#viewAlarms`) et **Rappels** (`#viewReminders`), ainsi que des boutons `#ttsBtn` / `#wakeWordBtn` dans `.header-right` (désormais centralisés en leviers On/Off dans `#chatToolsMenu` et Paramètres → Voix & Audio).
+  - **Menus Composer & Leviers Universels** : `.input-area` / `.tone-dropdown` passés au premier plan (`z-index: 80/600`), fermeture mutuellement exclusive via `window.closeAllComposerMenus()`, suppression de `::after ✓` dans `#chatToolsMenu`, et remplacement de toutes les cases carrées par `.eva-levier` / `.eva-switch`.
+  - **Accueil Personnalisé & Mode Live** : `.chat-welcome` remonté vers le haut avec rotation dynamique du message (`renderDynamicWelcome`) + 3 pilules contextuelles au-dessus du filigrane EVA transparent, et refonte complète de `live-mode.js` (visualiseur audio `AudioContext`/`AnalyserNode`, délai de grâce TTS 750 ms avant polling `isSpeaking()`, repli saisie texte inline).
+  - **Refonte Connecteurs, Notes, Agenda (`.cal-bento`), Mails & CloudWorks** : regroupement Linear/SaaS `#18181c` épuré sans surcharge néon, grille 2 colonnes `.cal-bento` sur desktop, et mise à jour de `index.html`, `conditions.html` et `cookies.html`.
+- **Vérifications exécutées (V4.3)** :
+  - `verify_v41_all.js` : **170 fichiers** (`128` JS, `28` HTML), 0 erreur ;
   - `npx tsc --noEmit` (PC) : exit `0` ;
-  - `py -m py_compile scripts\eva_whisper_service.py` : exit `0` ;
-  - `node deploy.js` (`eva-pc` v5.6.37) : compilé + NSIS `E.V.A-Setup-5.6.37.exe` publié sur GitHub Releases.
+  - `py -m py_compile eva-pc\scripts\eva_whisper_service.py` : exit `0` ;
+  - `node deploy.js` (`eva-pc` v5.6.39) : compilé + `E.V.A-Setup-5.6.39.exe` publié sur GitHub Releases.

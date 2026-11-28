@@ -58,6 +58,9 @@ async function _ensureWebGPU() {
 }
 
 async function _getOrCreateWebLLMEngine(modelId, label, opts = {}) {
+  if (typeof window !== 'undefined' && (window.eva?.isElectron || (window.location && window.location.protocol === 'file:'))) {
+    throw new Error('Sur EVA Desktop PC, utilisez le moteur natif GPU (EVA 3B GGUF) depuis Paramètres → IA.');
+  }
   if (_webLlmEngines.has(modelId)) return _webLlmEngines.get(modelId);
   if (_webLlmPending.has(modelId)) return _webLlmPending.get(modelId);
 
@@ -67,18 +70,41 @@ async function _getOrCreateWebLLMEngine(modelId, label, opts = {}) {
       if (!opts.silent && window.showQwenDownloadModal) {
         window.showQwenDownloadModal(label || modelId);
       }
-      const { CreateMLCEngine } = await _importWebLLM();
-      const engine = await CreateMLCEngine(modelId, {
+      const mod = await _importWebLLM();
+      const CreateMLCEngine = mod.CreateMLCEngine;
+      const prebuilt = mod.prebuiltAppConfig || {};
+      const modelList = Array.isArray(prebuilt.model_list) ? prebuilt.model_list : [];
+      // Vérifier si l'ID demandé existe exactement, sinon trouver l'équivalent exact WebLLM actif
+      let resolvedId = modelId;
+      if (modelList.length && !modelList.some(m => m.model_id === modelId)) {
+        const key = String(modelId || '').toLowerCase();
+        const hit = modelList.find(m => key.includes('1b') && /1b/i.test(m.model_id) && /q4f/i.test(m.model_id))
+          || modelList.find(m => key.includes('coder') && /coder/i.test(m.model_id) && /q4f/i.test(m.model_id))
+          || modelList.find(m => /llama-3\.2-3b|qwen2\.5-3b|phi-3\.5/i.test(m.model_id) && /q4f/i.test(m.model_id))
+          || modelList[0];
+        if (hit && hit.model_id) resolvedId = hit.model_id;
+      }
+
+      // Toujours activer useIndexedDBCache: true pour éviter "Cache.add() encountered a network error"
+      const appConfig = Object.assign({}, prebuilt, { useIndexedDBCache: true });
+
+      const engine = await CreateMLCEngine(resolvedId, {
+        appConfig,
         initProgressCallback: (progress) => {
-          if (window.updateQwenDownloadProgress) window.updateQwenDownloadProgress(progress, label || modelId);
+          if (window.updateQwenDownloadProgress) window.updateQwenDownloadProgress(progress, label || resolvedId);
         }
       });
       _webLlmEngines.set(modelId, engine);
+      _webLlmEngines.set(resolvedId, engine);
       try { localStorage.setItem('eva_webllm_cached_' + modelId, '1'); } catch (_) {}
       if (window.hideQwenDownloadModal) window.hideQwenDownloadModal(label || modelId);
       return engine;
     } catch (error) {
       if (window.hideQwenDownloadModal) window.hideQwenDownloadModal();
+      const rawMsg = (error && error.message) ? error.message : String(error || '');
+      if (/Cache\.add|CacheStorage|network error/i.test(rawMsg)) {
+        throw new Error('Impossible de télécharger ce modèle WebGPU dans le cache du navigateur (CORS/réseau). Essayez EVA Rapide (1B) ou basculez sur Google Gemini / Pollinations.');
+      }
       throw error;
     } finally {
       _webLlmPending.delete(modelId);
@@ -733,9 +759,10 @@ class PollinationsProvider {
     const isReasoningModel = (model === 'gemini-thinking' || model === 'deepseek-reasoning' ||
                               model === 'deepseek-r1' || model.includes('thinking') || model.includes('-r1'));
 
-    /* L'endpoint text.pollinations.ai est le seul à supporter CORS nativement */
+    /* Endpoints Pollinations compatibles CORS navigateur */
     const ENDPOINTS = [
-      'https://text.pollinations.ai/openai'
+      'https://text.pollinations.ai/openai',
+      'https://gen.pollinations.ai/v1/chat/completions'
     ];
 
     /* Fonction d'appel avec timeout via AbortController */
@@ -857,17 +884,17 @@ class PollinationsProvider {
 }
 
 
-// ═══ QUOTA TRACKER D2 ═══
-const _QUOTA_LIMITS = {
-  pollinations: { daily: 120, label: 'Pollinations (Gratuit)' },
-  puter:        { daily: 60,  label: 'Puter Cloud' },
-  gemini:       { daily: 250, label: 'Google Gemini' },
-  openai:       { daily: 500, label: 'OpenAI API' },
-  claude:       { daily: 500, label: 'Anthropic Claude' },
-  eva:          { daily: Infinity, label: 'E.V.A Local' },
-  qwen:         { daily: Infinity, label: 'Local Privé' },
-  lmstudio:     { daily: Infinity, label: 'LM Studio' },
-  ollama:       { daily: Infinity, label: 'Ollama' }
+// ═══ COMPTEUR D'USAGE LOCAL (sans blocage — modifiable par l'utilisateur) ═══
+const _PROVIDER_META = {
+  pollinations: { label: 'Pollinations' },
+  puter:        { label: 'Puter Cloud' },
+  gemini:       { label: 'Google Gemini' },
+  openai:       { label: 'OpenAI API' },
+  claude:       { label: 'Anthropic Claude' },
+  eva:          { label: 'E.V.A Local' },
+  qwen:         { label: 'WebGPU Local' },
+  lmstudio:     { label: 'LM Studio' },
+  ollama:       { label: 'Ollama' }
 };
 
 function _todayKey() {
@@ -881,6 +908,11 @@ const EVAQuotas = {
       if (raw.date !== _todayKey()) return { date: _todayKey(), counts: {} };
       return { date: raw.date, counts: raw.counts || {} };
     } catch (_) { return { date: _todayKey(), counts: {} }; }
+  },
+  reset() {
+    const empty = { date: _todayKey(), counts: {} };
+    try { localStorage.setItem('eva_quotas_v2', JSON.stringify(empty)); } catch (_) {}
+    return empty;
   },
   record(provider, model) {
     const store = this._load();
@@ -899,13 +931,33 @@ const EVAQuotas = {
     }
     return store;
   },
+  getUserLimit() {
+    return Math.max(0, Number(window.S?.config?.dailyQuotaLimit) || 0);
+  },
+  setUserLimit(val) {
+    const v = Math.max(0, parseInt(val, 10) || 0);
+    if (window.S) {
+      if (!window.S.config) window.S.config = {};
+      window.S.config.dailyQuotaLimit = v;
+    }
+    return v;
+  },
+  check(provider) {
+    const store = this._load();
+    const used = store.counts[String(provider || 'unknown')] || 0;
+    const ul = this.getUserLimit();
+    const daily = ul > 0 ? ul : Infinity;
+    return { allowed: !Number.isFinite(daily) || used < daily, used, daily };
+  },
   getAll() {
     const store = this._load();
-    return Object.keys(_QUOTA_LIMITS).map(k => {
-      const lim = _QUOTA_LIMITS[k];
+    const userLimit = this.getUserLimit();
+    return Object.keys(_PROVIDER_META).map(k => {
+      const meta = _PROVIDER_META[k];
       const used = store.counts[k] || 0;
-      const pct = Number.isFinite(lim.daily) ? Math.min(100, Math.round((used / lim.daily) * 100)) : 0;
-      return { key: k, label: lim.label, used, daily: lim.daily, pct };
+      const limit = userLimit > 0 ? userLimit : Infinity;
+      const pct = Number.isFinite(limit) ? Math.min(100, Math.round((used / limit) * 100)) : 0;
+      return { key: k, label: meta.label, used, daily: limit, pct };
     });
   }
 };

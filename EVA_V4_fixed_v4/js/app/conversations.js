@@ -143,6 +143,7 @@ async function newConv() {
   if (window.EVAChatHandler) window.EVAChatHandler.clearContext();
   document.getElementById('messagesList').innerHTML = '';
   document.getElementById('chatWelcome').style.display = '';
+  if (typeof window.renderDynamicWelcome === 'function') window.renderDynamicWelcome();
   document.getElementById('convTitleHeader').textContent = 'Nouvelle conversation';
   document.querySelectorAll('.conv-item').forEach(function(el){el.classList.remove('active');});
   setView('chat');

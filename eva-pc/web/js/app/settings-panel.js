@@ -73,7 +73,7 @@ function renderSettings(section) {
         return '<div style="font-size:0.78em;color:var(--cyan)">'+esc(roleLabels[(p.role||'user').toLowerCase()]||dLabel||p.role||roleLabels.user)+'</div>';
       })() + '</div>' +
       '</div>' +
-            '<label style="display:flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="sEvaPanel"'+(S.config.showEvaPanel!==false?' checked':'')+' style="accent-color:var(--cyan);width:16px;height:16px;" onchange="toggleEvaPanelSetting(this.checked)"> <span style="font-size:0.78em;color:var(--text-muted)">Activé</span></label>' +
+      '<label class="eva-switch"><input type="checkbox" id="sEvaPanel"'+(S.config.showEvaPanel!==false?' checked':'')+' onchange="toggleEvaPanelSetting(this.checked)"><span class="eva-switch-track"></span></label>' +
       '</div>' +
       '</div>' +
       '<div style="display:flex;gap:8px"><button class="btn btn-primary" onclick="saveProfileSettings()">Sauvegarder le profil</button></div>';
@@ -96,7 +96,6 @@ function renderSettings(section) {
     var provDefs = {
       eva:      { label:'E.V.A', icon:'', tag:'LOCAL', tagColor:'#a855f7', desc:'Modèles officiels E.V.A par Astral Technologie. 100% local, 100% privé. Propulsé par WebLLM — téléchargement automatique et mise en cache navigateur.', models:[{id:'EVA-Expert',label:'EVA Expert — 3B · Meilleure qualité'},{id:'EVA-Rapide',label:'EVA Rapide — 1B · Ultra-rapide'}], modelKey:'evaModel' },
       puter:    { label:'Puter Cloud', icon:'☁️', tag:'GRATUIT', tagColor:'#06b6d4', desc:'Accès gratuit via Puter.com. Modèles GPT-4o disponibles. Quota : ~50 à 100 messages par jour et par compte.', models:[{id:'gpt-4o-mini',label:'GPT-4o Mini — Rapide'},{id:'gpt-4o',label:'GPT-4o — Expert'}], modelKey:'puterModel' },
-      gemini:       { label:'Google Gemini', icon:'💎', tag:'GRATUIT', tagColor:'#38bdf8', desc:'API officielle Google Gemini (Flash 2.5, Pro 2.5). Nécessite une clé gratuite Google AI Studio (aistudio.google.com).', models:[{id:'gemini-2.5-flash',label:'Gemini 2.5 Flash — Rapide & Gratuit'},{id:'gemini-2.5-pro',label:'Gemini 2.5 Pro — Raisonnement'},{id:'gemini-2.0-flash',label:'Gemini 2.0 Flash'}], modelKey:'geminiModel' },
       gemini:       { label:'Google Gemini', icon:'💎', tag:'GRATUIT', tagColor:'#38bdf8', desc:'API officielle Google Gemini (Flash 2.5, Pro 2.5). Nécessite une clé gratuite Google AI Studio (aistudio.google.com).', models:[{id:'gemini-2.5-flash',label:'Gemini 2.5 Flash — Rapide & Gratuit'},{id:'gemini-2.5-pro',label:'Gemini 2.5 Pro — Raisonnement'},{id:'gemini-2.0-flash',label:'Gemini 2.0 Flash'}], modelKey:'geminiModel' },
       pollinations: { label:'Pollinations', icon:'🌸', tag:'GRATUIT', tagColor:'#06b6d4', desc:'100% gratuit, sans compte ni clé API. Accès à GPT-4o, Gemini, DeepSeek, Llama. Quota : 1 message toutes les 10 secondes environ.', models:[{id:'openai',label:'GPT-4o Mini — Rapide'},{id:'openai-fast',label:'GPT-4o — Expert'},{id:'mistral',label:'Mistral Nemo — Puissant'},{id:'llama',label:'Llama 3.3 70B — Open Source'},{id:'deepseek',label:'DeepSeek-V3 — Très performant'},{id:'gemini',label:'Gemini Flash 2.0 — Google'},{id:'gemini-thinking',label:'Gemini 2.0 Thinking — Raisonnement'}], modelKey:'pollinationsModel' },
       openai:   { label:'OpenAI',      icon:'🤖', tag:'PAYANT',  tagColor:'#10b981', desc:'GPT-4o, GPT-4 Turbo. Nécessite une clé API OpenAI. Supporte la vision (analyse d\'images).', models:[{id:'gpt-4o-mini',label:'GPT-4o Mini — Rapide'},{id:'gpt-4o',label:'GPT-4o — Expert'},{id:'gpt-4-turbo',label:'GPT-4 Turbo — Puissant'},{id:'gpt-3.5-turbo',label:'GPT-3.5 Turbo — Économique'}], modelKey:'openaiModel' },
@@ -283,34 +282,46 @@ function renderSettings(section) {
       '</div>' + /* fin aiDynConfig */
 
 
-      /* === QUOTAS VISUELS + DÉLAI + REPLI OPT-IN + STUDIO MÉDIA === */
+      /* === QUOTAS RÉELS + RÉGULATION + REPLI OPT-IN + STUDIO MÉDIA === */
       '<div style="background:var(--surface2);border:1px solid var(--border);border-radius:12px;padding:14px;margin:14px 0;">' +
-        '<div style="font-size:0.68em;font-weight:700;color:var(--cyan);letter-spacing:0.08em;text-transform:uppercase;margin-bottom:10px;">📊 Quotas & Régulation</div>' +
+        '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;">' +
+          '<div style="font-size:0.7em;font-weight:700;color:var(--cyan);letter-spacing:0.06em;text-transform:uppercase;">📊 Compteurs réels &amp; Régulation</div>' +
+          '<button type="button" class="btn btn-secondary" style="font-size:0.7em;padding:3px 9px;" onclick="if(window.EVAProviders&&window.EVAProviders.EVAQuotas){window.EVAProviders.EVAQuotas.reset();renderSettings(\'ai\');toast(\'Compteurs remis à zéro\',\'info\');}">Réinitialiser</button>' +
+        '</div>' +
         (function(){
-          var qs = (window.EVAProviders && window.EVAProviders.EVAQuotas) ? window.EVAProviders.EVAQuotas.getAll() : [];
-          return qs.filter(function(q){ return Number.isFinite(q.daily) || q.used > 0; }).slice(0, 5).map(function(q){
-            var maxLbl = Number.isFinite(q.daily) ? (q.used + ' / ' + q.daily) : (q.used + ' · Illimité');
-            var barColor = q.pct >= 85 ? '#ef4444' : (q.pct >= 60 ? '#f59e0b' : 'linear-gradient(90deg,#00d4ff,#8b5cf6)');
+          var qMod = window.EVAProviders && window.EVAProviders.EVAQuotas;
+          var qs = qMod ? qMod.getAll() : [];
+          var uLim = qMod ? (qMod.getUserLimit ? qMod.getUserLimit() : (cfg.dailyQuotaLimit || 0)) : (cfg.dailyQuotaLimit || 0);
+          var activeRows = qs.filter(function(q){ return q.used > 0; });
+          var rowsHtml = activeRows.length ? activeRows.slice(0, 6).map(function(q){
+            var maxLbl = Number.isFinite(q.daily) ? (q.used + ' / ' + q.daily) : (q.used + ' req. aujourd\'hui');
+            var barColor = Number.isFinite(q.daily) && q.pct >= 85 ? '#ef4444' : 'linear-gradient(90deg,#00d4ff,#8b5cf6)';
+            var wPct = Number.isFinite(q.daily) ? q.pct : Math.min(100, q.used * 4);
             return '<div style="margin-bottom:8px;">' +
               '<div style="display:flex;justify-content:space-between;font-size:0.72em;margin-bottom:3px;"><span>'+esc(q.label)+'</span><span style="color:var(--text-muted)">'+maxLbl+'</span></div>' +
-              '<div style="height:6px;background:rgba(255,255,255,0.06);border-radius:999px;overflow:hidden;"><div style="height:100%;width:'+(Number.isFinite(q.daily)?q.pct:12)+'%;background:'+barColor+';border-radius:999px;"></div></div>' +
+              '<div style="height:5px;background:rgba(255,255,255,0.06);border-radius:999px;overflow:hidden;"><div style="height:100%;width:'+wPct+'%;background:'+barColor+';border-radius:999px;"></div></div>' +
             '</div>';
-          }).join('');
+          }).join('') : '<div style="font-size:0.73em;color:var(--text-muted);margin-bottom:8px;">Aucune requête cloud enregistrée aujourd\'hui · Aucun blocage imposé.</div>';
+          return rowsHtml +
+            '<div class="settings-row" style="padding:8px 0;border-top:1px solid var(--border);margin-top:6px;">' +
+              '<div><div class="settings-row-label">Plafond journalier personnel</div><div class="settings-row-sub">0 = illimité (aucune limite artificielle imposée)</div></div>' +
+              '<input type="number" id="sDailyQuotaLimit" min="0" max="5000" step="10" value="'+uLim+'" class="form-input" style="width:86px;padding:4px 8px;font-size:0.76em;">' +
+            '</div>';
         })() +
-        '<div class="settings-row" style="padding:8px 0;border-top:1px solid var(--border);margin-top:8px;">' +
+        '<div class="settings-row" style="padding:8px 0;border-top:1px solid var(--border);">' +
           '<div><div class="settings-row-label">Délai anti rate-limit</div><div class="settings-row-sub">Pause configurable entre requêtes cloud ('+(cfg.requestDelayMs||1500)+' ms)</div></div>' +
-          '<div style="display:flex;align-items:center;gap:8px;"><input type="number" id="sRequestDelayMs" min="0" max="15000" step="250" value="'+(cfg.requestDelayMs||1500)+'" class="form-input" style="width:82px;padding:4px 8px;font-size:0.76em;"><input type="checkbox" id="sRequestDelayEnabled" '+(cfg.requestDelayEnabled!==false?'checked':'')+' style="accent-color:var(--cyan);width:16px;height:16px;"></div>' +
+          '<div style="display:flex;align-items:center;gap:10px;"><input type="number" id="sRequestDelayMs" min="0" max="15000" step="250" value="'+(cfg.requestDelayMs||1500)+'" class="form-input" style="width:82px;padding:4px 8px;font-size:0.76em;"><label class="eva-switch"><input type="checkbox" id="sRequestDelayEnabled" '+(cfg.requestDelayEnabled!==false?'checked':'')+'><span class="eva-switch-track"></span></label></div>' +
         '</div>' +
         '<div class="settings-row" style="padding:8px 0;border-top:1px solid var(--border);">' +
-          '<div><div class="settings-row-label">Cascade fallback automatique</div><div class="settings-row-sub">Opt-in uniquement : bascule si le fournisseur principal échoue (désactivé par défaut)</div></div>' +
-          '<input type="checkbox" id="sAutoFallback" '+(cfg.autoFallback===true?'checked':'')+' style="accent-color:var(--cyan);width:16px;height:16px;">' +
+          '<div><div class="settings-row-label">Cascade fallback automatique</div><div class="settings-row-sub">Bascule vers un autre fournisseur si le principal échoue</div></div>' +
+          '<label class="eva-switch"><input type="checkbox" id="sAutoFallback" '+(cfg.autoFallback===true?'checked':'')+'><span class="eva-switch-track"></span></label>' +
         '</div>' +
       '</div>' +
 
       '<div style="background:var(--surface2);border:1px solid var(--border);border-radius:12px;padding:14px;margin:14px 0;">' +
         '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">' +
-          '<div style="font-size:0.68em;font-weight:700;color:#f9a8d4;letter-spacing:0.08em;text-transform:uppercase;">🎨 Génération Image / Audio / Vidéo</div>' +
-          '<input type="checkbox" id="sMediaEnabled" '+(cfg.mediaEnabled===true?'checked':'')+' style="accent-color:#8b5cf6;width:16px;height:16px;">' +
+          '<div style="font-size:0.7em;font-weight:700;color:#f9a8d4;letter-spacing:0.06em;text-transform:uppercase;">🎨 Génération Image / Audio / Vidéo</div>' +
+          '<label class="eva-switch"><input type="checkbox" id="sMediaEnabled" '+(cfg.mediaEnabled===true?'checked':'')+'><span class="eva-switch-track"></span></label>' +
         '</div>' +
         '<div style="font-size:0.71em;color:var(--text-muted);margin-bottom:10px;">Désactivée par défaut. Activez pour permettre à E.V.A de générer des images/audio directement dans le chat.</div>' +
         '<div class="form-field" style="margin-bottom:0;"><label class="form-label">Fournisseur Média</label>' +
@@ -424,11 +435,11 @@ function renderSettings(section) {
       /* Toggles */
       '<div class="settings-row" style="padding:10px 0;border-bottom:1px solid var(--border)">' +
         '<div><div class="settings-row-label">Synthèse vocale</div><div class="settings-row-sub">EVA vous répond à voix haute</div></div>' +
-        '<label style="display:flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="sTTS"'+(S.ttsOn?' checked':'')+' style="accent-color:var(--cyan);width:16px;height:16px;"> <span style="font-size:0.78em;color:var(--text-muted)">Activé</span></label>' +
+        '<label class="eva-switch"><input type="checkbox" id="sTTS"'+(S.ttsOn?' checked':'')+'><span class="eva-switch-track"></span></label>' +
       '</div>' +
       '<div class="settings-row" style="padding:10px 0;border-bottom:1px solid var(--border)">' +
         '<div><div class="settings-row-label">Wake Word</div><div class="settings-row-sub">Activation par "Hey Eva"</div></div>' +
-        '<label style="display:flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="sWakeWord"'+(S.wakeWordOn?' checked':'')+' style="accent-color:var(--cyan);width:16px;height:16px;"> <span style="font-size:0.78em;color:var(--text-muted)">Activé</span></label>' +
+        '<label class="eva-switch"><input type="checkbox" id="sWakeWord"'+(S.wakeWordOn?' checked':'')+'><span class="eva-switch-track"></span></label>' +
       '</div>' +
 
       /* Vitesse */
@@ -782,14 +793,14 @@ function renderSettings(section) {
       '<div class="settings-row">' +
         '<div><div class="settings-row-label">Mode Édition</div>' +
         '<div class="settings-row-sub">Autoriser la modification manuelle de la carte</div></div>' +
-        '<label class="alarm-toggle"><input type="checkbox" id="sBrainEditMode" ' + (window._brainEditMode ? 'checked' : '') + ' onchange="toggleBrainEditMode(this.checked)"><span class="alarm-slider"></span></label>' +
+        '<label class="eva-switch"><input type="checkbox" id="sBrainEditMode" ' + (window._brainEditMode ? 'checked' : '') + ' onchange="toggleBrainEditMode(this.checked)"><span class="eva-switch-track"></span></label>' +
       '</div>' +
       '<div id="brainEditWarning" style="display:' + (window._brainEditMode ? 'block' : 'none') + ';background:rgba(255,165,0,0.1);border:1px solid rgba(255,165,0,0.5);color:#ffb703;padding:10px;border-radius:8px;margin-bottom:15px;font-size:0.8em;line-height:1.4;">' +
       '<strong>⚠️ RÈGLE IMPORTANTE :</strong> Rédigez toujours à la <strong>3ème personne</strong>. N\'utilisez jamais "Je" ou "Mon".<br>Ex: "L\'utilisateur aime le cinéma" (et non "J\'aime le cinéma").</div>' +
       '<div class="settings-row">' +
         '<div><div class="settings-row-label">Apprentissage adaptatif</div>' +
         '<div class="settings-row-sub">Activer la mémorisation automatique des préférences</div></div>' +
-        '<label class="alarm-toggle"><input type="checkbox" id="sAdaptation"' + (S.adaptationEnabled ? ' checked' : '') + ' onchange="toggleAdaptation(this.checked)"><span class="alarm-slider"></span></label>' +
+        '<label class="eva-switch"><input type="checkbox" id="sAdaptation"' + (S.adaptationEnabled ? ' checked' : '') + ' onchange="toggleAdaptation(this.checked)"><span class="eva-switch-track"></span></label>' +
       '</div>' +
       (S.evaMemory && S.evaMemory.nodes && S.evaMemory.nodes.length > 0 ?
         '<div style="font-size:0.74em;color:var(--text-muted);margin-top:8px;"><strong>' + S.evaMemory.nodes.length + '</strong> nœuds et <strong>' + (S.evaMemory.links ? S.evaMemory.links.length : 0) + '</strong> connexions.<br><span style="font-size:0.8em;color:var(--text-dim)">Dernière mise à jour: ' + (S.evaMemory.lastUpdated ? new Date(S.evaMemory.lastUpdated).toLocaleDateString('fr-FR') : '') + '</span></div>'
@@ -1114,6 +1125,13 @@ async function saveAISettings() {
     if (mk) S.config[mk] = modelSel.value;
   }
   k = document.getElementById('sApiKeyGemini'); if(k) S.config.geminiApiKey = k.value.trim();
+  k = document.getElementById('sDailyQuotaLimit'); if(k) {
+    var ql = Math.max(0, parseInt(k.value, 10) || 0);
+    S.config.dailyQuotaLimit = ql;
+    if (window.EVAProviders && window.EVAProviders.EVAQuotas && window.EVAProviders.EVAQuotas.setUserLimit) {
+      window.EVAProviders.EVAQuotas.setUserLimit(ql);
+    }
+  }
   k = document.getElementById('sRequestDelayEnabled'); if(k) S.config.requestDelayEnabled = !!k.checked;
   k = document.getElementById('sRequestDelayMs'); if(k) S.config.requestDelayMs = Math.max(0, parseInt(k.value, 10) || 1500);
   k = document.getElementById('sAutoFallback'); if(k) S.config.autoFallback = !!k.checked;

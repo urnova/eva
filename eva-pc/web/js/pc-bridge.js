@@ -34,17 +34,7 @@
     if (pwaBanner) pwaBanner.style.display = 'none';
   }
 
-  /* ── 4. Injecter le badge PC dans la sidebar ── */
-  function injectPCBadge() {
-    var sbHeader = document.querySelector('.sb-header');
-    if (sbHeader && !document.getElementById('pcDesktopBadge')) {
-      var pcBadge = document.createElement('span');
-      pcBadge.id = 'pcDesktopBadge';
-      pcBadge.className = 'sb-platform-pill';
-      pcBadge.textContent = 'PC DESKTOP';
-      sbHeader.appendChild(pcBadge);
-    }
-  }
+  /* ── 4. Badge plateforme retiré pour interface unifiée ── */
 
   /* ── 5. Auto-Lancement au démarrage (dans Compte → Paramètres) ── */
   window.eva.autoLaunch.get().then(function(enabled) {
@@ -886,7 +876,6 @@
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', function() {
       hidePCUnnecessaryElements();
-      injectPCBadge();
     if (window.eva && window.eva.app && window.eva.app.version) { window.eva.app.version().then(function(v){ var av = document.getElementById("aboutVersionLabel"); if (av) av.textContent = "E.V.A Desktop v" + v; }).catch(function(){}); }
     });
     document.addEventListener('eva:authReady', function() {
@@ -895,7 +884,6 @@
     });
   } else {
     hidePCUnnecessaryElements();
-    injectPCBadge();
     document.addEventListener('eva:authReady', function() {
       injectPCSettingsTab();
       /* CW_UNIFIED_V2 */ // old second command consumer disabled

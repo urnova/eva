@@ -27,28 +27,28 @@ function setupUI() {
     if (!ttsBtn) return;
     ttsBtn.classList.toggle('tts-on', S.ttsOn);
     ttsBtn.title = S.ttsOn ? 'Voix activée — cliquer pour désactiver' : 'Voix désactivée — cliquer pour activer';
-    document.getElementById('ttsBtnIcon').innerHTML = S.ttsOn
+    var iconEl = document.getElementById('ttsBtnIcon');
+    if (iconEl) iconEl.innerHTML = S.ttsOn
       ? '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>'
       : '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/>';
   };
-  window.updateTtsBtn();
-  if (window.updateProviderBadge) window.updateProviderBadge();
-  ttsBtn.addEventListener('click', function() {
+  window.toggleTtsState = function() {
     S.ttsOn = !S.ttsOn;
+    if (!S.config) S.config = {};
     S.config.ttsOn = S.ttsOn;
     saveCfg();
     window.updateTtsBtn();
+    if (window.syncChatToolsUI) window.syncChatToolsUI();
     toast(S.ttsOn ? '🔊 Voix activée' : '🔇 Voix désactivée');
-  });
-
-  // WAKE WORD -- demarrage auto delegue a loadProfile (apres Firestore)
-  var wakeWordBtn = document.getElementById('wakeWordBtn');
-  wakeWordBtn.classList.toggle('active', S.wakeWordOn);
-  wakeWordBtn.addEventListener('click', function() {
+  };
+  window.toggleWakeWordState = function() {
     S.wakeWordOn = !S.wakeWordOn;
+    if (!S.config) S.config = {};
     S.config.wakeWordOn = S.wakeWordOn;
     saveCfg();
-    this.classList.toggle('active', S.wakeWordOn);
+    var wwBtn = document.getElementById('wakeWordBtn');
+    if (wwBtn) wwBtn.classList.toggle('active', S.wakeWordOn);
+    if (window.syncChatToolsUI) window.syncChatToolsUI();
     if (S.wakeWordOn) {
       if (window.EVAWakeWord) window.EVAWakeWord.start();
       toast('🎤 Wake Word activé — Dites "Hey Eva"');
@@ -56,7 +56,17 @@ function setupUI() {
       if (window.EVAWakeWord) window.EVAWakeWord.stop();
       toast('🔇 Wake Word désactivé');
     }
-  });
+  };
+  window.updateTtsBtn();
+  if (window.updateProviderBadge) window.updateProviderBadge();
+  if (ttsBtn) ttsBtn.addEventListener('click', window.toggleTtsState);
+
+  // WAKE WORD -- demarrage auto delegue a loadProfile (apres Firestore)
+  var wakeWordBtn = document.getElementById('wakeWordBtn');
+  if (wakeWordBtn) {
+    wakeWordBtn.classList.toggle('active', S.wakeWordOn);
+    wakeWordBtn.addEventListener('click', window.toggleWakeWordState);
+  }
 
   var evaToggleEl = document.getElementById('evaToggleBtn');
   if (evaToggleEl) {
@@ -77,10 +87,10 @@ function setupUI() {
     var ttsOn = !!(window.S && window.S.ttsOn);
     var wakeOn = !!(window.S && window.S.wakeWordOn);
     if (dsBtn) dsBtn.classList.toggle('active', deepOn);
-    if (dsSt) { dsSt.textContent = deepOn ? 'On' : 'Off'; dsSt.classList.toggle('on', deepOn); }
-    if (mSt) { mSt.textContent = mediaOn ? 'On' : 'Off'; mSt.classList.toggle('on', mediaOn); }
-    if (tSt) { tSt.textContent = ttsOn ? 'On' : 'Off'; tSt.classList.toggle('on', ttsOn); }
-    if (wSt) { wSt.textContent = wakeOn ? 'On' : 'Off'; wSt.classList.toggle('on', wakeOn); }
+    if (dsSt) dsSt.classList.toggle('on', deepOn);
+    if (mSt) mSt.classList.toggle('on', mediaOn);
+    if (tSt) tSt.classList.toggle('on', ttsOn);
+    if (wSt) wSt.classList.toggle('on', wakeOn);
     if (dot) dot.style.display = (deepOn || mediaOn) ? 'inline-block' : 'none';
   };
   window.closeChatToolsMenu = function() {
@@ -89,16 +99,26 @@ function setupUI() {
     if (m) m.classList.remove('open');
     if (b) b.classList.remove('active');
   };
+  window.closeAllComposerMenus = function() {
+    if (window.closeToneMenu) closeToneMenu();
+    if (window.closeChatToolsMenu) closeChatToolsMenu();
+    var mb = document.getElementById('convModelBtn');
+    var md = document.getElementById('modelDropdown');
+    if (mb) { mb.classList.remove('open'); mb.setAttribute('aria-expanded', 'false'); }
+    if (md) md.classList.remove('open');
+  };
   window.toggleChatToolsMenu = function(e) {
     if (e) e.stopPropagation();
-    closeToneMenu();
     var m = document.getElementById('chatToolsMenu');
     var b = document.getElementById('chatToolsBtn');
     if (!m) return;
     var open = m.classList.contains('open');
-    window.syncChatToolsUI();
-    m.classList.toggle('open', !open);
-    if (b) b.classList.toggle('active', !open);
+    window.closeAllComposerMenus();
+    if (!open) {
+      window.syncChatToolsUI();
+      m.classList.add('open');
+      if (b) b.classList.add('active');
+    }
   };
   window.toggleDeepSearchOption = function() {
     window._evaDeepSearch = !window._evaDeepSearch;
@@ -139,15 +159,9 @@ function setupUI() {
     e.stopPropagation();
     var btn = document.getElementById('toneSelectBtn');
     var dd  = document.getElementById('toneDropdown');
-    var open = dd.classList.contains('open');
-    // Close any other open dropdown first
-    closeToneMenu();
-    /* Fermer le dropdown modèle */
-    var mb = document.getElementById('convModelBtn');
-    var md = document.getElementById('modelDropdown');
-    if (mb) { mb.classList.remove('open'); mb.setAttribute('aria-expanded','false'); }
-    if (md) md.classList.remove('open');
-    if (!open) {
+    var open = dd && dd.classList.contains('open');
+    if (window.closeAllComposerMenus) window.closeAllComposerMenus();
+    if (!open && btn && dd) {
       btn.classList.add('open');
       dd.classList.add('open');
       btn.setAttribute('aria-expanded', 'true');
@@ -168,8 +182,8 @@ function setupUI() {
     var labelEl = document.getElementById('toneSelectLabel');
     if (iconEl)  iconEl.textContent  = icon;
     if (labelEl) labelEl.textContent = label;
-    // Mark active
-    document.querySelectorAll('.tone-option').forEach(function(o){ o.classList.remove('active'); });
+    // Mark active (uniquement dans #toneDropdown)
+    document.querySelectorAll('#toneDropdown .tone-option').forEach(function(o){ o.classList.remove('active'); });
     optEl.classList.add('active');
     // Apply tone to state
     S.tone = tone;
@@ -278,27 +292,25 @@ function setupUI() {
   // Search
   document.getElementById('searchInput').addEventListener('input', function() { filterConvs(this.value); });
 
-  // Alarms
-  document.getElementById('newAlarmBtn').addEventListener('click', function() { openAlarmModal(null); });
-
   // Events
-  document.getElementById('newEventBtn').addEventListener('click', function() { openEventModal(null); });
+  var newEventBtn = document.getElementById('newEventBtn');
+  if (newEventBtn) newEventBtn.addEventListener('click', function() { openEventModal(null); });
 
   // Calendar nav
-  document.getElementById('calPrevBtn').addEventListener('click', function() {
+  var calPrevBtn = document.getElementById('calPrevBtn');
+  if (calPrevBtn) calPrevBtn.addEventListener('click', function() {
     S.calMonth--; if (S.calMonth < 0) { S.calMonth = 11; S.calYear--; }
     renderCalendar();
   });
-  document.getElementById('calNextBtn').addEventListener('click', function() {
+  var calNextBtn = document.getElementById('calNextBtn');
+  if (calNextBtn) calNextBtn.addEventListener('click', function() {
     S.calMonth++; if (S.calMonth > 11) { S.calMonth = 0; S.calYear++; }
     renderCalendar();
   });
 
   // Notes
-  document.getElementById('newNoteBtn').addEventListener('click', function() { openNoteModal(null); });
-
-  // Reminders
-  document.getElementById('newReminderBtn').addEventListener('click', function() { openReminderModal(null); });
+  var newNoteBtn = document.getElementById('newNoteBtn');
+  if (newNoteBtn) newNoteBtn.addEventListener('click', function() { openNoteModal(null); });
 }
 
 function autoResize(el) {
@@ -331,7 +343,7 @@ window._initPathRouter = function() {
   } else {
     var view = p.replace(/^\/chat\//, '') || 'chat';
     if (view === 'agenda') view = 'calendar';
-    var valid = ['notes','alarms','reminders','calendar','mail','cloudworks','reports','visionRepair','visionAssist'];
+    var valid = ['notes','calendar','mail','cloudworks','reports','visionRepair','visionAssist'];
     if (valid.indexOf(view) !== -1) {
       setTimeout(function() { setView(view); }, 900);
     }
@@ -348,7 +360,7 @@ window.addEventListener('popstate', function() {
     if (m) m.classList.remove('open');
     var view = p.replace(/^\/chat\//, '') || 'chat';
     if (view === 'agenda') view = 'calendar';
-    var valid = ['notes','alarms','reminders','calendar','mail','cloudworks','reports','visionRepair','visionAssist'];
+    var valid = ['notes','calendar','mail','cloudworks','reports','visionRepair','visionAssist'];
     setView(valid.indexOf(view) !== -1 ? view : 'chat');
   }
 });
@@ -366,8 +378,6 @@ function setView(name) {
   /* ── Mode pleine page pour les vues dédiées ── */
   document.body.setAttribute('data-view', name);
   if (name === 'notes') loadNotes();
-  if (name === 'alarms') loadAlarms();
-  if (name === 'reminders') loadReminders();
   if (name === 'calendar') { loadEvents(); renderCalendar(); }
   if (name === 'mail' && window.EVAMail && window.EVAMail.load) window.EVAMail.load();
   if (name === 'cloudworks' && window.loadCloudWorks) loadCloudWorks();

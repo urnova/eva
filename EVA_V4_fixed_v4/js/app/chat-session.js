@@ -224,17 +224,20 @@ function toggleModelMenu(e) {
   e.stopPropagation();
   var btn      = document.getElementById('convModelBtn');
   var dropdown = document.getElementById('modelDropdown');
-  var isOpen   = btn.classList.contains('open');
-  /* Fermer aussi le dropdown de ton si ouvert */
-  var toneBtn  = document.getElementById('toneSelectBtn');
-  var toneDd   = document.getElementById('toneDropdown');
-  if (toneBtn) { toneBtn.classList.remove('open'); toneBtn.setAttribute('aria-expanded','false'); }
-  if (toneDd)  toneDd.classList.remove('open');
-  if (isOpen) {
-    btn.classList.remove('open'); btn.setAttribute('aria-expanded','false');
-    dropdown.classList.remove('open');
+  var isOpen   = btn && btn.classList.contains('open');
+  if (typeof window.closeAllComposerMenus === 'function') {
+    window.closeAllComposerMenus();
   } else {
-    btn.classList.add('open'); btn.setAttribute('aria-expanded','true');
+    var toneBtn  = document.getElementById('toneSelectBtn');
+    var toneDd   = document.getElementById('toneDropdown');
+    if (toneBtn) { toneBtn.classList.remove('open'); toneBtn.setAttribute('aria-expanded','false'); }
+    if (toneDd)  toneDd.classList.remove('open');
+    if (typeof window.closeChatToolsMenu === 'function') window.closeChatToolsMenu();
+  }
+  if (!isOpen && btn && dropdown) {
+    if (typeof updateModelSelectUI === 'function') updateModelSelectUI();
+    btn.classList.add('open');
+    btn.setAttribute('aria-expanded', 'true');
     dropdown.classList.add('open');
   }
 }
