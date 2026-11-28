@@ -1,4 +1,4 @@
-﻿/* EVA V4 WEB — CLOUDWORKS.JS — Contrôle à distance via CWBus + CWModal */
+﻿/* EVA V4 WEB — CLOUDWORKS.JS — Obsidian Pro sans emojis */
 (function() {
 'use strict';
 
@@ -6,6 +6,10 @@ var _cwUnsub = null;
 var _cwResultUnsub = null;
 var _bgDeviceUnsub = null;
 var MAX_LOG = 8;
+
+var SVG_PC = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>';
+var SVG_TERMINAL = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>';
+var SVG_SIGNAL_ERR = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#94a3b8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>';
 
 function esc(s) {
   return String(s == null ? '' : s)
@@ -71,8 +75,8 @@ async function loadCloudWorks() {
   var list = document.getElementById('cwDeviceList');
   if (!list) return;
 
-  _ensureWebControlBar();
-  list.innerHTML = '<div class="cw-empty"><div class="cw-spinner"></div>Chargement des appareils…</div>';
+  if (window._cwDevicesCache) _refreshTargetSelector(window._cwDevicesCache);
+  list.innerHTML = '<div class="cw-empty"><div class="cw-spinner"></div><span>Chargement des appareils...</span></div>';
   _setStats(null, null, null);
 
   if (_cwUnsub) { _cwUnsub(); _cwUnsub = null; }
@@ -83,7 +87,7 @@ async function loadCloudWorks() {
       .onSnapshot(function(snap) {
         renderDevices(snap);
       }, function(err) {
-        list.innerHTML = '<div class="cw-empty"><div class="cw-empty-icon">📡</div>Impossible de charger les appareils.<br><small style="opacity:0.6">' + esc(err.message) + '</small></div>';
+        list.innerHTML = '<div class="cw-empty"><div class="cw-empty-icon">' + SVG_SIGNAL_ERR + '</div><div class="cw-empty-title">CONNEXION INDISPONIBLE</div><span>' + esc(err.message) + '</span></div>';
         _setStats(0, 0, 0);
       });
 
@@ -96,36 +100,9 @@ async function loadCloudWorks() {
         console.warn('[CW Web] Activity snapshot error:', err);
       });
   } catch(e) {
-    list.innerHTML = '<div class="cw-empty"><div class="cw-empty-icon">⚠️</div>Erreur Firebase.</div>';
+    list.innerHTML = '<div class="cw-empty"><div class="cw-empty-icon">' + SVG_SIGNAL_ERR + '</div><div class="cw-empty-title">ERREUR FIREBASE</div></div>';
     _setStats(0, 0, 0);
   }
-}
-
-function _ensureWebControlBar() {
-  var wrap = document.querySelector('#viewCloudworks .cw-wrap');
-  var listEl = document.getElementById('cwDeviceList');
-  if (!wrap || !listEl || document.getElementById('cwWebCommandPanel')) return;
-
-  var panel = document.createElement('div');
-  panel.id = 'cwWebCommandPanel';
-  panel.className = 'cw-web-cmd';
-  panel.innerHTML =
-    '<div class="cw-web-cmd-top">' +
-      '<div class="cw-web-cmd-title">⚡ Contrôle à distance — PC connecté</div>' +
-      '<div class="cw-web-cmd-actions">' +
-        '<select id="cwWebTargetSelect" class="cw-select"><option value="">PC cible automatique</option></select>' +
-        '<button class="cw-btn cw-btn-muted" onclick="window.cwPurgeOfflineDevices()">🧹 Purger hors ligne</button>' +
-        '<a class="cw-btn cw-btn-cyan" href="/download">⬇ E.V.A Desktop</a>' +
-      '</div>' +
-    '</div>' +
-    '<div class="cw-web-cmd-row">' +
-      '<textarea id="cwAgenticPrompt" class="cw-textarea" rows="2" placeholder="Ex: Crée un fichier notes.txt sur le Bureau ou ouvre la calculatrice..."></textarea>' +
-      '<button class="cw-btn cw-btn-primary cw-web-run-btn" onclick="window._cwWebRunAgentic()">▶ Exécuter sur le PC</button>' +
-    '</div>' +
-    '<div id="cwAgenticStatus" style="display:none;margin-top:10px;"></div>';
-
-  listEl.parentNode.insertBefore(panel, listEl);
-  if (window._cwDevicesCache) _refreshTargetSelector(window._cwDevicesCache);
 }
 
 function _refreshTargetSelector(arr) {
@@ -140,7 +117,7 @@ function _refreshTargetSelector(arr) {
     online.forEach(function(d) {
       var id = esc(d.deviceId || d.id);
       var name = esc(d.deviceName || d.id);
-      html += '<option value="' + id + '">🟢 ' + name + '</option>';
+      html += '<option value="' + id + '">' + name + ' (En ligne)</option>';
     });
   }
   sel.innerHTML = html;
@@ -170,10 +147,10 @@ function renderDevices(snap) {
   if (snap.empty) {
     list.innerHTML =
       '<div class="cw-empty">' +
-        '<div class="cw-empty-icon">🖥️</div>' +
+        '<div class="cw-empty-icon">' + SVG_PC + '</div>' +
         '<div class="cw-empty-title">AUCUN APPAREIL CONNECTÉ</div>' +
         '<span>Installez E.V.A Desktop sur votre PC pour qu\'il apparaisse ici automatiquement.</span>' +
-        '<div style="margin-top:12px;"><a href="/download" style="color:var(--cyan,#00d4ff);font-weight:700;text-decoration:underline;">Télécharger E.V.A Desktop</a></div>' +
+        '<div style="margin-top:12px;"><a href="/download" style="color:var(--cyan,#00d4ff);font-weight:700;text-decoration:none;">Télécharger E.V.A Desktop</a></div>' +
       '</div>';
     _setStats(0, 0, 0);
     return;
@@ -188,8 +165,7 @@ function renderDevices(snap) {
     var seenMs = toMs(d.lastSeen) || toMs(d.updatedAt);
     var online = d.online === true && seenMs > 0 && (Date.now() - seenMs) < 120000;
     var seen = seenMs ? new Date(seenMs).toLocaleString('fr-FR') : 'Inconnu';
-    var iconMap = { mac: '🍎', linux: '🐧', windows: '🖥️' };
-    var icon = iconMap[d.deviceType] || '🖥️';
+    var icon = (d.deviceType === 'linux' || d.deviceType === 'mac') ? SVG_TERMINAL : SVG_PC;
     var typeLabel = { mac: 'macOS', linux: 'Linux', windows: 'Windows' }[d.deviceType] || 'PC';
     var did = esc(d.id);
     var dname = esc(d.deviceName || d.deviceId || d.id);
@@ -220,7 +196,7 @@ function renderDevices(snap) {
       '<div class="cw-card-inner">' +
         '<div class="cw-card-top">' +
           '<div class="cw-card-left">' +
-            '<div class="cw-card-iconwrap">' + icon + '</div>' +
+            '<div class="cw-card-iconwrap cw-svg-icon">' + icon + '</div>' +
             '<div class="cw-card-info">' +
               '<div class="cw-card-name">' + dname + '</div>' +
               '<div class="cw-card-sub">' + typeLabel + ' · ' + esc(d.deviceId || d.id) + (d.llmModelInstalled ? ' · IA locale prête' : '') + '</div>' +
@@ -340,10 +316,11 @@ function _renderActivityLog(snap) {
     var d = doc.data();
     var time = toMs(d.updatedAt);
     var tStr = time ? new Date(time).toLocaleString('fr-FR') : '';
-    var icon = d.status === 'done' ? '✓' : d.status === 'error' ? '✗' : d.status === 'cancelled' ? '■' : '⟳';
+    var badge = d.status === 'done' ? 'OK' : d.status === 'error' ? 'ERR' : d.status === 'cancelled' ? 'STOP' : 'RUN';
+    var badgeCol = d.status === 'done' ? '#34d399' : d.status === 'error' ? '#f87171' : '#94a3b8';
     var label = (d.payload && d.payload.prompt) ? d.payload.prompt : (d.type || 'commande');
-    html += '<div style="display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid rgba(255,255,255,0.06);font-size:12px;">' +
-      '<span>' + icon + ' ' + esc(String(label).slice(0, 65)) + '</span>' +
+    html += '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid rgba(255,255,255,0.06);font-size:12px;">' +
+      '<span style="display:flex;align-items:center;gap:8px;min-width:0;"><span style="font-size:10px;font-weight:700;color:' + badgeCol + ';min-width:34px;">' + badge + '</span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + esc(String(label).slice(0, 65)) + '</span></span>' +
       '<span style="color:#64748b;white-space:nowrap;">' + esc(tStr) + '</span>' +
     '</div>';
   });

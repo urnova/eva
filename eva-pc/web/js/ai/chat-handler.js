@@ -134,9 +134,9 @@ async function sendMessage(userMessage, options) {
     // Envoyer au provider principal
     let response = await currentProvider.sendMessage(conversationContext, systemPrompt);
 
-    // Cascade fallback STRICTEMENT opt-in (jamais silencieux si autoFallback !== true)
+    // Cascade fallback STRICTEMENT opt-in (jamais Puter silencieux pour éviter les popups quota)
     if (!response.success && currentConfig && currentConfig.autoFallback === true) {
-      const chain = ['pollinations', 'gemini', 'puter', 'eva'].filter(x => x !== provName);
+      const chain = ['pollinations', 'gemini', 'eva'].filter(x => x !== provName);
       for (const alt of chain) {
         if (alt === 'gemini' && !currentConfig.geminiApiKey) continue;
         try {

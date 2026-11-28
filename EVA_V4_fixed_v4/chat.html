@@ -78,7 +78,7 @@
       <div class="nav-item" data-view="cloudworks" id="navCloudWorks" style="display:none;">
         <svg viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></svg>
         Cloud Works
-        <span style="margin-left:auto;background:rgba(0,212,255,0.12);color:var(--cyan);font-size:0.5em;font-family:'Orbitron',monospace;padding:2px 7px;border-radius:20px;font-weight:800;border:1px solid rgba(0,212,255,0.3);letter-spacing:0.5px;">⚗ EXP</span>
+        <span style="margin-left:auto;background:rgba(0,212,255,0.12);color:var(--cyan);font-size:0.5em;font-family:'Orbitron',monospace;padding:2px 7px;border-radius:20px;font-weight:800;border:1px solid rgba(0,212,255,0.3);letter-spacing:0.5px;">DISTANT</span>
       </div>
     </div>
 
@@ -333,25 +333,7 @@
     <!-- View: Chat -->
     <div class="view active" id="viewChat">
       <div class="chat-bg-watermark" aria-hidden="true">
-        <svg class="eva-watermark-svg" viewBox="0 0 360 110" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-          <defs>
-            <linearGradient id="evaWmGrad" x1="0" y1="0" x2="360" y2="110" gradientUnits="userSpaceOnUse">
-              <stop offset="0%" stop-color="#00d4ff"/>
-              <stop offset="55%" stop-color="#7b8bf5"/>
-              <stop offset="100%" stop-color="#b794f6"/>
-            </linearGradient>
-          </defs>
-          <!-- E -->
-          <path d="M22 18 H94 L82 32 H22 Z" fill="url(#evaWmGrad)"/>
-          <path d="M22 48 H84 L74 62 H22 Z" fill="url(#evaWmGrad)"/>
-          <path d="M34 78 H94 V92 H22 Z" fill="url(#evaWmGrad)"/>
-          <!-- V + slash -->
-          <path d="M118 18 H136 L176 92 H158 Z" fill="url(#evaWmGrad)"/>
-          <path d="M226 10 L118 82 L126 70 L214 14 Z" fill="url(#evaWmGrad)"/>
-          <path d="M174 92 L214 18 H196 L165 76 Z" fill="url(#evaWmGrad)"/>
-          <!-- A -->
-          <path d="M242 92 L276 18 H296 L332 92 H313 L286 34 L260 92 Z" fill="url(#evaWmGrad)"/>
-        </svg>
+        <img src="/assets/images/eva-logo.png" class="eva-watermark-img" alt="" draggable="false">
       </div>
       <div class="messages-area" id="messagesArea">
         <div class="chat-welcome" id="chatWelcome">
@@ -394,20 +376,14 @@
                 </div>
               </div>
               <div class="tone-select-wrap" id="chatToolsWrap">
-                <button type="button" class="input-pill-toggle" id="chatToolsBtn" title="Outils & modes (Recherche, Wake Word, Médias...)" onclick="toggleChatToolsMenu(event)">
+                <button type="button" class="input-pill-toggle" id="chatToolsBtn" title="Outils & modes (Recherche, Wake Word, Voix...)" onclick="toggleChatToolsMenu(event)">
                   <svg viewBox="0 0 24 24"><line x1="21" x2="14" y1="4" y2="4"/><line x1="10" x2="3" y1="4" y2="4"/><line x1="21" x2="12" y1="12" y2="12"/><line x1="8" x2="3" y1="12" y2="12"/><line x1="21" x2="16" y1="20" y2="20"/><line x1="12" x2="3" y1="20" y2="20"/><line x1="14" x2="14" y1="2" y2="6"/><line x1="8" x2="8" y1="10" y2="14"/><line x1="16" x2="16" y1="18" y2="22"/></svg>
-                  <span id="chatToolsActiveDot" class="tools-active-dot" style="display:none;"></span>
                 </button>
                 <div class="tone-dropdown chat-tools-menu" id="chatToolsMenu" role="menu">
                   <button type="button" class="tone-option" id="deepSearchBtn" onclick="toggleDeepSearchOption()">
                     <span class="tone-opt-icon">🔍</span>
                     <span class="tone-opt-label">Recherche approfondie</span>
                     <span class="eva-levier" id="deepSearchState" aria-hidden="true"></span>
-                  </button>
-                  <button type="button" class="tone-option" id="toolMediaBtn" onclick="toggleMediaGenOption()">
-                    <span class="tone-opt-icon">🎨</span>
-                    <span class="tone-opt-label">Génération média</span>
-                    <span class="eva-levier" id="mediaGenState" aria-hidden="true"></span>
                   </button>
                   <button type="button" class="tone-option" id="toolTtsBtn" onclick="if(window.toggleTtsState)toggleTtsState()">
                     <span class="tone-opt-icon">🔊</span>
@@ -835,51 +811,59 @@
     <!-- ══ VIEW: CLOUD WORKS ══ -->
     <div class="view" id="viewCloudworks">
 
-      <!-- Header dédié (remplace le chat-header masqué) -->
       <div class="cw-page-header">
         <div class="cw-page-header-left">
           <button class="hamburger" id="cwHamburgerBtn" onclick="toggleSidebar()" title="Menu" style="margin-right:4px;">
             <svg viewBox="0 0 24 24"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
           </button>
           <div class="cw-page-icon">
-            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <defs><linearGradient id="cwGrad2" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0%" stop-color="#00d4ff"/><stop offset="100%" stop-color="#00d4ff"/></linearGradient></defs>
-              <path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z" stroke="url(#cwGrad2)"/>
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#00d4ff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/>
             </svg>
           </div>
           <div class="cw-page-title-group">
             <div style="display:flex;align-items:center;gap:10px;">
               <div class="cw-page-title">CLOUD WORKS</div>
-              <div class="cw-page-badge">⚗ EXP</div>
+              <div class="cw-page-badge">CONTRÔLE DISTANT</div>
             </div>
-            <div class="cw-page-sub">Contrôle à distance de vos appareils en temps réel</div>
+            <div class="cw-page-sub">Pilotez vos postes Windows connectés en temps réel</div>
           </div>
         </div>
-
+        <div class="cw-page-actions">
+          <a href="/download" target="_blank" class="cw-add-btn" style="text-decoration:none;">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            <span>E.V.A Desktop</span>
+          </a>
+        </div>
       </div>
 
-      <!-- Contenu pleine largeur -->
       <div class="view-content">
         <div class="cw-wrap">
 
-          <!-- Stats -->
+          <!-- Stats Obsidian -->
           <div class="cw-stats-bar">
             <div class="cw-stat-card">
-              <div class="cw-stat-icon total">🖥️</div>
+              <div class="cw-stat-icon total">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+              </div>
               <div>
                 <div class="cw-stat-val" id="cwStatTotal">—</div>
                 <div class="cw-stat-lbl">Appareils</div>
               </div>
             </div>
             <div class="cw-stat-card">
-              <div class="cw-stat-icon online">📡</div>
+              <div class="cw-stat-icon online">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#34d399" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/></svg>
+              </div>
               <div>
                 <div class="cw-stat-val online" id="cwStatOnline">—</div>
                 <div class="cw-stat-lbl">En ligne</div>
               </div>
             </div>
             <div class="cw-stat-card">
-              <div class="cw-stat-icon offline">💤</div>
+              <div class="cw-stat-icon offline">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#71717a" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="2" y1="2" x2="22" y2="22"/></svg>
+              </div>
               <div>
                 <div class="cw-stat-val offline" id="cwStatOffline">—</div>
                 <div class="cw-stat-lbl">Hors ligne</div>
@@ -887,60 +871,57 @@
             </div>
           </div>
 
-          <!-- Liste appareils -->
-          <div class="cw-section-title">Appareils connectés</div>
+          <!-- Grille principale Obsidian Pro -->
+          <div class="cw-pc-grid">
+            <div class="cw-section" id="cwWebCommandPanel">
+              <div class="cw-web-cmd-top">
+                <div class="cw-web-cmd-title">Exécution distante</div>
+                <div class="cw-web-cmd-actions">
+                  <select id="cwWebTargetSelect" class="cw-select"><option value="">PC cible automatique</option></select>
+                </div>
+              </div>
+              <div class="cw-web-cmd-row">
+                <textarea id="cwAgenticPrompt" class="cw-textarea" rows="3" placeholder="Ex : Crée un fichier notes.txt sur le Bureau ou prends une capture d'écran..."></textarea>
+              </div>
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:10px;">
+                <button type="button" class="cw-btn cw-btn-muted" onclick="window.cwPurgeOfflineDevices()">Nettoyer hors ligne</button>
+                <button type="button" class="cw-btn cw-btn-primary cw-web-run-btn" onclick="window._cwWebRunAgentic()">Exécuter sur le PC</button>
+              </div>
+              <div id="cwAgenticStatus" style="display:none;margin-top:12px;"></div>
+            </div>
+
+            <div class="cw-section">
+              <div class="cw-web-cmd-top">
+                <div class="cw-web-cmd-title">Déploiement PC</div>
+                <span class="cw-badge cw-badge-on" style="font-size:0.68em;">WINDOWS X64</span>
+              </div>
+              <p style="font-size:0.8em;color:var(--text-muted);line-height:1.55;margin:0 0 14px;">
+                Installez E.V.A Desktop et connectez le même compte : votre ordinateur se synchronise automatiquement ici pour exécuter commandes, captures et automatisations.
+              </p>
+              <div style="display:flex;flex-direction:column;gap:8px;font-size:0.78em;color:#cbd5e1;margin-bottom:14px;">
+                <div style="display:flex;justify-content:space-between;padding:7px 10px;background:#131316;border-radius:8px;border:1px solid rgba(255,255,255,0.06);"><span>1. Installer E.V.A Desktop</span><span style="color:#00d4ff;">Windows</span></div>
+                <div style="display:flex;justify-content:space-between;padding:7px 10px;background:#131316;border-radius:8px;border:1px solid rgba(255,255,255,0.06);"><span>2. Connecter le même compte</span><span style="color:#34d399;">Temps réel</span></div>
+              </div>
+              <a href="/download" target="_blank" class="cw-btn cw-btn-cyan" style="display:inline-flex;align-items:center;justify-content:center;width:100%;padding:9px 14px;box-sizing:border-box;">
+                Télécharger E.V.A Desktop
+              </a>
+            </div>
+          </div>
+
+          <!-- Appareils connectés -->
+          <div class="cw-section-title" style="margin-top:18px;">Appareils connectés</div>
           <div class="cw-list" id="cwDeviceList">
             <div class="cw-empty">
-              <div class="cw-empty-icon">🖥️</div>
               <div class="cw-empty-title">AUCUN APPAREIL CONNECTÉ</div>
               <span>Installez E.V.A Desktop sur votre PC pour commencer</span>
             </div>
           </div>
 
           <!-- Journal d'activité -->
-          <div class="cw-section-title" style="margin-top:10px;">Activité récente</div>
+          <div class="cw-section-title" style="margin-top:18px;">Journal d'activité récente</div>
           <div class="cw-activity-box">
             <div class="cw-log-list" id="cwActivityLog">
               <div class="cw-log-empty">Aucune commande récente</div>
-            </div>
-          </div>
-
-          <!-- Guide de connexion -->
-          <div class="cw-guide-v2" style="margin-top:28px;">
-            <div class="cw-guide-header-v2">
-              <div class="cw-guide-badge">⚗ EXPÉRIMENTAL</div>
-              <div class="cw-guide-title-v2">CONNECTER UN APPAREIL</div>
-              <div class="cw-guide-sub-v2">Contrôlez n'importe quel PC depuis E.V.A en 3 étapes simples</div>
-            </div>
-            <div class="cw-steps-grid">
-              <div class="cw-step-v2">
-                <div class="cw-step-num">1</div>
-                <div class="cw-step-icon">⬇️</div>
-                <div class="cw-step-label">Téléchargez l'agent</div>
-                <div class="cw-step-desc">Installez E.V.A Desktop sur Windows, macOS ou Linux</div>
-              </div>
-              <div class="cw-step-v2">
-                <div class="cw-step-num">2</div>
-                <div class="cw-step-icon">🔑</div>
-                <div class="cw-step-label">Connectez votre compte</div>
-                <div class="cw-step-desc">Même identifiant Google ou Email que sur cette interface</div>
-              </div>
-              <div class="cw-step-v2">
-                <div class="cw-step-num">3</div>
-                <div class="cw-step-icon">✅</div>
-                <div class="cw-step-label">Votre PC apparaît</div>
-                <div class="cw-step-desc">Commandes à distance disponibles instantanément</div>
-              </div>
-            </div>
-            <div class="cw-actions-row">
-              <a href="/download" target="_blank" class="cw-dl-btn-v2" style="text-decoration:none;">
-              <svg viewBox="0 0 24 24" width="20" height="20" stroke="var(--cyan)" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
-              <div style="text-align:left;flex:1;">
-                <div style="font-weight:600;color:var(--text);font-size:0.95em;">Télécharger E.V.A Desktop</div>
-                <div style="font-size:0.75em;color:var(--text-muted);margin-top:2px;">Windows (Dernière version)</div>
-              </div>
-              <span class="cw-soon-badge" style="background:rgba(74, 222, 128, 0.15);color:#4ade80;border:1px solid rgba(74, 222, 128, 0.3);">Télécharger</span>
-            </a>
             </div>
           </div>
 

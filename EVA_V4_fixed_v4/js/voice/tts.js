@@ -25,6 +25,36 @@ var _skipTtsBtn  = null; /* bouton "couper la voix" dans le header */
 var _elevenlabsAudio = null; /* Audio en cours pour ElevenLabs */
 var _edgeAudio = null; /* Audio en cours pour Edge Neural TTS */
 var _edgeAbort = false;
+var _geminiAudio = null; /* Audio en cours pour Google Gemini TTS */
+var _geminiAbort = false;
+
+function _pcm16B64ToAudioBlob(b64, mimeType) {
+  var raw = atob(b64);
+  var bytes = new Uint8Array(raw.length);
+  for (var i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
+  if (mimeType && /wav|mpeg|mp3|ogg|mp4|webm/i.test(mimeType)) {
+    return new Blob([bytes], { type: mimeType.split(';')[0] });
+  }
+  var rateMatch = String(mimeType || '').match(/rate=(\d+)/i);
+  var sampleRate = rateMatch ? parseInt(rateMatch[1], 10) : 24000;
+  var header = new ArrayBuffer(44);
+  var v = new DataView(header);
+  var writeStr = function(off, s) { for (var j = 0; j < s.length; j++) v.setUint8(off + j, s.charCodeAt(j)); };
+  writeStr(0, 'RIFF');
+  v.setUint32(4, 36 + bytes.length, true);
+  writeStr(8, 'WAVE');
+  writeStr(12, 'fmt ');
+  v.setUint32(16, 16, true);
+  v.setUint16(20, 1, true);
+  v.setUint16(22, 1, true);
+  v.setUint32(24, sampleRate, true);
+  v.setUint32(28, sampleRate * 2, true);
+  v.setUint16(32, 2, true);
+  v.setUint16(34, 16, true);
+  writeStr(36, 'data');
+  v.setUint32(40, bytes.length, true);
+  return new Blob([header, bytes], { type: 'audio/wav' });
+}
 
 /* ── Appel le bon engine selon la config ── */
 function _getEngine(config) {
@@ -89,6 +119,67 @@ function _getEngine(config) {
           try { _edgeAudio.pause(); } catch(_) {}
           _edgeAudio = null;
         }
+      }
+    };
+  }
+  if (prov === 'gemini-tts') {
+    return {
+      speak: function(text, cfg, onStart, onEnd) {
+        var key = ((cfg && (cfg.geminiTtsApiKey || cfg.geminiApiKey)) ||
+                   (window.S && window.S.config && (window.S.config.geminiTtsApiKey || window.S.config.geminiApiKey)) || '').trim();
+        var voiceName = (cfg && cfg.geminiTtsVoice) ||
+                        (window.S && window.S.config && window.S.config.geminiTtsVoice) ||
+                        'Aoede';
+        if (!key) {
+          console.warn('[EVA TTS] Gemini TTS : clé API manquante, fallback navigateur.');
+          if (window.toast) try { window.toast('Clé Gemini manquante — Voix navigateur active', 'warning'); } catch(_) {}
+          _speakNative(text, cfg);
+          if (onEnd) onEnd();
+          return;
+        }
+        _geminiAbort = false;
+        if (onStart) onStart();
+        fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent?key=' + encodeURIComponent(key), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: text }] }],
+            generationConfig: {
+              responseModalities: ['AUDIO'],
+              speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voiceName } } }
+            }
+          })
+        }).then(function(r) {
+          return r.json().then(function(j) { return { ok: r.ok, status: r.status, data: j }; });
+        }).then(function(res) {
+          if (_geminiAbort) { _geminiAudio = null; if (onEnd) onEnd(); return; }
+          if (!res.ok) throw new Error(res.data && res.data.error && res.data.error.message || ('Gemini TTS HTTP ' + res.status));
+          var parts = (res.data && res.data.candidates && res.data.candidates[0] && res.data.candidates[0].content && res.data.candidates[0].content.parts) || [];
+          var audioPart = parts.find(function(p) { return p && p.inlineData && p.inlineData.data; });
+          if (!audioPart) throw new Error('Audio Gemini absent');
+          var blob = _pcm16B64ToAudioBlob(audioPart.inlineData.data, audioPart.inlineData.mimeType);
+          var url = URL.createObjectURL(blob);
+          _geminiAudio = new Audio(url);
+          var sr = parseFloat((cfg && cfg.speechRate) || (window.S && window.S.config && window.S.config.speechRate) || 1) || 1;
+          try { _geminiAudio.playbackRate = Math.min(1.6, Math.max(0.7, sr)); } catch(_) {}
+          _geminiAudio.onended = function() { try { URL.revokeObjectURL(url); } catch(_) {} _geminiAudio = null; if (onEnd) onEnd(); };
+          _geminiAudio.onerror = function() { try { URL.revokeObjectURL(url); } catch(_) {} _geminiAudio = null; if (onEnd) onEnd(); };
+          _geminiAudio.play().catch(function() {
+            try { URL.revokeObjectURL(url); } catch(_) {}
+            _geminiAudio = null;
+            _speakNative(text, cfg);
+            if (onEnd) onEnd();
+          });
+        }).catch(function(err) {
+          console.warn('[EVA TTS Gemini] Fallback:', err);
+          _geminiAudio = null;
+          _speakNative(text, cfg);
+          if (onEnd) onEnd();
+        });
+      },
+      stop: function() {
+        _geminiAbort = true;
+        if (_geminiAudio) { try { _geminiAudio.pause(); _geminiAudio = null; } catch(_) {} }
       }
     };
   }
@@ -320,6 +411,10 @@ window.EVATTS = {
     if (_edgeAudio) {
       try { _edgeAudio.pause(); _edgeAudio = null; } catch(e) {}
     }
+    _geminiAbort = true;
+    if (_geminiAudio) {
+      try { _geminiAudio.pause(); _geminiAudio = null; } catch(e) {}
+    }
     if (_elevenlabsAudio) {
       try { _elevenlabsAudio.pause(); _elevenlabsAudio = null; } catch(e) {}
     }
@@ -338,6 +433,7 @@ window.EVATTS = {
   isSpeaking: function() {
     if (_speaking) return true;
     if (_edgeAudio && !_edgeAudio.paused) return true;
+    if (_geminiAudio && !_geminiAudio.paused) return true;
     if (_elevenlabsAudio && !_elevenlabsAudio.paused) return true;
     if (window.EvaCustomTTS && typeof window.EvaCustomTTS.isPlaying === 'function') {
       try { if (window.EvaCustomTTS.isPlaying()) return true; } catch(e) {}

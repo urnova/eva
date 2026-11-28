@@ -277,42 +277,6 @@ async function executeEvaAction(action) {
       setEvaStatus('📝 NOTE CRÉÉE !', 'action');
       setTimeout(function(){ setEvaStatus(null); }, 3000);
 
-    } else if (action.type === 'alarm') {
-      setEvaStatus('⏰ CRÉATION ALARME...', 'action');
-      await db.collection('users').doc(uid).collection('alarms').add({
-        time: action.time || '08:00',
-        label: action.label || 'Alarme EVA',
-        repeat: action.repeat || 'once',
-        active: true,
-        createdAt: window.timestamp()
-      });
-      toast('⏰ Alarme créée par EVA : ' + (action.label || action.time || ''), 'success');
-      setEvaStatus('⏰ ALARME CRÉÉE !', 'action');
-      setTimeout(function(){ setEvaStatus(null); }, 3000);
-
-    } else if (action.type === 'reminder') {
-      setEvaStatus('📌 CRÉATION RAPPEL...', 'action');
-      var reminderDatetime;
-      if (action.date && action.time) {
-        reminderDatetime = new Date(action.date + 'T' + action.time + ':00');
-      } else if (action.date) {
-        reminderDatetime = new Date(action.date + 'T09:00:00');
-      } else {
-        var d = new Date(); d.setHours(d.getHours() + 1);
-        reminderDatetime = d;
-      }
-      await db.collection('users').doc(uid).collection('reminders').add({
-        text: action.text || 'Rappel EVA',
-        datetime: reminderDatetime,
-        completed: false,
-        notified: false,
-        createdAt: window.timestamp()
-      });
-      toast('📌 Rappel créé par EVA : ' + (action.text || ''), 'success');
-      setEvaStatus('📌 RAPPEL CRÉÉ !', 'action');
-      setTimeout(function(){ setEvaStatus(null); }, 3000);
-      if (window._currentView === 'reminders') loadReminders();
-
     } else if (action.type === 'event') {
       setEvaStatus('📅 AGENDA...', 'action');
       await db.collection('users').doc(uid).collection('events').add({
@@ -325,6 +289,24 @@ async function executeEvaAction(action) {
       toast('📅 Événement ajouté par EVA : ' + (action.title || ''), 'success');
       setEvaStatus('📅 ÉVÉNEMENT AJOUTÉ !', 'action');
       setTimeout(function(){ setEvaStatus(null); }, 3000);
+
+    } else if ((action.type === 'generate_image' || action.type === 'generate_media') && window.EVAProviders && window.EVAProviders.EVAMedia) {
+      var mPrompt = action.prompt || action.text || '';
+      if (!mPrompt) return;
+      if (!window.EVAProviders.EVAMedia.isEnabled(S.config)) {
+        toast('Génération média désactivée — activez-la dans Paramètres → IA', 'info');
+        return;
+      }
+      setEvaStatus('GÉNÉRATION MÉDIA...', 'action');
+      var mRes = await window.EVAProviders.EVAMedia.generateImage(mPrompt, S.config);
+      if (mRes && mRes.success && mRes.url) {
+        var bList = document.querySelectorAll('.message.eva .msg-bubble');
+        var lb = bList[bList.length - 1];
+        if (lb) {
+          lb.innerHTML += '<div style="margin-top:8px;"><img src="' + mRes.url + '" alt="Média EVA" style="max-width:100%;max-height:380px;border-radius:12px;border:1px solid rgba(0,212,255,0.35);display:block;cursor:pointer;" onclick="if(window.openDocumentViewer)openDocumentViewer({name:\'image.png\',ext:\'png\',url:this.src})"><a href="' + mRes.url + '" download="eva-image.png" style="display:inline-block;margin-top:6px;font-size:0.76em;color:var(--cyan);text-decoration:none;">Télécharger l\'image</a></div>';
+        }
+      }
+      setTimeout(function(){ setEvaStatus(null); }, 2500);
 
     } else if (action.type === 'gws_calendar' && window.EVAConnectors) {
       await window.EVAConnectors.handleCalendarAction(action);

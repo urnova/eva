@@ -167,7 +167,7 @@ function _buildWebRecognition() {
       }
       if (newFinal) _committed += (_committed ? ' ' : '') + newFinal.trim();
       var display = _committed + (interim ? (_committed ? ' ' : '') + interim : '');
-      if (_onResultCallback) _onResultCallback(display, false);
+      if (display && _onResultCallback) _onResultCallback(display, false);
     };
 
     r.onstart = function() { _isListening = true; };
@@ -270,6 +270,8 @@ function stopListening() {
   if (!_isListening) return;
   _isListening = false;
   _shouldKeepListening = false;
+  var savedFinal = _committed;
+  _onResultCallback = null;
 
   // Nettoyage Vosk
   if (_scriptProcessor) {
@@ -315,11 +317,11 @@ function stopListening() {
     }
   }
 
-  // Notifier le callback de fin une fois arrêté
+  // Notifier le callback de fin une fois arrêté (avec texte préservé)
   if (_onEndCallback) {
     var cb = _onEndCallback;
     _onEndCallback = null;
-    cb();
+    cb(savedFinal);
   }
 }
 

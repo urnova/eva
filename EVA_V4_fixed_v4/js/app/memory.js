@@ -62,11 +62,12 @@ async function extractUserInsights(lastUserMsg, lastEvaMsg) {
 
     var newMemoryText = null;
     var usedProvider = 'Aucun';
+    var activeProv = (S.config && S.config.aiProvider) || '';
 
-    /* Tentative 1 : Puter AI */
-    if (window.puter && S.config && S.config.puterUsername) {
+    /* Tentative 1 : Puter uniquement si Puter est le provider sélectionné */
+    if (activeProv === 'puter' && window.puter && S.config && S.config.puterUsername) {
       try {
-        var puterResp = await puter.ai.chat(extractPrompt, { model: 'gpt-4o-mini', response_format: { type: 'json_object' }, max_tokens: 4000 });
+        var puterResp = await puter.ai.chat(extractPrompt, { model: 'gpt-4o-mini', response_format: { type: 'json_object' }, max_tokens: 1200 });
         var puterContent = typeof puterResp === 'string' ? puterResp
           : (puterResp && puterResp.message && puterResp.message.content) || (puterResp && puterResp.content) || '';
         newMemoryText = puterContent.trim();
@@ -74,8 +75,28 @@ async function extractUserInsights(lastUserMsg, lastEvaMsg) {
       } catch(e) { console.warn('[Mémoire] Puter extraction failed:', e); }
     }
 
-    /* Tentative 2 : OpenAI si clé dispo */
-    if (!newMemoryText && S.config && S.config.openaiApiKey) {
+    /* Tentative 2 : Gemini direct si clé dispo */
+    if (!newMemoryText && activeProv === 'gemini' && S.config && S.config.geminiApiKey) {
+      try {
+        var gModel = (S.config.geminiModel || 'gemini-2.5-flash');
+        var gResp = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(gModel) + ':generateContent?key=' + encodeURIComponent(S.config.geminiApiKey.trim()), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ role: 'user', parts: [{ text: extractPrompt }] }],
+            generationConfig: { responseMimeType: 'application/json', temperature: 0.2 }
+          })
+        });
+        if (gResp.ok) {
+          var gData = await gResp.json();
+          newMemoryText = (gData && gData.candidates && gData.candidates[0] && gData.candidates[0].content && gData.candidates[0].content.parts || []).map(function(p){return p.text||'';}).join('').trim();
+          if (newMemoryText) usedProvider = 'Gemini';
+        }
+      } catch(e) { console.warn('[Mémoire] Gemini extraction failed:', e); }
+    }
+
+    /* Tentative 3 : OpenAI si clé dispo et provider OpenAI (ou secours non-Puter) */
+    if (!newMemoryText && activeProv === 'openai' && S.config && S.config.openaiApiKey) {
       try {
         var oaiResp = await fetch('https://api.openai.com/v1/chat/completions', {
           method: 'POST',
@@ -94,8 +115,8 @@ async function extractUserInsights(lastUserMsg, lastEvaMsg) {
       } catch(e) { console.warn('[Mémoire] OpenAI extraction failed:', e); }
     }
 
-    /* Tentative 3 : Provider actif — fallback universel */
-    if (!newMemoryText && window.EVAChatHandler) {
+    /* Tentative 4 : Provider actif — respect strict du provider choisi par l'utilisateur */
+    if (!newMemoryText && activeProv !== 'puter' && window.EVAChatHandler) {
       try {
         var origSys = window.EVA_SYSTEM_PROMPT;
         window.EVA_SYSTEM_PROMPT = 'Tu es un parseur JSON. Renvoie uniquement du JSON valide sans aucun formatage markdown.';

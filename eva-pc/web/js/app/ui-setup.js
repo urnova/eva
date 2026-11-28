@@ -78,20 +78,15 @@ function setupUI() {
   window.syncChatToolsUI = function() {
     var dsBtn = document.getElementById('deepSearchBtn');
     var dsSt = document.getElementById('deepSearchState');
-    var mSt = document.getElementById('mediaGenState');
     var tSt = document.getElementById('toolTtsState');
     var wSt = document.getElementById('toolWakeState');
-    var dot = document.getElementById('chatToolsActiveDot');
     var deepOn = !!window._evaDeepSearch;
-    var mediaOn = !!(window.S && window.S.config && window.S.config.mediaEnabled === true);
     var ttsOn = !!(window.S && window.S.ttsOn);
     var wakeOn = !!(window.S && window.S.wakeWordOn);
     if (dsBtn) dsBtn.classList.toggle('active', deepOn);
     if (dsSt) dsSt.classList.toggle('on', deepOn);
-    if (mSt) mSt.classList.toggle('on', mediaOn);
     if (tSt) tSt.classList.toggle('on', ttsOn);
     if (wSt) wSt.classList.toggle('on', wakeOn);
-    if (dot) dot.style.display = (deepOn || mediaOn) ? 'inline-block' : 'none';
   };
   window.closeChatToolsMenu = function() {
     var m = document.getElementById('chatToolsMenu');
@@ -123,23 +118,16 @@ function setupUI() {
   window.toggleDeepSearchOption = function() {
     window._evaDeepSearch = !window._evaDeepSearch;
     window.syncChatToolsUI();
-    toast(window._evaDeepSearch ? '🔍 Recherche approfondie activée' : 'Recherche approfondie désactivée', 'info');
-  };
-  window.toggleMediaGenOption = function() {
-    if (!window.S) return;
-    if (!window.S.config) window.S.config = {};
-    window.S.config.mediaEnabled = !(window.S.config.mediaEnabled === true);
-    if (typeof saveCfg === 'function') saveCfg();
-    window.syncChatToolsUI();
-    toast(window.S.config.mediaEnabled ? '🎨 Génération média activée' : 'Génération média désactivée', 'info');
+    toast(window._evaDeepSearch ? 'Recherche approfondie activée' : 'Recherche approfondie désactivée', 'info');
   };
   setTimeout(window.syncChatToolsUI, 100);
 
   var liveBtn = document.getElementById('liveModeBtn');
-  if (liveBtn) {
+  if (liveBtn && !liveBtn.dataset.evaLiveBound) {
+    liveBtn.dataset.evaLiveBound = '1';
     liveBtn.addEventListener('click', function() {
       if (typeof window.toggleLiveMode === 'function') window.toggleLiveMode();
-      else toast('Mode Live en cours d\'initialisation...', 'info');
+      else if (typeof window.openLiveMode === 'function') window.openLiveMode();
     });
   }
 

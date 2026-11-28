@@ -1606,18 +1606,28 @@ async function _startLLMInternal(): Promise<boolean> {
     }
 
     console.log('[LLM] Chargement du modèle...');
-    llamaModel = await llamaInstance.loadModel({ modelPath: resolvedModelFile });
-    
-    console.log('[LLM] Création du contexte...');
     const os = await import('os');
     const cpuCount = os.cpus().length;
-    // Sur CPU, limiter les threads (min 2, max 6) pour équilibrer vitesse et fluidité du système
     const optimalThreads = Math.min(6, Math.max(2, Math.floor(cpuCount / 2)));
-    console.log(`[LLM] Création du contexte (contextSize: 8192, threads: ${optimalThreads})...`);
-    llamaContext = await llamaModel.createContext({
-      contextSize: 8192, // FIX v5.6.20: 8192 au lieu de 2048 pour eviter tout crash par saturation de tokens
-      threads: optimalThreads
-    });
+
+    try {
+      llamaModel = await llamaInstance.loadModel({ modelPath: resolvedModelFile });
+      try {
+        console.log(`[LLM] Création du contexte (contextSize: 8192, threads: ${optimalThreads})...`);
+        llamaContext = await llamaModel.createContext({ contextSize: 8192, threads: optimalThreads });
+      } catch (_ctxErr: any) {
+        logMain('[LLM] createContext 8192 échoué, repli 4096:', _ctxErr?.message || String(_ctxErr));
+        llamaContext = await llamaModel.createContext({ contextSize: 4096, threads: optimalThreads });
+      }
+    } catch (_gpuErr: any) {
+      logMain('[LLM] Chargement GPU échoué, repli CPU 4096:', _gpuErr?.message || String(_gpuErr));
+      try { await llamaContext?.dispose(); } catch (_) {}
+      try { await llamaModel?.dispose(); } catch (_) {}
+      const { getLlama } = await getLlamaCpp();
+      llamaInstance = await getLlama({ gpu: false, build: 'never' });
+      llamaModel = await llamaInstance.loadModel({ modelPath: resolvedModelFile });
+      llamaContext = await llamaModel.createContext({ contextSize: 4096, threads: optimalThreads });
+    }
     
     console.log('[LLM] Moteur LLM prêt !');
     logMain('[LLM] Modèle chargé avec succès:', resolvedModelFile);

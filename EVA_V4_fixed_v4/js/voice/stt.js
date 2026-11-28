@@ -22,6 +22,7 @@ function initSTT() {
   recognition.continuous = true;
 
   recognition.onresult = function(event) {
+    if (!isListening && !_shouldKeepListening) return;
     var interim  = '';
     var newFinal = '';
     for (var i = event.resultIndex; i < event.results.length; i++) {
@@ -33,7 +34,7 @@ function initSTT() {
       _committed += (_committed ? ' ' : '') + newFinal.trim();
     }
     var display = _committed + (interim ? (_committed ? ' ' : '') + interim : '');
-    if (onResultCallback) onResultCallback(display, false);
+    if (display && onResultCallback) onResultCallback(display, false);
   };
 
   recognition.onstart = function() { isListening = true; };
@@ -75,11 +76,16 @@ function startListening(onResult, onEnd) {
 
 function stopListening() {
   _shouldKeepListening = false;
+  var savedFinal = _committed;
+  var endCb = onEndCallback;
+  onResultCallback = null;
+  onEndCallback = null;
   if (recognition && isListening) {
     try { recognition.stop(); } catch(e) {}
     isListening = false;
   }
   _committed = '';
+  if (endCb) endCb(savedFinal);
 }
 
 function getIsListening()   { return isListening || _shouldKeepListening; }

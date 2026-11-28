@@ -188,8 +188,8 @@ async function loadProfile(uid) {
       document.dispatchEvent(new CustomEvent('eva:authReady'));
       /* Ouvrir la vue demandée par l'URL (ex: /chat/settings/profile) */
       if (window._initPathRouter) window._initPathRouter();
-      /* Puter auto-check après chargement Firebase */
-      if (window.puter) {
+      /* Puter auto-check UNIQUEMENT si Puter est le fournisseur IA sélectionné */
+      if (window.puter && S.config && S.config.aiProvider === 'puter') {
         setTimeout(async function() {
           try {
             var pu = await puter.auth.getUser();

@@ -57,4 +57,6 @@
 - Connecteurs élargis (`calendar`, `gmail`, `gdrive`, `github`, `notion`, `slack`, `discord`, `linear`, `spotify`) + serveurs MCP personnalisés HTTP JSON-RPC 2.0 (`tools/list` / `tools/call`) mutuellement exclusifs par service (`js/features/connectors.js`) avec persistance Firestore sur `/users/{uid}.connectors` (compatible `firestore.rules`)
 - Providers `GeminiProvider` + `EVAQuotas` + délai configurable (`1500 ms` par défaut) + cascade fallback strictement opt-in (`autoFallback: false` par défaut) + génération média (`EVAMedia`) désactivée par défaut
 - Sessions & appareils unifiés avec empreinte déterministe `UUID`/`MAC`/`WEB` et révocation bidirectionnelle Compte ↔ CloudWorks
-- Moteurs TTS inchangés : SAPI Windows, ElevenLabs, Piper, eva-custom
+- Moteurs TTS conservés (Edge Neural, SAPI Windows, ElevenLabs, Piper, Kokoro) + ajout de **Google Gemini Voice** (`gemini-tts`, modèle `gemini-2.5-flash-preview-tts`, décodage PCM16 -> WAV)
+- Aucun appel Puter autorisé (boot check, fallback, vision, mémoire) si `S.config.aiProvider !== 'puter'`
+- WebLLM épinglé sur `@mlc-ai/web-llm@0.2.87` avec `cacheBackend: 'indexeddb'` et repli VRAM `3B -> 1B` ; `Compteurs réels & Régulation` placés dans Paramètres → Utilisation (`section === 'usage'`) et **Génération média** strictement dans Paramètres → IA (supprimée de `#chatToolsMenu` et suppression de `#chatToolsActiveDot`)

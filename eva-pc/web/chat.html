@@ -392,25 +392,7 @@
     <!-- View: Chat -->
     <div class="view active" id="viewChat">
       <div class="chat-bg-watermark" aria-hidden="true">
-        <svg class="eva-watermark-svg" viewBox="0 0 360 110" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-          <defs>
-            <linearGradient id="evaWmGrad" x1="0" y1="0" x2="360" y2="110" gradientUnits="userSpaceOnUse">
-              <stop offset="0%" stop-color="#00d4ff"/>
-              <stop offset="55%" stop-color="#7b8bf5"/>
-              <stop offset="100%" stop-color="#b794f6"/>
-            </linearGradient>
-          </defs>
-          <!-- E -->
-          <path d="M22 18 H94 L82 32 H22 Z" fill="url(#evaWmGrad)"/>
-          <path d="M22 48 H84 L74 62 H22 Z" fill="url(#evaWmGrad)"/>
-          <path d="M34 78 H94 V92 H22 Z" fill="url(#evaWmGrad)"/>
-          <!-- V + slash -->
-          <path d="M118 18 H136 L176 92 H158 Z" fill="url(#evaWmGrad)"/>
-          <path d="M226 10 L118 82 L126 70 L214 14 Z" fill="url(#evaWmGrad)"/>
-          <path d="M174 92 L214 18 H196 L165 76 Z" fill="url(#evaWmGrad)"/>
-          <!-- A -->
-          <path d="M242 92 L276 18 H296 L332 92 H313 L286 34 L260 92 Z" fill="url(#evaWmGrad)"/>
-        </svg>
+        <img src="/assets/images/eva-logo.png" class="eva-watermark-img" alt="" draggable="false">
       </div>
       <div class="messages-area" id="messagesArea">
         <div class="chat-welcome" id="chatWelcome">
@@ -453,20 +435,14 @@
                 </div>
               </div>
               <div class="tone-select-wrap" id="chatToolsWrap">
-                <button type="button" class="input-pill-toggle" id="chatToolsBtn" title="Outils & modes (Recherche, Wake Word, Médias...)" onclick="toggleChatToolsMenu(event)">
+                <button type="button" class="input-pill-toggle" id="chatToolsBtn" title="Outils & modes (Recherche, Wake Word, Voix...)" onclick="toggleChatToolsMenu(event)">
                   <svg viewBox="0 0 24 24"><line x1="21" x2="14" y1="4" y2="4"/><line x1="10" x2="3" y1="4" y2="4"/><line x1="21" x2="12" y1="12" y2="12"/><line x1="8" x2="3" y1="12" y2="12"/><line x1="21" x2="16" y1="20" y2="20"/><line x1="12" x2="3" y1="20" y2="20"/><line x1="14" x2="14" y1="2" y2="6"/><line x1="8" x2="8" y1="10" y2="14"/><line x1="16" x2="16" y1="18" y2="22"/></svg>
-                  <span id="chatToolsActiveDot" class="tools-active-dot" style="display:none;"></span>
                 </button>
                 <div class="tone-dropdown chat-tools-menu" id="chatToolsMenu" role="menu">
                   <button type="button" class="tone-option" id="deepSearchBtn" onclick="toggleDeepSearchOption()">
                     <span class="tone-opt-icon">🔍</span>
                     <span class="tone-opt-label">Recherche approfondie</span>
                     <span class="eva-levier" id="deepSearchState" aria-hidden="true"></span>
-                  </button>
-                  <button type="button" class="tone-option" id="toolMediaBtn" onclick="toggleMediaGenOption()">
-                    <span class="tone-opt-icon">🎨</span>
-                    <span class="tone-opt-label">Génération média</span>
-                    <span class="eva-levier" id="mediaGenState" aria-hidden="true"></span>
                   </button>
                   <button type="button" class="tone-option" id="toolTtsBtn" onclick="if(window.toggleTtsState)toggleTtsState()">
                     <span class="tone-opt-icon">🔊</span>

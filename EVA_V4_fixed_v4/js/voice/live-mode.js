@@ -1,4 +1,4 @@
-/* EVA Mode Live — Interface vocale pro sans emoji avec visualiseur Web Audio & repli texte */
+/* EVA Mode Live — Interface vocale fluide Obsidian (logo officiel, aura Web Audio, zéro emoji) */
 (function(w) {
   'use strict';
 
@@ -11,50 +11,60 @@
   var _micStream = null;
   var _rafId = null;
 
-  var SVG_MIC = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>';
-  var SVG_MIC_OFF = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="2" y1="2" x2="22" y2="22"/><path d="M18.89 13.23A7.12 7.12 0 0 0 19 12v-2"/><path d="M5 10v2a7 7 0 0 0 12 5"/><path d="M15 9.34V5a3 3 0 0 0-5.68-1.33"/><path d="M9 9v3a3 3 0 0 0 5.12 2.12"/><line x1="12" y1="19" x2="12" y2="22"/></svg>';
-  var SVG_SKIP = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 4 15 12 5 20 5 4"/><line x1="19" y1="5" x2="19" y2="19"/></svg>';
-  var SVG_CLOSE = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>';
+  var SVG_MIC = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>';
+  var SVG_MIC_OFF = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><line x1="2" y1="2" x2="22" y2="22"/><path d="M18.89 13.23A7.12 7.12 0 0 0 19 12v-2"/><path d="M5 10v2a7 7 0 0 0 12 5"/><path d="M15 9.34V5a3 3 0 0 0-5.68-1.33"/><path d="M9 9v3a3 3 0 0 0 5.12 2.12"/><line x1="12" y1="19" x2="12" y2="22"/></svg>';
+  var SVG_SKIP = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>';
+  var SVG_CLOSE = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>';
   var SVG_SEND = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>';
-  var SVG_EVA_MARK = '<svg viewBox="0 0 360 110" width="68" height="22" fill="none" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="evaLiveG" x1="0" y1="0" x2="360" y2="110" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#00d4ff"/><stop offset="100%" stop-color="#b794f6"/></linearGradient></defs><path d="M22 18 H94 L82 32 H22 Z M22 48 H84 L74 62 H22 Z M34 78 H94 V92 H22 Z" fill="url(#evaLiveG)"/><path d="M118 18 H136 L176 92 H158 Z M226 10 L118 82 L126 70 L214 14 Z M174 92 L214 18 H196 L165 76 Z" fill="url(#evaLiveG)"/><path d="M242 92 L276 18 H296 L332 92 H313 L286 34 L260 92 Z" fill="url(#evaLiveG)"/></svg>';
 
   var LIVE_CSS = [
-    '#evaLiveOverlay{position:fixed;inset:0;z-index:12000;background:#0e0e11;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:max(20px,env(safe-area-inset-top)) 20px max(24px,env(safe-area-inset-bottom));color:#f4f4f8;font-family:Inter,system-ui,-apple-system,sans-serif;opacity:0;pointer-events:none;transition:opacity 0.24s ease;}',
-    '#evaLiveOverlay::before{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle at 50% 42%,rgba(0,212,255,0.08) 0%,rgba(183,148,246,0.05) 38%,transparent 68%);}',
+    '#evaLiveOverlay{position:fixed;inset:0;z-index:12000;background:#0a0b0e;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:max(22px,env(safe-area-inset-top)) 20px max(26px,env(safe-area-inset-bottom));color:#f4f4f8;font-family:Inter,system-ui,-apple-system,sans-serif;opacity:0;pointer-events:none;transition:opacity 0.28s cubic-bezier(.22,.61,.36,1);overflow:hidden;}',
     '#evaLiveOverlay.open{opacity:1;pointer-events:all;}',
-    '.eva-live-hdr{position:relative;z-index:2;width:min(100%,680px);display:flex;align-items:center;justify-content:space-between;gap:12px;}',
-    '.eva-live-pill{display:inline-flex;align-items:center;gap:9px;height:34px;padding:0 14px;border-radius:999px;background:#18181c;border:1px solid rgba(255,255,255,0.09);font-size:0.74em;font-weight:600;letter-spacing:0.06em;text-transform:uppercase;color:#d4d6e0;}',
-    '.eva-live-dot{width:7px;height:7px;border-radius:50%;background:#00d4ff;box-shadow:0 0 10px rgba(0,212,255,0.75);}',
-    '#evaLiveOverlay[data-state="thinking"] .eva-live-dot{background:#b794f6;box-shadow:0 0 10px rgba(183,148,246,0.75);}',
+    '.eva-live-bg-glow{position:absolute;inset:-20%;pointer-events:none;background:radial-gradient(circle at 50% 44%,rgba(0,212,255,0.14) 0%,rgba(123,139,245,0.08) 32%,rgba(183,148,246,0.04) 50%,transparent 70%);filter:blur(48px);transition:transform 0.4s ease,opacity 0.4s ease;z-index:0;}',
+    '#evaLiveOverlay[data-state="speaking"] .eva-live-bg-glow{background:radial-gradient(circle at 50% 44%,rgba(52,211,153,0.18) 0%,rgba(0,212,255,0.10) 36%,transparent 70%);transform:scale(1.08);}',
+    '#evaLiveOverlay[data-state="thinking"] .eva-live-bg-glow{background:radial-gradient(circle at 50% 44%,rgba(183,148,246,0.18) 0%,rgba(0,212,255,0.08) 36%,transparent 70%);}',
+    '#evaLiveOverlay[data-state="muted"] .eva-live-bg-glow{opacity:0.35;}',
+    '.eva-live-hdr{position:relative;z-index:2;width:min(100%,760px);display:flex;align-items:center;justify-content:space-between;gap:12px;}',
+    '.eva-live-pill{display:inline-flex;align-items:center;gap:9px;height:36px;padding:0 15px;border-radius:999px;background:rgba(24,25,31,0.78);backdrop-filter:blur(16px);border:1px solid rgba(255,255,255,0.09);font-size:0.75em;font-weight:600;letter-spacing:0.05em;text-transform:uppercase;color:#d6d8e4;}',
+    '.eva-live-dot{width:7px;height:7px;border-radius:50%;background:#00d4ff;box-shadow:0 0 12px rgba(0,212,255,0.9);transition:background 0.25s ease,box-shadow 0.25s ease;}',
+    '#evaLiveOverlay[data-state="thinking"] .eva-live-dot{background:#b794f6;box-shadow:0 0 12px rgba(183,148,246,0.9);}',
     '#evaLiveOverlay[data-state="muted"] .eva-live-dot{background:#71717a;box-shadow:none;}',
-    '#evaLiveOverlay[data-state="speaking"] .eva-live-dot{background:#34d399;box-shadow:0 0 10px rgba(52,211,153,0.75);}',
-    '.eva-live-close-x{width:36px;height:36px;border-radius:50%;border:1px solid rgba(255,255,255,0.1);background:#18181c;color:#c8cad6;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all 0.16s ease;}',
-    '.eva-live-close-x:hover{background:rgba(239,68,68,0.14);border-color:rgba(239,68,68,0.4);color:#fca5a5;}',
-    '.eva-live-stage{position:relative;z-index:2;flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:26px;width:min(100%,620px);text-align:center;}',
-    '.eva-live-core-wrap{position:relative;width:210px;height:210px;display:flex;align-items:center;justify-content:center;}',
-    '.eva-live-halo{position:absolute;inset:6px;border-radius:50%;border:1px solid rgba(0,212,255,0.22);background:radial-gradient(circle,rgba(0,212,255,0.12) 0%,rgba(183,148,246,0.05) 58%,transparent 75%);transition:transform 0.08s ease-out,border-color 0.25s ease;}',
-    '.eva-live-orbit{position:absolute;inset:-14px;width:calc(100% + 28px);height:calc(100% + 28px);pointer-events:none;opacity:0.7;}',
-    '#evaLiveOverlay[data-state="thinking"] .eva-live-orbit{animation:evaLiveSpin 3.4s linear infinite;}',
-    '#evaLiveOverlay[data-state="speaking"] .eva-live-halo{border-color:rgba(52,211,153,0.45);animation:evaLiveBreath 1.5s ease-in-out infinite;}',
-    '.eva-live-orb{position:relative;z-index:2;width:124px;height:124px;border-radius:50%;background:linear-gradient(155deg,#1b1c22 0%,#121216 100%);border:1px solid rgba(255,255,255,0.12);box-shadow:0 16px 40px rgba(0,0,0,0.55),inset 0 1px 0 rgba(255,255,255,0.08);display:flex;align-items:center;justify-content:center;}',
-    '.eva-live-wave{display:flex;align-items:center;justify-content:center;gap:6px;height:36px;}',
-    '.eva-live-wave span{width:3px;height:8px;border-radius:999px;background:linear-gradient(180deg,#00d4ff,#b794f6);opacity:0.8;transition:height 0.07s ease;}',
-    '.eva-live-transcript{min-height:68px;max-height:150px;overflow-y:auto;width:100%;padding:0 12px;display:flex;flex-direction:column;align-items:center;gap:8px;scrollbar-width:thin;}',
-    '.eva-live-user{font-size:0.86em;color:#8e91a0;max-width:520px;line-height:1.45;}',
-    '.eva-live-reply{font-size:1.06em;line-height:1.55;color:#f4f4f8;font-weight:500;max-width:560px;}',
-    '.eva-live-bottom{position:relative;z-index:2;width:min(100%,520px);display:flex;flex-direction:column;gap:14px;align-items:center;}',
-    '.eva-live-quickform{width:100%;display:flex;align-items:center;gap:8px;background:#18181c;border:1px solid rgba(255,255,255,0.09);border-radius:999px;padding:5px 6px 5px 18px;}',
+    '#evaLiveOverlay[data-state="speaking"] .eva-live-dot{background:#34d399;box-shadow:0 0 12px rgba(52,211,153,0.9);}',
+    '.eva-live-close-x{width:38px;height:38px;border-radius:50%;border:1px solid rgba(255,255,255,0.09);background:rgba(24,25,31,0.78);backdrop-filter:blur(16px);color:#c8cad6;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all 0.18s ease;}',
+    '.eva-live-close-x:hover{background:rgba(239,68,68,0.16);border-color:rgba(239,68,68,0.42);color:#fca5a5;}',
+    '.eva-live-stage{position:relative;z-index:2;flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;width:min(100%,640px);text-align:center;}',
+    '.eva-live-core-wrap{position:relative;width:250px;height:250px;display:flex;align-items:center;justify-content:center;}',
+    '.eva-live-aurora{position:absolute;inset:14px;border-radius:50%;background:conic-gradient(from 0deg,rgba(0,212,255,0.52),rgba(123,139,245,0.35),rgba(183,148,246,0.5),rgba(0,212,255,0.52));filter:blur(18px);opacity:0.45;animation:evaLiveSpinSlow 9s linear infinite;transition:opacity 0.25s ease,transform 0.12s ease-out;}',
+    '#evaLiveOverlay[data-state="speaking"] .eva-live-aurora{background:conic-gradient(from 0deg,rgba(52,211,153,0.65),rgba(0,212,255,0.5),rgba(183,148,246,0.45),rgba(52,211,153,0.65));opacity:0.78;animation-duration:4.5s;}',
+    '#evaLiveOverlay[data-state="thinking"] .eva-live-aurora{opacity:0.7;animation-duration:2.8s;}',
+    '#evaLiveOverlay[data-state="muted"] .eva-live-aurora{opacity:0.15;animation-play-state:paused;}',
+    '.eva-live-pulse-ring{position:absolute;inset:18px;border-radius:50%;border:1px solid rgba(0,212,255,0.22);pointer-events:none;transition:transform 0.09s ease-out,border-color 0.25s ease;}',
+    '.eva-live-pulse-ring.outer{inset:-2px;border-color:rgba(183,148,246,0.12);}',
+    '#evaLiveOverlay[data-state="speaking"] .eva-live-pulse-ring{border-color:rgba(52,211,153,0.45);animation:evaLiveRipple 2s ease-out infinite;}',
+    '.eva-live-orb{position:relative;z-index:2;width:154px;height:154px;border-radius:50%;background:radial-gradient(circle at 32% 28%,rgba(34,36,46,0.94),rgba(13,14,19,0.98));border:1px solid rgba(255,255,255,0.14);box-shadow:0 24px 64px rgba(0,0,0,0.7),inset 0 1px 0 rgba(255,255,255,0.12);display:flex;align-items:center;justify-content:center;padding:24px;}',
+    '.eva-live-logo-img{width:100%;height:auto;max-width:104px;object-fit:contain;pointer-events:none;user-select:none;filter:drop-shadow(0 4px 16px rgba(0,212,255,0.2));}',
+    '.eva-live-wave{display:flex;align-items:center;justify-content:center;gap:5px;height:36px;}',
+    '.eva-live-wave span{width:3px;height:6px;border-radius:999px;background:linear-gradient(180deg,#00d4ff,#b794f6);opacity:0.85;transition:height 0.07s ease;}',
+    '#evaLiveOverlay[data-state="speaking"] .eva-live-wave span{background:linear-gradient(180deg,#34d399,#00d4ff);}',
+    '#evaLiveOverlay[data-state="muted"] .eva-live-wave span{opacity:0.25;}',
+    '.eva-live-transcript{min-height:68px;max-height:148px;overflow-y:auto;width:100%;padding:0 14px;display:flex;flex-direction:column;align-items:center;gap:10px;scrollbar-width:thin;}',
+    '.eva-live-user{font-size:0.86em;color:#9195a6;max-width:520px;line-height:1.45;}',
+    '.eva-live-reply{font-size:1.08em;line-height:1.58;color:#f5f6fa;font-weight:500;max-width:580px;}',
+    '.eva-live-bottom{position:relative;z-index:2;width:min(100%,540px);display:flex;flex-direction:column;gap:14px;align-items:center;}',
+    '.eva-live-quickform{width:100%;display:flex;align-items:center;gap:8px;background:rgba(24,25,31,0.82);backdrop-filter:blur(16px);border:1px solid rgba(255,255,255,0.1);border-radius:999px;padding:5px 6px 5px 18px;}',
     '.eva-live-quickform:focus-within{border-color:rgba(0,212,255,0.45);}',
-    '.eva-live-quickform input{flex:1;min-width:0;background:transparent;border:none;outline:none;color:#f4f4f8;font-size:0.86em;}',
-    '.eva-live-quickform button{width:34px;height:34px;border-radius:50%;border:none;background:rgba(0,212,255,0.16);color:#00d4ff;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0;}',
-    '.eva-live-controls{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;width:100%;}',
-    '.eva-live-btn{height:44px;padding:0 18px;border-radius:999px;border:1px solid rgba(255,255,255,0.1);background:#18181c;color:#e5e7eb;font-size:0.82em;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;transition:all 0.16s ease;}',
-    '.eva-live-btn:hover{border-color:rgba(255,255,255,0.22);background:#202026;}',
-    '.eva-live-btn.muted{border-color:rgba(239,68,68,0.42);color:#fca5a5;background:rgba(239,68,68,0.12);}',
-    '.eva-live-btn.danger{border-color:rgba(239,68,68,0.38);background:rgba(239,68,68,0.14);color:#fecaca;}',
-    '@keyframes evaLiveSpin{to{transform:rotate(360deg);}}',
-    '@keyframes evaLiveBreath{0%,100%{transform:scale(0.96);opacity:0.75;}50%{transform:scale(1.06);opacity:1;}}',
-    '@media(max-width:600px){.eva-live-core-wrap{width:176px;height:176px;}.eva-live-orb{width:104px;height:104px;}.eva-live-btn{padding:0 14px;height:40px;font-size:0.78em;}}'
+    '.eva-live-quickform input{flex:1;min-width:0;background:transparent;border:none;outline:none;color:#f4f4f8;font-size:0.88em;}',
+    '.eva-live-quickform button{width:36px;height:36px;border-radius:50%;border:none;background:rgba(0,212,255,0.18);color:#00d4ff;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0;transition:background 0.16s ease;}',
+    '.eva-live-quickform button:hover{background:rgba(0,212,255,0.3);}',
+    '.eva-live-controls{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:6px;border-radius:999px;background:rgba(20,21,26,0.86);backdrop-filter:blur(20px);border:1px solid rgba(255,255,255,0.08);flex-wrap:wrap;}',
+    '.eva-live-btn{height:42px;padding:0 18px;border-radius:999px;border:1px solid transparent;background:rgba(255,255,255,0.05);color:#e5e7eb;font-size:0.81em;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;transition:all 0.16s ease;}',
+    '.eva-live-btn:hover{background:rgba(255,255,255,0.11);}',
+    '.eva-live-btn.muted{border-color:rgba(239,68,68,0.42);color:#fca5a5;background:rgba(239,68,68,0.14);}',
+    '.eva-live-btn.danger{border-color:rgba(239,68,68,0.35);background:rgba(239,68,68,0.14);color:#fecaca;}',
+    '.eva-live-btn.danger:hover{background:rgba(239,68,68,0.24);}',
+    '@keyframes evaLiveSpinSlow{to{transform:rotate(360deg);}}',
+    '@keyframes evaLiveRipple{0%{transform:scale(0.95);opacity:0.75;}100%{transform:scale(1.18);opacity:0;}}',
+    '@media(max-width:600px){.eva-live-core-wrap{width:204px;height:204px;}.eva-live-orb{width:128px;height:128px;padding:18px;}.eva-live-btn{padding:0 14px;height:38px;font-size:0.77em;}}'
   ].join('\n');
 
   function _ensureUI() {
@@ -70,25 +80,25 @@
     ov.id = 'evaLiveOverlay';
     ov.setAttribute('data-state', 'listening');
     ov.innerHTML =
+      '<div class="eva-live-bg-glow"></div>' +
       '<div class="eva-live-hdr">' +
         '<div class="eva-live-pill"><span class="eva-live-dot"></span><span id="evaLiveStateLabel">Écoute active</span></div>' +
-        '<button type="button" class="eva-live-close-x" id="evaLiveCloseX" title="Quitter Live">' + SVG_CLOSE + '</button>' +
+        '<button type="button" class="eva-live-close-x" id="evaLiveCloseX" title="Quitter Live" aria-label="Quitter">' + SVG_CLOSE + '</button>' +
       '</div>' +
       '<div class="eva-live-stage">' +
         '<div class="eva-live-core-wrap">' +
-          '<svg class="eva-live-orbit" viewBox="0 0 220 220" fill="none">' +
-            '<circle cx="110" cy="110" r="102" stroke="rgba(255,255,255,0.08)" stroke-width="1" stroke-dasharray="4 8"/>' +
-            '<path d="M110 8 A102 102 0 0 1 212 110" stroke="#00d4ff" stroke-width="1.5" stroke-linecap="round"/>' +
-          '</svg>' +
-          '<div class="eva-live-halo" id="evaLiveRingInner"></div>' +
-          '<div class="eva-live-orb">' + SVG_EVA_MARK + '</div>' +
+          '<div class="eva-live-aurora" id="evaLiveAurora"></div>' +
+          '<div class="eva-live-pulse-ring outer"></div>' +
+          '<div class="eva-live-pulse-ring" id="evaLiveRingInner"></div>' +
+          '<div class="eva-live-orb"><img src="/assets/images/eva-logo.png" class="eva-live-logo-img" alt="E.V.A" draggable="false"></div>' +
         '</div>' +
         '<div class="eva-live-wave" id="evaLiveWave">' +
           '<span></span><span></span><span></span><span></span><span></span><span></span>' +
           '<span></span><span></span><span></span><span></span><span></span><span></span>' +
+          '<span></span><span></span>' +
         '</div>' +
         '<div class="eva-live-transcript">' +
-          '<div class="eva-live-user" id="evaLiveUserText">Parlez ou saisissez votre message ci-dessous.</div>' +
+          '<div class="eva-live-user" id="evaLiveUserText">Parlez naturellement ou saisissez un message ci-dessous.</div>' +
           '<div class="eva-live-reply" id="evaLiveReplyText"></div>' +
         '</div>' +
       '</div>' +
@@ -120,6 +130,7 @@
       }
     };
     ov.querySelector('#evaLiveSkipBtn').onclick = function() {
+      if (w.EVATTS && w.EVATTS.stopTTS) w.EVATTS.stopTTS();
       if (w.EVATTS && w.EVATTS.stopAll) w.EVATTS.stopAll();
       _busy = false;
       if (!_muteMic) {
@@ -134,6 +145,7 @@
       if (!val || _busy) return;
       inp.value = '';
       if (w.EVASTS) try { w.EVASTS.stopListening(); } catch(_) {}
+      if (w.EVATTS && w.EVATTS.stopTTS) try { w.EVATTS.stopTTS(); } catch(_) {}
       if (w.EVATTS && w.EVATTS.stopAll) try { w.EVATTS.stopAll(); } catch(_) {}
       _processLiveUtterance(val);
     };
@@ -155,33 +167,37 @@
     if (_rafId) return;
     var wave = document.getElementById('evaLiveWave');
     var ring = document.getElementById('evaLiveRingInner');
+    var aura = document.getElementById('evaLiveAurora');
     var bars = wave ? wave.querySelectorAll('span') : [];
     var data = _analyser ? new Uint8Array(_analyser.frequencyBinCount) : null;
     var t = 0;
     function tick() {
       if (!_active) { _rafId = null; return; }
-      t += 0.14;
+      t += 0.13;
       var ov = document.getElementById('evaLiveOverlay');
       var st = ov ? ov.getAttribute('data-state') : 'listening';
       var avg = 0;
       if (_analyser && data && st === 'listening' && !_muteMic) {
         _analyser.getByteFrequencyData(data);
         for (var i = 0; i < bars.length; i++) {
-          var v = data[Math.min(i * 2 + 2, data.length - 1)] || 0;
+          var v = data[Math.min(i * 2 + 1, data.length - 1)] || 0;
           avg += v;
-          bars[i].style.height = Math.max(7, Math.min(34, 7 + Math.round((v / 255) * 27))) + 'px';
+          bars[i].style.height = Math.max(6, Math.min(34, 6 + Math.round((v / 255) * 28))) + 'px';
         }
         avg = avg / (bars.length || 1) / 255;
       } else {
-        var amp = st === 'speaking' ? 14 : (st === 'thinking' ? 7 : 3);
+        var amp = st === 'speaking' ? 16 : (st === 'thinking' ? 8 : 3);
         for (var j = 0; j < bars.length; j++) {
-          var h = 7 + Math.round((Math.sin(t + j * 0.55) * 0.5 + 0.5) * amp);
+          var h = 6 + Math.round((Math.sin(t + j * 0.5) * 0.5 + 0.5) * amp);
           bars[j].style.height = h + 'px';
         }
-        avg = st === 'speaking' ? 0.32 + Math.sin(t) * 0.12 : 0.06;
+        avg = st === 'speaking' ? 0.34 + Math.sin(t) * 0.12 : 0.05;
       }
       if (ring && st !== 'speaking') {
-        ring.style.transform = 'scale(' + (1 + Math.min(0.22, avg * 0.4)).toFixed(3) + ')';
+        ring.style.transform = 'scale(' + (1 + Math.min(0.24, avg * 0.45)).toFixed(3) + ')';
+      }
+      if (aura && !_muteMic) {
+        aura.style.opacity = String((0.42 + Math.min(0.45, avg * 0.85)).toFixed(2));
       }
       _rafId = requestAnimationFrame(tick);
     }
@@ -198,7 +214,7 @@
       var src = _audioCtx.createMediaStreamSource(_micStream);
       _analyser = _audioCtx.createAnalyser();
       _analyser.fftSize = 64;
-      src.connect(_audioCtx);
+      src.connect(_analyser);
     } catch (_) {}
   }
 
@@ -276,7 +292,7 @@
         }
       }
       if (!reply) reply = 'Message reçu.';
-      _setLiveState('speaking', 'EVA répond', text, reply);
+      _setLiveState('speaking', 'EVA parle', text, reply);
 
       if (w.EVATTS && typeof w.EVATTS.speakTextStreaming === 'function') {
         w.EVATTS.speakTextStreaming(reply, (w.S && w.S.config) || {});
@@ -309,7 +325,7 @@
     ov.classList.add('open');
     var mb = document.getElementById('evaLiveMuteBtn');
     if (mb) { mb.classList.remove('muted'); mb.innerHTML = SVG_MIC + '<span>Micro actif</span>'; }
-    _setLiveState('listening', 'Initialisation micro', 'Parlez ou saisissez votre message ci-dessous.', '');
+    _setLiveState('listening', 'Initialisation micro', 'Parlez naturellement ou saisissez un message ci-dessous.', '');
     await _initMicAnalyser();
     _startAudioVisualizer();
 
@@ -333,17 +349,27 @@
     _active = false;
     _busy = false;
     if (w.EVASTS) try { w.EVASTS.stopListening(); } catch(_) {}
+    if (w.EVATTS && w.EVATTS.stopTTS) try { w.EVATTS.stopTTS(); } catch(_) {}
     if (w.EVATTS && w.EVATTS.stopAll) try { w.EVATTS.stopAll(); } catch(_) {}
     _stopMicAnalyser();
     var ov = document.getElementById('evaLiveOverlay');
     if (ov) ov.classList.remove('open');
   }
 
+  function toggleLiveMode() {
+    if (_active) closeLiveMode();
+    else openLiveMode();
+  }
+
   w.openLiveMode = openLiveMode;
   w.closeLiveMode = closeLiveMode;
+  w.toggleLiveMode = toggleLiveMode;
 
   document.addEventListener('DOMContentLoaded', function() {
     var btn = document.getElementById('liveModeBtn');
-    if (btn) btn.addEventListener('click', openLiveMode);
+    if (btn && !btn.dataset.evaLiveBound) {
+      btn.dataset.evaLiveBound = '1';
+      btn.addEventListener('click', toggleLiveMode);
+    }
   });
 })(window);

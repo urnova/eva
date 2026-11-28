@@ -90,13 +90,49 @@ export async function analyzeImageWithPuter(imageDataUrl, prompt = "Décris cett
   }
 }
 
-// ═══ ANALYZE IMAGE (Auto provider selection) ═══
+// ═══ ANALYZE IMAGE WITH GEMINI ═══
+export async function analyzeImageWithGemini(imageDataUrl, prompt = "Décris cette image en détail.", apiKey, model = 'gemini-2.5-flash') {
+  if (!apiKey) return { success: false, error: 'Gemini API key required' };
+  try {
+    const m = String(imageDataUrl || '').match(/^data:([^;]+);base64,(.+)$/);
+    if (!m) return { success: false, error: 'Format d\'image invalide pour Gemini' };
+    const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent?key=' + encodeURIComponent(apiKey.trim()), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [{ role: 'user', parts: [{ text: prompt }, { inline_data: { mime_type: m[1], data: m[2] } }] }]
+      })
+    });
+    const data = await r.json();
+    if (!r.ok || data.error) throw new Error(data?.error?.message || ('Gemini HTTP ' + r.status));
+    const desc = (data?.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('');
+    return { success: true, description: desc, model };
+  } catch (error) {
+    console.error('Gemini vision error:', error);
+    return { success: false, error: error.message };
+  }
+}
+
+// ═══ ANALYZE IMAGE (Respect strict du provider sélectionné) ═══
 export async function analyzeImage(imageDataUrl, options = {}) {
   const prompt = options.prompt || "Décris cette image en détail en français.";
-  const provider = options.provider || 'auto';
-  
-  // Try Puter first if available
-  if (provider === 'auto' || provider === 'puter') {
+  const activeProv = (typeof window !== 'undefined' && window.S && window.S.config && window.S.config.aiProvider) || '';
+  const provider = options.provider || activeProv || 'auto';
+  const geminiKey = options.geminiApiKey || (typeof window !== 'undefined' && window.S && window.S.config && window.S.config.geminiApiKey) || '';
+
+  if (provider === 'gemini' || (provider === 'auto' && activeProv === 'gemini') || (geminiKey && provider !== 'puter' && provider !== 'openai')) {
+    if (geminiKey) {
+      toast('Analyse de l\'image...', 'info');
+      const result = await analyzeImageWithGemini(imageDataUrl, prompt, geminiKey, options.geminiModel || 'gemini-2.5-flash');
+      if (result.success) {
+        toast('Image analysée !', 'success');
+        return result;
+      }
+    }
+  }
+
+  // Puter UNIQUEMENT si explicitement sélectionné
+  if (provider === 'puter' || (provider === 'auto' && activeProv === 'puter')) {
     if (typeof puter !== 'undefined') {
       toast('Analyse de l\'image...', 'info');
       const result = await analyzeImageWithPuter(imageDataUrl, prompt);
@@ -106,9 +142,9 @@ export async function analyzeImage(imageDataUrl, options = {}) {
       }
     }
   }
-  
-  // Fallback to GPT-4o if API key available
-  if (provider === 'auto' || provider === 'openai') {
+
+  // OpenAI GPT-4o si clé disponible
+  if (provider === 'openai' || (provider === 'auto' && activeProv === 'openai') || options.openaiApiKey) {
     if (options.openaiApiKey) {
       toast('Analyse de l\'image...', 'info');
       const result = await analyzeImageWithGPT4o(imageDataUrl, prompt, options.openaiApiKey);
@@ -118,7 +154,7 @@ export async function analyzeImage(imageDataUrl, options = {}) {
       }
     }
   }
-  
+
   toast('Aucun provider vision disponible', 'error');
   return { success: false, error: 'No vision provider available' };
 }

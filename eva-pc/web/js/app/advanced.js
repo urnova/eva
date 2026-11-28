@@ -128,7 +128,7 @@ PERSONNALITÉ :
 CE QUE TU SAIS FAIRE (capacités complètes disponibles même dans ce module) :
 - Analyser et décrire avec précision tout ce que tu vois dans les images
 - Répondre à toutes les questions : culture générale, sciences, technologie, etc.
-- Créer des notes, alarmes, rappels, événements agenda à la demande
+- Créer des notes et des événements agenda à la demande
 - Coder et déboguer dans tous les langages de programmation
 - Converser, conseiller, brainstormer, rédiger, traduire, résumer
 
@@ -139,10 +139,8 @@ CAPACITÉS CLOUDWORKS (AGENT PC) :
 - Tu as accès au tableau de bord Cloudworks pour voir la liste des ordinateurs enregistrés, savoir s'ils sont en ligne, hors ligne, ou en veille (dorment).
 - Si on te demande d'effectuer une tâche sur le PC, tu dois générer les commandes nécessaires en respectant le format requis pour que Cloudworks les exécute.
 
-ACTIONS DISPONIBLES : Quand l'utilisateur te demande de créer une note, une alarme, un rappel, un événement agenda ou un fichier (même en pleine session vision), tu DOIS inclure un bloc d'action dans ta réponse :
+ACTIONS DISPONIBLES : Quand l'utilisateur te demande de créer une note, un événement agenda ou un fichier (même en pleine session vision), tu DOIS inclure un bloc d'action dans ta réponse :
 - Pour une note : [ACTION:{"type":"note","title":"Titre","body":"Contenu","tag":"optionnel"}]
-- Pour une alarme : [ACTION:{"type":"alarm","time":"HH:MM","label":"Libellé","repeat":"once"}] (repeat = once/daily/weekdays/weekend)
-- Pour un rappel : [ACTION:{"type":"reminder","text":"Texte","date":"YYYY-MM-DD","time":"HH:MM"}]
 - Pour un événement agenda : [ACTION:{"type":"event","title":"Titre","date":"YYYY-MM-DD","time":"HH:MM","description":"optionnel"}]
 - Pour un PDF (rapport, compte-rendu, fiche technique…) : [ACTION:{"type":"pdf","filename":"rapport.pdf","title":"Titre du document","content":"Contenu complet avec \\n pour les sauts de ligne. Commence par ## pour les titres."}]
   IMPORTANT PDF : Le rapport doit inclure dans le contenu la date, le contexte de la session, les éléments diagnostiqués, les actions effectuées et les recommandations. Le logo Astral Technologie et "E.V.A" apparaissent automatiquement dans l'en-tête et le pied de page.
@@ -257,10 +255,12 @@ function _visionHasCapability() {
   var isPuter = ((S.profile && S.profile.aiProvider === 'puter') ||
                  (S.config  && S.config.aiProvider  === 'puter')) &&
                 typeof puter !== 'undefined';
-  /* Option 2 : clé API OpenAI configurée (vision native GPT-4o) */
+  /* Option 2 : clé API OpenAI ou Google Gemini configurée */
   var openAIKey = (S.config  && (S.config.openaiApiKey  || S.config.openAIApiKey))  ||
                   (S.profile && (S.profile.openaiApiKey || S.profile.openAIApiKey)) || '';
-  return isPuter || !!openAIKey.trim();
+  var geminiKey = (S.config  && S.config.geminiApiKey) ||
+                  (S.profile && S.profile.geminiApiKey) || '';
+  return isPuter || !!openAIKey.trim() || !!geminiKey.trim();
 }
 
 function visionCheckLock(prefix) {
@@ -579,17 +579,38 @@ async function _puterStream(msgs, opts) {
 async function _visionCallAI(prefix, userText, imageDataUrl) {
   var sysPrompt = prefix === 'vr' ? _buildVrSystem() : _VA_SYSTEM;
 
-  /* ── Déterminer le fournisseur disponible ─────────────────── */
-  var usePuter = ((S.profile && S.profile.aiProvider === 'puter') ||
-                  (S.config  && S.config.aiProvider  === 'puter')) &&
-                 typeof puter !== 'undefined';
+  /* ── Déterminer le fournisseur disponible (strictement selon provider choisi) ── */
+  var activeProv = (S.config && S.config.aiProvider) || (S.profile && S.profile.aiProvider) || '';
+  var usePuter = activeProv === 'puter' && typeof puter !== 'undefined';
+  var geminiKey = ((S.config && S.config.geminiApiKey) || (S.profile && S.profile.geminiApiKey) || '').trim();
   var openAIKey = ((S.config  && (S.config.openaiApiKey  || S.config.openAIApiKey))  ||
                    (S.profile && (S.profile.openaiApiKey || S.profile.openAIApiKey)) || '').trim();
 
   /* ── Yield : laisse le navigateur afficher l'indicateur avant l'appel ── */
   await new Promise(function(r) { setTimeout(r, 50); });
 
-  if (usePuter) {
+  if (!usePuter && (activeProv === 'gemini' || (!openAIKey && geminiKey))) {
+    var gemParts = [{ text: sysPrompt + '\n\n' + (userText || 'Analyse cette image et décris précisément ce que tu vois.') }];
+    if (imageDataUrl) {
+      var mGem = String(imageDataUrl).match(/^data:([^;]+);base64,(.+)$/);
+      if (mGem) gemParts.push({ inline_data: { mime_type: mGem[1], data: mGem[2] } });
+    } else {
+      var allMsgsGem = _VS[prefix].messages || [];
+      var contextGem = allMsgsGem.slice(-4).map(function(m) {
+        return (m.role === 'assistant' ? 'EVA' : 'Utilisateur') + ': ' + String(m.content).slice(0, 600);
+      }).join('\n');
+      gemParts = [{ text: sysPrompt + (contextGem ? '\n\nHistorique:\n' + contextGem : '') + '\n\nUtilisateur: ' + userText }];
+    }
+    var gModel = (S.config && S.config.geminiModel) || 'gemini-2.5-flash';
+    var gResp = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(gModel) + ':generateContent?key=' + encodeURIComponent(geminiKey), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ contents: [{ role: 'user', parts: gemParts }], generationConfig: { maxOutputTokens: 1600 } })
+    });
+    var gData = await gResp.json().catch(function(){ return {}; });
+    if (!gResp.ok || gData.error) throw new Error((gData.error && gData.error.message) || ('Gemini HTTP ' + gResp.status));
+    return ((gData.candidates && gData.candidates[0] && gData.candidates[0].content && gData.candidates[0].content.parts) || []).map(function(p){ return p.text || ''; }).join('') || 'Aucune réponse reçue';
+  } else if (usePuter) {
     var puterResult;
     if (imageDataUrl) {
       /* Vision (image) → gpt-4o */

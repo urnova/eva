@@ -282,48 +282,13 @@ function renderSettings(section) {
       '</div>' + /* fin aiDynConfig */
 
 
-      /* === QUOTAS RÉELS + RÉGULATION + REPLI OPT-IN + STUDIO MÉDIA === */
-      '<div style="background:var(--surface2);border:1px solid var(--border);border-radius:12px;padding:14px;margin:14px 0;">' +
-        '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;">' +
-          '<div style="font-size:0.7em;font-weight:700;color:var(--cyan);letter-spacing:0.06em;text-transform:uppercase;">📊 Compteurs réels &amp; Régulation</div>' +
-          '<button type="button" class="btn btn-secondary" style="font-size:0.7em;padding:3px 9px;" onclick="if(window.EVAProviders&&window.EVAProviders.EVAQuotas){window.EVAProviders.EVAQuotas.reset();renderSettings(\'ai\');toast(\'Compteurs remis à zéro\',\'info\');}">Réinitialiser</button>' +
-        '</div>' +
-        (function(){
-          var qMod = window.EVAProviders && window.EVAProviders.EVAQuotas;
-          var qs = qMod ? qMod.getAll() : [];
-          var uLim = qMod ? (qMod.getUserLimit ? qMod.getUserLimit() : (cfg.dailyQuotaLimit || 0)) : (cfg.dailyQuotaLimit || 0);
-          var activeRows = qs.filter(function(q){ return q.used > 0; });
-          var rowsHtml = activeRows.length ? activeRows.slice(0, 6).map(function(q){
-            var maxLbl = Number.isFinite(q.daily) ? (q.used + ' / ' + q.daily) : (q.used + ' req. aujourd\'hui');
-            var barColor = Number.isFinite(q.daily) && q.pct >= 85 ? '#ef4444' : 'linear-gradient(90deg,#00d4ff,#8b5cf6)';
-            var wPct = Number.isFinite(q.daily) ? q.pct : Math.min(100, q.used * 4);
-            return '<div style="margin-bottom:8px;">' +
-              '<div style="display:flex;justify-content:space-between;font-size:0.72em;margin-bottom:3px;"><span>'+esc(q.label)+'</span><span style="color:var(--text-muted)">'+maxLbl+'</span></div>' +
-              '<div style="height:5px;background:rgba(255,255,255,0.06);border-radius:999px;overflow:hidden;"><div style="height:100%;width:'+wPct+'%;background:'+barColor+';border-radius:999px;"></div></div>' +
-            '</div>';
-          }).join('') : '<div style="font-size:0.73em;color:var(--text-muted);margin-bottom:8px;">Aucune requête cloud enregistrée aujourd\'hui · Aucun blocage imposé.</div>';
-          return rowsHtml +
-            '<div class="settings-row" style="padding:8px 0;border-top:1px solid var(--border);margin-top:6px;">' +
-              '<div><div class="settings-row-label">Plafond journalier personnel</div><div class="settings-row-sub">0 = illimité (aucune limite artificielle imposée)</div></div>' +
-              '<input type="number" id="sDailyQuotaLimit" min="0" max="5000" step="10" value="'+uLim+'" class="form-input" style="width:86px;padding:4px 8px;font-size:0.76em;">' +
-            '</div>';
-        })() +
-        '<div class="settings-row" style="padding:8px 0;border-top:1px solid var(--border);">' +
-          '<div><div class="settings-row-label">Délai anti rate-limit</div><div class="settings-row-sub">Pause configurable entre requêtes cloud ('+(cfg.requestDelayMs||1500)+' ms)</div></div>' +
-          '<div style="display:flex;align-items:center;gap:10px;"><input type="number" id="sRequestDelayMs" min="0" max="15000" step="250" value="'+(cfg.requestDelayMs||1500)+'" class="form-input" style="width:82px;padding:4px 8px;font-size:0.76em;"><label class="eva-switch"><input type="checkbox" id="sRequestDelayEnabled" '+(cfg.requestDelayEnabled!==false?'checked':'')+'><span class="eva-switch-track"></span></label></div>' +
-        '</div>' +
-        '<div class="settings-row" style="padding:8px 0;border-top:1px solid var(--border);">' +
-          '<div><div class="settings-row-label">Cascade fallback automatique</div><div class="settings-row-sub">Bascule vers un autre fournisseur si le principal échoue</div></div>' +
-          '<label class="eva-switch"><input type="checkbox" id="sAutoFallback" '+(cfg.autoFallback===true?'checked':'')+'><span class="eva-switch-track"></span></label>' +
-        '</div>' +
-      '</div>' +
-
+      /* === STUDIO MÉDIA === */
       '<div style="background:var(--surface2);border:1px solid var(--border);border-radius:12px;padding:14px;margin:14px 0;">' +
         '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">' +
-          '<div style="font-size:0.7em;font-weight:700;color:#f9a8d4;letter-spacing:0.06em;text-transform:uppercase;">🎨 Génération Image / Audio / Vidéo</div>' +
+          '<div style="font-size:0.7em;font-weight:700;color:#f9a8d4;letter-spacing:0.06em;text-transform:uppercase;">Génération Image / Audio / Vidéo</div>' +
           '<label class="eva-switch"><input type="checkbox" id="sMediaEnabled" '+(cfg.mediaEnabled===true?'checked':'')+'><span class="eva-switch-track"></span></label>' +
         '</div>' +
-        '<div style="font-size:0.71em;color:var(--text-muted);margin-bottom:10px;">Désactivée par défaut. Activez pour permettre à E.V.A de générer des images/audio directement dans le chat.</div>' +
+        '<div style="font-size:0.71em;color:var(--text-muted);margin-bottom:10px;">Désactivée par défaut. Activez pour permettre à E.V.A de générer des images/audio directement dans le chat (réglage géré uniquement ici).</div>' +
         '<div class="form-field" style="margin-bottom:0;"><label class="form-label">Fournisseur Média</label>' +
           '<select class="form-select" id="sMediaImageProvider">' +
             '<option value="pollinations-flux"'+((cfg.mediaImageProvider||'pollinations-flux')==='pollinations-flux'?' selected':'')+'>Pollinations Flux (Gratuit)</option>' +
@@ -494,6 +459,14 @@ function renderSettings(section) {
       '<div style="font-size:0.65em;color:var(--text-muted);letter-spacing:0.1em;text-transform:uppercase;margin-bottom:10px;">Autres services</div>' +
       '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:10px;margin-bottom:16px;">' +
 
+        /* Google Gemini Voice (TTS) */
+        '<div id="ttscard-gemini-tts" style="'+ttsCardSt('gemini-tts')+'" onclick="window._selectTTS(\'gemini-tts\')">' +
+          ttsChk('gemini-tts') + ttsDualTag('#38bdf8','GEMINI','#a78bfa','API CLÉ') +
+          '<div style="font-size:1.3em;margin-bottom:4px;font-weight:700;color:#38bdf8;">G</div>' +
+          '<div style="font-weight:700;font-size:0.78em;margin-bottom:2px;">Google Gemini</div>' +
+          '<div style="font-size:0.63em;color:var(--text-muted);">Voix HD Gemini 2.5<br>Clé Gemini réutilisée</div>' +
+        '</div>' +
+
         /* ElevenLabs */
         '<div id="ttscard-elevenlabs" style="'+ttsCardSt('elevenlabs')+'" onclick="window._selectTTS(\'elevenlabs\')">' +
           ttsChk('elevenlabs') + ttsTag('#10b981','PAYANT') +
@@ -530,7 +503,7 @@ function renderSettings(section) {
         /* Application immédiate sans clic Sauvegarder */
         if (S.config) S.config.voiceProvider = v;
         saveCfg();
-        ['edge-neural','native','eva','elevenlabs','openai','piper','eva-custom'].forEach(function(k) {
+        ['edge-neural','gemini-tts','native','eva','elevenlabs','openai','piper','eva-custom'].forEach(function(k) {
           var card = document.getElementById('ttscard-'+k);
           if (!card) return;
           var active = k === v;
@@ -551,12 +524,51 @@ function renderSettings(section) {
     }, 50);
 
   } else if (section === 'usage') {
-    c.innerHTML = '<div class="settings-section" style="text-align:center;padding:40px;"><div class="loader" style="margin:0 auto;"></div><div style="margin-top:10px;font-size:0.8em;color:var(--text-muted);">Chargement des statistiques CloudWorks...</div></div>';
+    var _regHtml =
+      '<div class="settings-section">' +
+        '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;">' +
+          '<div class="settings-section-title" style="margin:0;">Compteurs réels &amp; Régulation</div>' +
+          '<button type="button" class="btn btn-secondary" style="font-size:0.72em;padding:4px 10px;" onclick="if(window.EVAProviders&&window.EVAProviders.EVAQuotas){window.EVAProviders.EVAQuotas.reset();renderSettings(\'usage\');toast(\'Compteurs remis à zéro\',\'info\');}">Réinitialiser</button>' +
+        '</div>' +
+        '<div style="background:var(--surface2);border:1px solid var(--border);border-radius:12px;padding:14px;margin-bottom:14px;">' +
+        (function(){
+          var qMod = window.EVAProviders && window.EVAProviders.EVAQuotas;
+          var qs = qMod ? qMod.getAll() : [];
+          var uLim = qMod ? (qMod.getUserLimit ? qMod.getUserLimit() : (cfg.dailyQuotaLimit || 0)) : (cfg.dailyQuotaLimit || 0);
+          var activeRows = qs.filter(function(q){ return q.used > 0; });
+          var rowsHtml = activeRows.length ? activeRows.slice(0, 6).map(function(q){
+            var maxLbl = Number.isFinite(q.daily) ? (q.used + ' / ' + q.daily) : (q.used + ' req. aujourd\'hui');
+            var barColor = Number.isFinite(q.daily) && q.pct >= 85 ? '#ef4444' : 'linear-gradient(90deg,#00d4ff,#8b5cf6)';
+            var wPct = Number.isFinite(q.daily) ? q.pct : Math.min(100, q.used * 4);
+            return '<div style="margin-bottom:8px;">' +
+              '<div style="display:flex;justify-content:space-between;font-size:0.74em;margin-bottom:3px;"><span>'+esc(q.label)+'</span><span style="color:var(--text-muted)">'+maxLbl+'</span></div>' +
+              '<div style="height:5px;background:rgba(255,255,255,0.06);border-radius:999px;overflow:hidden;"><div style="height:100%;width:'+wPct+'%;background:'+barColor+';border-radius:999px;"></div></div>' +
+            '</div>';
+          }).join('') : '<div style="font-size:0.74em;color:var(--text-muted);margin-bottom:8px;">Aucune requête cloud enregistrée aujourd\'hui · Aucun blocage imposé.</div>';
+          return rowsHtml +
+            '<div class="settings-row" style="padding:8px 0;border-top:1px solid var(--border);margin-top:6px;">' +
+              '<div><div class="settings-row-label">Plafond journalier personnel</div><div class="settings-row-sub">0 = illimité (aucune limite artificielle imposée)</div></div>' +
+              '<input type="number" id="sDailyQuotaLimit" min="0" max="5000" step="10" value="'+uLim+'" class="form-input" style="width:86px;padding:4px 8px;font-size:0.76em;">' +
+            '</div>';
+        })() +
+        '<div class="settings-row" style="padding:8px 0;border-top:1px solid var(--border);">' +
+          '<div><div class="settings-row-label">Délai anti rate-limit</div><div class="settings-row-sub">Pause configurable entre requêtes cloud ('+(cfg.requestDelayMs||1500)+' ms)</div></div>' +
+          '<div style="display:flex;align-items:center;gap:10px;"><input type="number" id="sRequestDelayMs" min="0" max="15000" step="250" value="'+(cfg.requestDelayMs||1500)+'" class="form-input" style="width:82px;padding:4px 8px;font-size:0.76em;"><label class="eva-switch"><input type="checkbox" id="sRequestDelayEnabled" '+(cfg.requestDelayEnabled!==false?'checked':'')+'><span class="eva-switch-track"></span></label></div>' +
+        '</div>' +
+        '<div class="settings-row" style="padding:8px 0;border-top:1px solid var(--border);">' +
+          '<div><div class="settings-row-label">Cascade fallback automatique</div><div class="settings-row-sub">Bascule vers un autre fournisseur si le principal échoue</div></div>' +
+          '<label class="eva-switch"><input type="checkbox" id="sAutoFallback" '+(cfg.autoFallback===true?'checked':'')+'><span class="eva-switch-track"></span></label>' +
+        '</div>' +
+        '<div style="display:flex;justify-content:flex-end;margin-top:10px;"><button type="button" class="btn btn-primary" onclick="saveUsageRegulationSettings()">Appliquer la régulation</button></div>' +
+        '</div>' +
+      '</div>' +
+      '<div id="usageCloudStatsBody"><div class="settings-section" style="text-align:center;padding:24px;"><div class="loader" style="margin:0 auto;"></div><div style="margin-top:10px;font-size:0.78em;color:var(--text-muted);">Chargement des statistiques CloudWorks...</div></div></div>';
+    c.innerHTML = _regHtml;
 
     // Provider actuel
     var _curProv = (S.config && S.config.aiProvider) || '?';
-    var _curModel = (S.config && (S.config.pollinationsModel || S.config.puterModel || S.config.openaiModel)) || '—';
-    var _provLabel = { pollinations:'🌸 Pollinations', puter:'☁️ Puter Cloud', openai:'🤖 OpenAI', claude:'🧠 Claude', qwen:'🖥️ Local Privé', eva:'✨ E.V.A', lmstudio:'💻 LM Studio', ollama:'🦙 Ollama' }[_curProv] || _curProv;
+    var _curModel = (S.config && (S.config.pollinationsModel || S.config.puterModel || S.config.openaiModel || S.config.geminiModel)) || '—';
+    var _provLabel = { pollinations:'Pollinations', gemini:'Google Gemini', puter:'Puter Cloud', openai:'OpenAI', claude:'Claude', qwen:'Local Privé', eva:'E.V.A Local', lmstudio:'LM Studio', ollama:'Ollama' }[_curProv] || _curProv;
 
     // Date d'inscription
     var _joinDate = '—';
@@ -568,9 +580,10 @@ function renderSettings(section) {
       }
     } catch(e) {}
 
+    var _statsTarget = document.getElementById('usageCloudStatsBody');
     // Fetch from Firestore
     if (!S.user || typeof db === 'undefined') {
-      c.innerHTML = '<div class="settings-section" style="text-align:center;color:var(--red);">Vous devez être connecté à un compte pour voir vos statistiques.</div>';
+      if (_statsTarget) _statsTarget.innerHTML = '<div class="settings-section" style="text-align:center;color:var(--text-muted);font-size:0.8em;">Connectez-vous pour synchroniser vos statistiques CloudWorks.</div>';
       return;
     }
 
@@ -642,7 +655,8 @@ function renderSettings(section) {
         '</div></div>' +
         '</div>';
 
-      c.innerHTML = html;
+      if (_statsTarget) _statsTarget.innerHTML = html;
+      else c.innerHTML = html;
 
       // Draw Chart with Promise.all on direct document IDs (no composite index needed)
       if (window.Chart) {
@@ -779,7 +793,7 @@ function renderSettings(section) {
 
     }).catch(function(e) {
       console.error('[EVA Stats] global fetch error:', e);
-      c.innerHTML = '<div class="settings-section" style="color:var(--text-muted);text-align:center;padding:30px;">Erreur lors de la récupération des statistiques :<br><code style="font-size:0.8em;color:#ef4444;">' + e.message + '</code></div>';
+      if (_statsTarget) _statsTarget.innerHTML = '<div class="settings-section" style="color:var(--text-muted);text-align:center;padding:30px;">Erreur lors de la récupération des statistiques :<br><code style="font-size:0.8em;color:#ef4444;">' + e.message + '</code></div>';
     });
 
   } else if (section === 'brain') {
@@ -1084,6 +1098,26 @@ async function saveProfileSettings() {
   } catch(e) { toast('Erreur sauvegarde','error'); }
 }
 
+async function saveUsageRegulationSettings() {
+  var k = document.getElementById('sDailyQuotaLimit');
+  if (k) {
+    var ql = Math.max(0, parseInt(k.value, 10) || 0);
+    S.config.dailyQuotaLimit = ql;
+    if (window.EVAProviders && window.EVAProviders.EVAQuotas && window.EVAProviders.EVAQuotas.setUserLimit) {
+      window.EVAProviders.EVAQuotas.setUserLimit(ql);
+    }
+  }
+  k = document.getElementById('sRequestDelayEnabled'); if (k) S.config.requestDelayEnabled = !!k.checked;
+  k = document.getElementById('sRequestDelayMs'); if (k) S.config.requestDelayMs = Math.max(0, parseInt(k.value, 10) || 1500);
+  k = document.getElementById('sAutoFallback'); if (k) S.config.autoFallback = !!k.checked;
+  saveCfg();
+  if (S.user && S.user.uid && typeof db !== 'undefined') {
+    try { await db.collection('users').doc(S.user.uid).set({ preferences: S.config }, { merge: true }); } catch(e) {}
+  }
+  toast('Paramètres de régulation enregistrés', 'success');
+}
+window.saveUsageRegulationSettings = saveUsageRegulationSettings;
+
 async function saveAISettings() {
   /* Feedback immédiat sur le bouton */
   var applyBtn = document.getElementById('applyAIBtn');
@@ -1253,6 +1287,32 @@ function renderTTSProvOpts(provider) {
       }).join('') +
       '</select></div>';
 
+  } else if (provider === 'gemini-tts') {
+    var gemKey = c.geminiTtsApiKey || c.geminiApiKey || '';
+    var gemVoice = c.geminiTtsVoice || 'Aoede';
+    var gemVoices = [
+      { id: 'Aoede', label: 'Aoede (Féminine expressive)' },
+      { id: 'Kore', label: 'Kore (Féminine douce & posée)' },
+      { id: 'Leda', label: 'Leda (Féminine chaleureuse)' },
+      { id: 'Zephyr', label: 'Zephyr (Féminine claire)' },
+      { id: 'Puck', label: 'Puck (Dynamique)' },
+      { id: 'Charon', label: 'Charon (Grave & posée)' }
+    ];
+    el.innerHTML =
+      '<div style="background:rgba(56,189,248,0.08);border:1px solid rgba(56,189,248,0.28);border-radius:8px;padding:10px 12px;margin-bottom:10px;font-size:0.69em;color:rgba(186,230,253,0.95);line-height:1.5;">' +
+      '<strong>Google Gemini Voice (gemini-2.5-flash-preview-tts)</strong> — Synthèse vocale HD multilingue. Utilise automatiquement votre clé API Google Gemini si déjà configurée dans Paramètres → IA.' +
+      '</div>' +
+      '<div class="form-field">' +
+      '<label class="form-label">Clé API Gemini (optionnel si déjà saisie dans IA) <span style="color:var(--cyan);font-size:0.8em">'+(gemKey?'✓ configurée':'✗ manquante')+'</span></label>' +
+      '<input type="text" class="form-input" id="sGeminiTtsKey" style="'+keyInputStyle+'" value="'+esc(c.geminiTtsApiKey || '')+'" placeholder="Laisser vide pour réutiliser la clé Gemini IA" autocomplete="off" spellcheck="false">' +
+      '</div>' +
+      '<div class="form-field"><label class="form-label">Voix Google Gemini</label>' +
+      '<select class="form-select" id="sGeminiTtsVoice">' +
+      gemVoices.map(function(v){
+        return '<option value="'+v.id+'"'+(gemVoice===v.id?' selected':'')+'>'+v.label+'</option>';
+      }).join('') +
+      '</select></div>';
+
   } else if (provider === 'openai') {
     var oaiKey = c.openAITTSApiKey || c.openaiApiKey || '';
     el.innerHTML =
@@ -1334,6 +1394,12 @@ async function saveVoiceSettings() {
   k = document.getElementById('sEdgeVoice');
   if (k && k.value) S.config.edgeVoice = k.value;
 
+  /* Google Gemini Voice (TTS) */
+  k = document.getElementById('sGeminiTtsKey');
+  if (k) S.config.geminiTtsApiKey = k.value.trim();
+  k = document.getElementById('sGeminiTtsVoice');
+  if (k && k.value) S.config.geminiTtsVoice = k.value;
+
   /* EVA Voice */
   k = document.getElementById('sEvaVoice');
   if (k) S.config.evaVoice = k.value;
@@ -1366,7 +1432,7 @@ async function saveVoiceSettings() {
     } catch(e) { console.warn('[EVA] Firebase voice prefs save:', e); }
   }
 
-  var provLabel = {'edge-neural':'Edge Neural (Denise)','eva-custom':'EVA Voice Perso','native':'Navigateur','eva':'Kokoro Neural','elevenlabs':'ElevenLabs','openai':'OpenAI TTS','piper':'Piper TTS (FR)'}[S.config.voiceProvider||'edge-neural'] || S.config.voiceProvider;
+  var provLabel = {'edge-neural':'Edge Neural (Denise)','gemini-tts':'Google Gemini Voice','eva-custom':'EVA Voice Perso','native':'Navigateur','eva':'Kokoro Neural','elevenlabs':'ElevenLabs','openai':'OpenAI TTS','piper':'Piper TTS (FR)'}[S.config.voiceProvider||'edge-neural'] || S.config.voiceProvider;
   toast('✓ Paramètres audio sauvegardés — provider : ' + provLabel, 'success');
 
   /* Re-render les options pour afficher l'état mis à jour des clés */

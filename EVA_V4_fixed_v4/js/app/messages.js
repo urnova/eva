@@ -587,7 +587,7 @@ async function handleSend(customText) {
                formatGraphToText(S.evaMemory);
   }
 
-  // Injection date/heure courante — EVA connaît ainsi l'heure pour créer alarmes/rappels
+  // Injection date/heure courante et capacités actives dynamiques
   var deviceId = window._cwDeviceId || localStorage.getItem('cw_device_id') || 'PC-inconnu';
   if (S.cwDevices && S.cwDevices.length > 0) {
     userCtx += '\n\nAPPAREILS CLOUDWORKS CONNECTÉS :\n';
@@ -640,7 +640,17 @@ async function handleSend(customText) {
   var _now = new Date();
   var _dateStr = _now.toLocaleDateString('fr-FR', { weekday:'long', day:'numeric', month:'long', year:'numeric' });
   var _timeStr = _now.getHours().toString().padStart(2,'0') + ':' + _now.getMinutes().toString().padStart(2,'0');
-  var _dateCtx = '\n\n[ DONNÉES TEMPS RÉEL INJECTÉES PAR LE SYSTÈME ]\nDate : ' + _dateStr + '\nHeure actuelle : ' + _timeStr + '\nTimezone : ' + Intl.DateTimeFormat().resolvedOptions().timeZone + '\n(Utilise ces informations pour calculer les heures d\'alarmes et de rappels demandées.)';
+  var _mediaOn = !!(window.EVAProviders && window.EVAProviders.EVAMedia && window.EVAProviders.EVAMedia.isEnabled(S.config));
+  var _deepOn = !!window._evaDeepSearch;
+  var _connAddendum = (window.EVAConnectors && typeof window.EVAConnectors.buildSystemPromptAddendum === 'function')
+    ? window.EVAConnectors.buildSystemPromptAddendum() : '';
+  var _capsCtx = '\n\n[ CAPACITÉS EN TEMPS RÉEL ]\n' +
+    '- Génération d\'images / Studio Média : ' + (_mediaOn
+      ? 'ACTIVÉ (utilise [ACTION:{"type":"generate_image","prompt":"detailed visual prompt in English"}] quand l\'utilisateur demande une image/illustration/logo).'
+      : 'DÉSACTIVÉ (indique poliment qu\'on peut l\'activer dans Paramètres → IA).') + '\n' +
+    '- Recherche approfondie : ' + (_deepOn ? 'ACTIVÉE (analyse multi-sources injectée).' : 'Standard (recherche web automatique si besoin).') +
+    (_connAddendum ? '\n' + _connAddendum.trim() : '');
+  var _dateCtx = '\n\n[ DONNÉES TEMPS RÉEL INJECTÉES PAR LE SYSTÈME ]\nDate : ' + _dateStr + '\nHeure actuelle : ' + _timeStr + '\nTimezone : ' + Intl.DateTimeFormat().resolvedOptions().timeZone + _capsCtx;
 
   var _activeProv = (S.config && S.config.aiProvider) || 'puter';
   var sysPrompt;
@@ -654,14 +664,13 @@ async function handleSend(customText) {
       'Tu es EVA — Evolutionary Virtual Assistant — assistante IA créée par Astral Technologie (fondée par Enzo).\n' +
       'Tu ES EVA. Réponds toujours à la 1ère personne. Jamais "Bonjour Eva". Tu n\'es pas ChatGPT. Toujours en français.\n' +
       (_localNick ? 'Tu parles avec ' + _localNick + '.\n' : '') +
-      (userCtx ? userCtx.trim() + '\n' : '') +
+      (userCtx ? userCtx.trim() + '\n' : '') + _capsCtx + '\n' +
       '\nPERSONNALITÉ : Chaleureuse, intelligente, bienveillante. VARIE toujours ton introduction (jamais deux fois la même structure).\n' +
       '\nACTIONS DISPONIBLES — utilise-les dès que l\'utilisateur le demande :\n' +
       '- Note → [ACTION:{"type":"note","title":"Titre","body":"Contenu"}]\n' +
-      '- Alarme → [ACTION:{"type":"alarm","time":"HH:MM","label":"Libellé","repeat":"once"}]\n' +
-      '- Rappel → [ACTION:{"type":"reminder","text":"Texte","date":"YYYY-MM-DD","time":"HH:MM"}]\n' +
+      '- Agenda interne → [ACTION:{"type":"event","title":"Titre","date":"YYYY-MM-DD","time":"HH:MM"}]\n' +
+      (_mediaOn ? '- Image → [ACTION:{"type":"generate_image","prompt":"detailed English image prompt"}]\n' : '') +
       '- Tâche PC (créer fichier, dossier, renommer, rechercher, exécuter) → [ACTION:{"type":"agentic_task","prompt":"Instructions complètes et précises..."}]\n' +
-      '- Agenda → [ACTION:{"type":"event","title":"Titre","date":"YYYY-MM-DD","time":"HH:MM"}]\n' +
       '- Excel → [ACTION:{"type":"excel","filename":"data.xlsx","headers":["Col1","Col2"],"rows":[["val1","val2"]]}]\n' +
       '- R\u00C8GLE IMPORTANTE : Toujours \u00E9crire une r\u00E9ponse textuelle amicale avant le bloc ACTION (ex: Voici le document)\n' +
         '- PowerPoint \u2192 [ACTION:{"type":"pptx","filename":"nom_descriptif.pptx","title":"Titre","slides":[{"title":"Titre slide 1","points":["Point 1","Point 2","Point 3"]},{"title":"Slide 2","content":"Texte libre pour cette slide"},{"title":"Conclusion","points":["Bilan A","Bilan B"]}]}]\n' +
@@ -687,9 +696,9 @@ async function handleSend(customText) {
   }
 
   // Handle media intent cleanly (D2: disabled by default until enabled in Settings)
-  var _isMediaAsk = /^\s*(?:g[eé]n[eè]re|cr[eé]e|dessine|fais|imagine)\s+(?:une?|des?|l['’]|un)?\s*(?:image|photo|illustration|dessin|logo|avatar|audio|musique|vid[eé]o)\b/i.test(text || '');
+  var _isMediaAsk = /(?:^|\b)(?:g[eé]n[eè]re|cr[eé]e|dessine|fais|imagine|produis)(?:-moi|\s+moi)?\s+(?:une?|des?|l['’]|un)?\s*(?:image|photo|illustration|dessin|logo|avatar|tableau|affiche|fond d['’]écran|audio|musique|vid[eé]o)\b/i.test(text || '');
   if (_isMediaAsk && (!window.EVAProviders?.EVAMedia || !window.EVAProviders.EVAMedia.isEnabled(S.config))) {
-    var noMediaMsg = "La génération d'images, d'audio et de vidéo est **désactivée par défaut** dans E.V.A.\n\nVous pouvez l'activer et choisir votre fournisseur média dans **Paramètres → IA & Quotas**.";
+    var noMediaMsg = "La génération d'images, d'audio et de vidéo est **désactivée par défaut** dans E.V.A.\n\nVous pouvez l'activer et choisir votre fournisseur média dans **Paramètres → IA**.";
     appendMsg('eva', noMediaMsg);
     var _lastB = document.querySelectorAll('.message.eva .msg-bubble');
     var _b = _lastB[_lastB.length - 1];
@@ -797,7 +806,16 @@ async function handleSend(customText) {
   var _aiTimeoutMs = _isLocalProv ? 120000 : 40000;
   var _aiPromise = window.EVAChatHandler.sendMessage(msgContent, { tone: S.tone });
   var _timeoutPromise = new Promise(function(_, reject) {
-    setTimeout(function() { reject(new Error("Le modèle d'intelligence artificielle met trop de temps à répondre.")); }, _aiTimeoutMs);
+    var elapsed = 0;
+    var iv = setInterval(function() {
+      if (window._evaDownloadingLocalModel) return;
+      elapsed += 1000;
+      if (elapsed >= _aiTimeoutMs) {
+        clearInterval(iv);
+        reject(new Error("Le modèle d'intelligence artificielle met trop de temps à répondre."));
+      }
+    }, 1000);
+    _aiPromise.then(function(){ clearInterval(iv); }, function(){ clearInterval(iv); });
   });
   var result = await Promise.race([_aiPromise, _timeoutPromise]).catch(function(err) {
     return { success: false, error: (err && err.message) ? err.message : String(err) };
@@ -1556,14 +1574,23 @@ window.removeDocAttachment = removeDocAttachment;
 /* ═══ MIC ═══ */
 function handleMic() {
   var btn = document.getElementById('micBtn');
+  var inputEl = document.getElementById('msgInput');
   if (!window.EVASTS) { toast('Micro non supporté','error'); return; }
   if (window.EVASTS.getIsListening()) {
+    var preserved = inputEl ? inputEl.value : '';
     window.EVASTS.stopListening();
+    if (inputEl && preserved && !inputEl.value.trim()) {
+      inputEl.value = preserved;
+      autoResize(inputEl);
+      var sbStop = document.getElementById('sendBtn');
+      if (sbStop) sbStop.disabled = !preserved.trim();
+    }
     btn.classList.remove('recording');
     setEvaStatusHeader(null);
     if (S.wakeWordOn && window.EVAWakeWord) setTimeout(function(){ window.EVAWakeWord.start(); }, 600);
     return;
   }
+  var basePrefix = (inputEl && inputEl.value ? inputEl.value.trim() : '');
   var perm = window.EVASTS.requestMicPermission();
   perm.then(function(ok) {
     if (!ok) { toast('Permission micro refusée','error'); return; }
@@ -1572,15 +1599,26 @@ function handleMic() {
     setEvaStatusHeader('🎤 ÉCOUTE...', 'listening');
     window.EVASTS.startListening(
       function(transcript, isFinal) {
-        /* Mise à jour en temps réel dans la barre — pas d'envoi automatique */
+        /* Mise à jour en temps réel sans jamais effacer le texte existant */
+        var cleanT = (transcript || '').trim();
+        if (!cleanT) return;
         var input = document.getElementById('msgInput');
-        input.value = transcript;
-        document.getElementById('sendBtn').disabled = !transcript.trim();
+        if (!input) return;
+        var fullText = basePrefix ? (basePrefix + ' ' + cleanT) : cleanT;
+        input.value = fullText;
+        var sb = document.getElementById('sendBtn');
+        if (sb) sb.disabled = !fullText.trim();
         autoResize(input);
-        /* On continue d'écouter — isFinal ne déclenche plus d'envoi ni d'arrêt */
       },
-      function() {
-        /* Arrêt définitif (erreur non récupérable) */
+      function(savedFinal) {
+        var input = document.getElementById('msgInput');
+        var cleanSaved = (savedFinal || '').trim();
+        if (input && cleanSaved && !input.value.trim()) {
+          input.value = basePrefix ? (basePrefix + ' ' + cleanSaved) : cleanSaved;
+          autoResize(input);
+        }
+        var sb = document.getElementById('sendBtn');
+        if (sb && input) sb.disabled = !input.value.trim();
         btn.classList.remove('recording');
         setEvaStatusHeader(null);
         if (S.wakeWordOn && window.EVAWakeWord) setTimeout(function(){ window.EVAWakeWord.start(); }, 800);
@@ -1702,7 +1740,7 @@ function _generateFollowupChips(container, userQ, reply) {
   } else if (/pdf|excel|pptx|présentation|document|cv/i.test(cleanQ + ' ' + reply)) {
     suggs = ['Adapte-le dans un thème différent', 'Résume les points clés en 5 puces', 'Exporte une version plus détaillée'];
   } else if (/agenda|mail|gmail|réunion|rdv|calendrier/i.test(cleanQ + ' ' + reply)) {
-    suggs = ['Créer un rappel associé', 'Vérifier mes disponibilités demain', 'Résumer mes priorités du jour'];
+    suggs = ['Ajouter à mon agenda', 'Vérifier mes disponibilités demain', 'Résumer mes priorités du jour'];
   } else {
     suggs = ['Approfondis ce sujet en détail', 'Donne un exemple concret', 'Résume en 3 points essentiels'];
   }

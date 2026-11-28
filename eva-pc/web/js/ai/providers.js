@@ -30,8 +30,8 @@ let _cachedWebLlmMod = null;
 async function _importWebLLM() {
   if (_cachedWebLlmMod) return _cachedWebLlmMod;
   const urls = [
-    'https://esm.run/@mlc-ai/web-llm',
-    'https://cdn.jsdelivr.net/npm/@mlc-ai/web-llm/+esm'
+    'https://esm.run/@mlc-ai/web-llm@0.2.87',
+    'https://cdn.jsdelivr.net/npm/@mlc-ai/web-llm@0.2.87/+esm'
   ];
   let lastErr = null;
   for (const u of urls) {
@@ -91,12 +91,30 @@ async function _getOrCreateWebLLMEngine(modelId, label, opts = {}) {
         useIndexedDBCache: true
       });
 
-      const engine = await CreateMLCEngine(resolvedId, {
-        appConfig,
-        initProgressCallback: (progress) => {
-          if (window.updateQwenDownloadProgress) window.updateQwenDownloadProgress(progress, label || resolvedId);
+      if (typeof window !== 'undefined') window._evaDownloadingLocalModel = true;
+      let engine;
+      try {
+        engine = await CreateMLCEngine(resolvedId, {
+          appConfig,
+          initProgressCallback: (progress) => {
+            if (window.updateQwenDownloadProgress) window.updateQwenDownloadProgress(progress, label || resolvedId);
+          }
+        });
+      } catch (firstErr) {
+        const msg1 = String(firstErr && firstErr.message || firstErr || '');
+        const fallback1B = 'Llama-3.2-1B-Instruct-q4f16_1-MLC';
+        if (resolvedId !== fallback1B && /vram|memory|oom|device lost|binding|allocation|quota|cache|network/i.test(msg1)) {
+          console.warn('[EVA WebLLM] Échec chargement ' + resolvedId + ' (' + msg1 + '), bascule automatique sur ' + fallback1B);
+          engine = await CreateMLCEngine(fallback1B, {
+            appConfig: Object.assign({}, prebuilt, { cacheBackend: 'indexeddb', useIndexedDBCache: true }),
+            initProgressCallback: (progress) => {
+              if (window.updateQwenDownloadProgress) window.updateQwenDownloadProgress(progress, 'EVA Rapide (1B · WebGPU)');
+            }
+          });
+        } else {
+          throw firstErr;
         }
-      });
+      }
       _webLlmEngines.set(modelId, engine);
       _webLlmEngines.set(resolvedId, engine);
       try { localStorage.setItem('eva_webllm_cached_' + modelId, '1'); } catch (_) {}
@@ -110,6 +128,7 @@ async function _getOrCreateWebLLMEngine(modelId, label, opts = {}) {
       }
       throw error;
     } finally {
+      if (typeof window !== 'undefined') window._evaDownloadingLocalModel = false;
       _webLlmPending.delete(modelId);
     }
   })();
@@ -176,6 +195,7 @@ class QwenProvider {
           }
         });
         try {
+          window._evaDownloadingLocalModel = true;
           const dl = await window.eva.system.llmDownload();
           if (dl && dl.success) {
             await window.eva.system.llmStart?.().catch(() => {});
@@ -186,6 +206,7 @@ class QwenProvider {
           }
           throw new Error((dl && dl.error) || 'Téléchargement modèle PC interrompu.');
         } finally {
+          window._evaDownloadingLocalModel = false;
           if (window.hideQwenDownloadModal) window.hideQwenDownloadModal('Modèle local PC');
           if (typeof offProg === 'function') offProg();
         }
@@ -686,6 +707,7 @@ class EvaProvider {
           }
         });
         try {
+          window._evaDownloadingLocalModel = true;
           const dl = await window.eva.system.llmDownload();
           if (dl && dl.success) {
             await window.eva.system.llmStart?.().catch(() => {});
@@ -696,6 +718,7 @@ class EvaProvider {
           }
           throw new Error((dl && dl.error) || 'Téléchargement EVA 3B interrompu ou annulé.');
         } finally {
+          window._evaDownloadingLocalModel = false;
           if (window.hideQwenDownloadModal) window.hideQwenDownloadModal('EVA Officiel 3B');
           if (typeof offProg === 'function') offProg();
         }
@@ -854,24 +877,8 @@ class PollinationsProvider {
       }
     }
 
-    /* ── Fallback Puter si Pollinations entièrement indisponible ── */
+    /* ── Aucune réponse Pollinations (jamais d'appel Puter silencieux ici) ── */
     if (!response) {
-      if (this.config && this.config.autoFallback === true && window.puter) {
-        console.warn('[EVA Pollinations] Tous les endpoints en échec — fallback Puter AI...');
-        if (window.toast) window.toast('Pollinations indisponible — bascule sur Puter AI', 'warning');
-        try {
-          const puterResp = await puter.ai.chat(
-            allMessages.map(m => m.role + ': ' + m.content).join('\n'),
-            { model: 'gpt-4o-mini' }
-          );
-          const content = typeof puterResp === 'string' ? puterResp
-            : (puterResp && puterResp.message && puterResp.message.content)
-            || (puterResp && puterResp.content) || '';
-          if (content) return { success: true, content: content.trim(), thinking: null, isReasoning: false };
-        } catch(pe) {
-          console.warn('[EVA] Fallback Puter aussi échoué:', pe);
-        }
-      }
       return { success: false, error: lastError || 'Pollinations inaccessible. Vérifiez votre connexion ou changez de provider IA.' };
     }
 

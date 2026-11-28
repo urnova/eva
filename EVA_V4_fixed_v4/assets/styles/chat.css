@@ -3091,13 +3091,16 @@ body {
   background: radial-gradient(circle, rgba(0, 212, 255, 0.08) 0%, rgba(183, 148, 246, 0.06) 46%, transparent 72%);
   filter: blur(32px);
 }
-.eva-watermark-svg {
+.eva-watermark-img {
   position: relative;
   z-index: 1;
-  width: min(54vw, 340px);
+  width: min(50vw, 330px);
   height: auto;
-  opacity: 0.22;
-  filter: drop-shadow(0 0 24px rgba(0, 212, 255, 0.14));
+  opacity: 0.14;
+  object-fit: contain;
+  pointer-events: none;
+  user-select: none;
+  filter: drop-shadow(0 0 28px rgba(0, 212, 255, 0.14));
 }
 .chat-welcome {
   background: transparent !important;
@@ -3693,8 +3696,8 @@ html.eva-pwa .sb-footer {
     font-size: 0.78em !important;
     text-align: center !important;
   }
-  .eva-watermark-svg {
-    width: min(68vw, 250px) !important;
+  .eva-watermark-img {
+    width: min(62vw, 240px) !important;
   }
   .input-area {
     padding: 6px 10px calc(10px + env(safe-area-inset-bottom, 0px)) !important;

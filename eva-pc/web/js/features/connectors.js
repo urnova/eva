@@ -918,13 +918,13 @@
       var isApiOff = /not been used|disabled|accessNotConfigured/i.test((err.reason || '') + ' ' + (err.detail || ''));
       root.innerHTML =
         '<div class="mail-onboard-card">' +
-          '<div style="font-size:1em;font-weight:700;color:#f87171;margin-bottom:6px;">Accès Gmail bloqué (HTTP ' + _esc(err.status) + ')</div>' +
+          '<div style="font-size:1em;font-weight:700;color:#f87171;margin-bottom:6px;">Accès Gmail indisponible (HTTP ' + _esc(err.status) + ')</div>' +
           '<div style="font-size:0.82em;color:#d4d4dc;line-height:1.55;margin-bottom:12px;">' +
             (isApiOff
-              ? 'L\'API <strong>Gmail API</strong> (<code>gmail.googleapis.com</code>) n\'est pas encore activée dans votre projet Google Cloud Console.'
+              ? 'Le service Gmail n\'est pas encore actif pour cette application. Veuillez réessayer ultérieurement ou contacter le support Astral Technologie.'
               : isScope
-                ? 'La permission Gmail n\'a pas été cochée lors de la connexion Google OAuth de <strong>' + _esc(tok.email) + '</strong>.'
-                : _esc(err.detail || 'Erreur de permissions Gmail.')) +
+                ? 'La permission Gmail n\'a pas été cochée lors de la connexion Google de <strong>' + _esc(tok.email) + '</strong>.'
+                : _esc(err.detail || 'Erreur de connexion Gmail.')) +
           '</div>' +
           '<div style="display:flex;gap:8px;flex-wrap:wrap;">' +
             '<button type="button" class="btn btn-primary" onclick="EVAConnectors.connectGoogleWorkspace({loginHint:\'' + _esc(tok.email || '') + '\',secondary:' + (!tok.isPrimary) + '}).then(function(ok){if(ok)EVAMail.load()})">Ré-autoriser Gmail</button>' +
