@@ -1,6 +1,6 @@
 /* ═══ CHAT SESSION ═══ */
 function initChatSession() {
-  var prov = S.config.aiProvider || 'puter';
+  var prov = S.config.aiProvider || 'pollinations';
   if (window.EVAChatHandler) {
     window.EVAChatHandler.initChatHandler(Object.assign({aiProvider:prov}, S.config));
   }
@@ -16,62 +16,120 @@ function initChatSession() {
   }
 }
 
-/* ═══ VISION CAPABILITY ═══
-   Retourne true si le provider + modèle actuel accepte les images.
-
-   PROVIDERS AVEC VISION :
-   - openai     : GPT-4o, GPT-4-turbo (PAS gpt-3.5-turbo)
-   - claude     : Tous les modèles Claude 3+
-   - puter      : GPT-4o via puter.ai (vision native)
-   - lmstudio   : Dépend du modèle local chargé (ex. LLaVA) — on autorise la tentative
-   - ollama     : Dépend du modèle (ex. llava) — on autorise la tentative
-
-   PROVIDERS SANS VISION :
-   - pollinations : API text.pollinations.ai = TEXT ONLY, pas de multimodal
-   - qwen        : WebLLM local, pas de vision
-   - eva         : Modèle local Astral, pas de vision
+/* ═══ CAPACITÉS MULTIMODALES PAR PROVIDER + MODÈLE ═══
+   Matrice stricte image / document pour chaque provider et modèle :
+   - gemini       : Vision + Documents (y compris PDF scannés natifs)
+   - claude       : Vision + Documents (Claude 3 / 3.5 / 4)
+   - puter        : Vision + Documents (GPT-4o / 4o-mini)
+   - openai       : Vision + Documents (sauf gpt-3.5-turbo = documents uniquement)
+   - lmstudio     : Documents toujours ; Vision uniquement si modèle multimodal (llava, vl, vision, pixtral, minicpm, gemma3, moondream) ou non précisé
+   - ollama       : Documents toujours ; Vision uniquement si modèle multimodal (llava, vl, vision, llama3.2-vision, gemma3, etc.)
+   - pollinations : Documents texte uniquement (API texte, PAS de vision)
+   - qwen / eva   : Documents texte uniquement (WebLLM / GGUF local texte, PAS de vision)
  */
-function _providerSupportsVision(prov, modelId) {
-  /* Pas de vision sur les providers text-only */
-  if (prov === 'eva' || prov === 'qwen') return false;
-  /* Pollinations = API texte uniquement, PAS de vision native */
-  if (prov === 'pollinations') return false;
+var _PROV_LABELS_SHORT = {
+  gemini: 'Google Gemini',
+  pollinations: 'Pollinations',
+  puter: 'Puter Cloud',
+  openai: 'OpenAI',
+  claude: 'Claude',
+  qwen: 'Local Privé',
+  eva: 'E.V.A Local',
+  lmstudio: 'LM Studio',
+  ollama: 'Ollama'
+};
 
-  if (prov === 'openai') {
-    /* gpt-3.5-turbo ne supporte pas la vision */
-    return !modelId || !modelId.includes('gpt-3.5');
+function getProviderCapabilities(prov, modelId) {
+  var p = (prov || 'gemini').toLowerCase();
+  var m = String(modelId || '').toLowerCase();
+  var label = _PROV_LABELS_SHORT[p] || p;
+
+  if (p === 'gemini' || p === 'claude' || p === 'puter') {
+    return { image: true, document: true, label: label };
   }
+  if (p === 'openai') {
+    return { image: !m.includes('gpt-3.5'), document: true, label: label };
+  }
+  if (p === 'lmstudio' || p === 'ollama') {
+    var cfgModel = m || String((window.S && S.config && (p === 'ollama' ? S.config.ollamaModel : S.config.customModel)) || '').toLowerCase();
+    var hasVisionTag = /vision|vl|llava|pixtral|minicpm|gemma-?3|moondream|internvl|bakllava|granite-vision/.test(cfgModel);
+    return { image: !cfgModel || hasVisionTag, document: true, label: label };
+  }
+  // pollinations, eva, qwen : texte uniquement -> documents extraits en texte OK, images OFF
+  return { image: false, document: true, label: label };
+}
+window.getProviderCapabilities = getProviderCapabilities;
 
-  /* puter, claude, lmstudio, ollama — vision possible */
-  return true;
+function _providerSupportsVision(prov, modelId) {
+  return getProviderCapabilities(prov, modelId).image;
 }
 window._providerSupportsVision = _providerSupportsVision;
 
-/* Met à jour le fileInput.accept et le titre du bouton selon les capacités vision */
+/* Met à jour #attachBtn, #fileInput.accept, #dropOverlayText et #liveModeBtn */
 function updateAttachCapabilities(prov, modelId) {
-  var fi  = document.getElementById('fileInput');
-  var btn = document.getElementById('attachBtn');
-  if (!fi || !btn) return;
+  var caps = getProviderCapabilities(prov, modelId);
+  var fi   = document.getElementById('fileInput');
+  var btn  = document.getElementById('attachBtn');
+  var dropTxt = document.getElementById('dropOverlayText');
 
-  var canPhoto = _providerSupportsVision(prov, modelId);
-  var DOC_EXT  = '.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv';
-
-  if (canPhoto) {
-    fi.accept = 'image/*,' + DOC_EXT;
-    btn.title = 'Joindre une image ou un document (PDF, Word, Excel, PowerPoint, CSV, TXT)';
-    btn.setAttribute('data-vision', 'true');
-  } else {
-    /* Toujours activé, mais images exclues */
-    fi.accept = DOC_EXT;
-    var provLabel = { pollinations:'Pollinations', qwen:'Local Privé', eva:'EVA Local',
-                      lmstudio:'LM Studio', ollama:'Ollama' }[prov] || prov;
-    btn.title = 'Joindre un document (PDF, Word, Excel, TXT…) — Photos non disponibles avec ' + provLabel;
-    btn.setAttribute('data-vision', 'false');
+  if (fi && btn) {
+    var DOC_EXT = '.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv';
+    if (!caps.image && !caps.document) {
+      fi.accept = '';
+      btn.disabled = true;
+      btn.style.opacity = '0.35';
+      btn.style.cursor  = 'not-allowed';
+      btn.title = 'Pièces jointes non supportées par ' + caps.label;
+      btn.setAttribute('data-vision', 'false');
+      btn.setAttribute('data-docs', 'false');
+    } else if (caps.image && caps.document) {
+      fi.accept = 'image/*,' + DOC_EXT;
+      btn.disabled = false;
+      btn.style.opacity = '';
+      btn.style.cursor  = '';
+      btn.title = 'Joindre une image ou un document (PDF, Word, Excel, PowerPoint, CSV, TXT) — ' + caps.label;
+      btn.setAttribute('data-vision', 'true');
+      btn.setAttribute('data-docs', 'true');
+    } else if (caps.image) {
+      fi.accept = 'image/*';
+      btn.disabled = false;
+      btn.style.opacity = '';
+      btn.style.cursor  = '';
+      btn.title = 'Joindre une image (' + caps.label + ' — documents non disponibles)';
+      btn.setAttribute('data-vision', 'true');
+      btn.setAttribute('data-docs', 'false');
+    } else {
+      fi.accept = DOC_EXT;
+      btn.disabled = false;
+      btn.style.opacity = '';
+      btn.style.cursor  = '';
+      btn.title = 'Joindre un document (PDF, Word, Excel, TXT…) — Images non disponibles avec ' + caps.label;
+      btn.setAttribute('data-vision', 'false');
+      btn.setAttribute('data-docs', 'true');
+    }
   }
-  /* Le bouton est toujours actif (les documents fonctionnent partout) */
-  btn.disabled = false;
-  btn.style.opacity = '';
-  btn.style.cursor  = '';
+
+  if (dropTxt) {
+    dropTxt.textContent = caps.image
+      ? 'Déposer une image ou un document'
+      : (caps.document ? 'Déposer un document (images désactivées sur ' + caps.label + ')' : 'Dépôt désactivé pour ce modèle');
+  }
+
+  /* Si des images sont en attente mais que le modèle actif ne supporte pas les images, prévenir & nettoyer */
+  if (!caps.image && window.S && Array.isArray(S.images) && S.images.length) {
+    S.images = [];
+    S.image = null;
+    if (typeof window._refreshFilePreviewBars === 'function') window._refreshFilePreviewBars();
+    if (typeof window.toast === 'function') {
+      window.toast(caps.label + ' ne supporte pas l\'analyse d\'images — pièce jointe photo retirée.', 'warning');
+    }
+  }
+
+  /* Mode Live exclusivement disponible avec Google Gemini */
+  var liveBtn = document.getElementById('liveModeBtn');
+  if (liveBtn) {
+    liveBtn.style.display = (prov === 'gemini') ? '' : 'none';
+  }
 }
 window.updateAttachCapabilities = updateAttachCapabilities;
 
@@ -138,8 +196,9 @@ var CONV_MODELS = {
 };
 
 function getActiveProvider() {
-  return (S.conv && S.conv.provider) ? S.conv.provider : (S.config.aiProvider || 'puter');
+  return (S.conv && S.conv.provider) ? S.conv.provider : (S.config.aiProvider || 'pollinations');
 }
+window.getActiveProvider = getActiveProvider;
 
 function getActiveModel() {
   if (S.conv && S.conv.model) return S.conv.model;

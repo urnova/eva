@@ -384,24 +384,24 @@ body::before{
 
         <!-- RECOMMANDÉS -->
         <div style="font-size:0.62em;color:var(--text-muted);letter-spacing:0.1em;text-transform:uppercase;margin-bottom:8px;">⭐ Recommandés</div>
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin-bottom:14px;">
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:10px;margin-bottom:14px;">
 
-          <!-- Puter (RECOMMANDÉ : gratuit, sans clé API, GPT-4o + Claude) -->
-          <div id="obcard-puter" onclick="obSelectProvider('puter')" style="cursor:pointer;border-radius:12px;padding:14px 12px;border:2px solid var(--cyan);background:rgba(0,212,255,0.07);text-align:center;position:relative;transition:all 0.2s;">
-            <span style="font-size:0.55em;font-weight:700;letter-spacing:0.06em;background:#06b6d4;color:#000;border-radius:4px;padding:2px 5px;position:absolute;top:8px;right:8px;">GRATUIT</span>
-            <div id="obcheck-puter" style="position:absolute;top:8px;left:8px;color:var(--cyan);font-size:0.85em;">✓</div>
-            <div style="font-size:1.4em;margin-bottom:5px;">☁️</div>
-            <div style="font-weight:700;font-size:0.8em;margin-bottom:3px;">Puter Cloud</div>
-            <div style="font-size:0.65em;color:var(--text-muted);line-height:1.4;">Sans clé API<br>GPT-4o · Claude · Quota partagé</div>
+          <!-- Google Gemini (RECOMMANDÉ : Live Audio & Caméra, Vision, Docs, Gratuit AI Studio) -->
+          <div id="obcard-gemini" onclick="obSelectProvider('gemini')" style="cursor:pointer;border-radius:12px;padding:14px 12px;border:2px solid var(--cyan);background:rgba(0,212,255,0.07);text-align:center;position:relative;transition:all 0.2s;">
+            <span style="font-size:0.52em;font-weight:800;letter-spacing:0.05em;background:linear-gradient(135deg,#38bdf8,#6366f1);color:#fff;border-radius:4px;padding:2px 6px;position:absolute;top:8px;right:8px;">RECOMMANDÉ</span>
+            <div id="obcheck-gemini" style="position:absolute;top:8px;left:8px;color:var(--cyan);font-size:0.85em;">✓</div>
+            <div style="font-size:1.4em;margin-bottom:5px;">💎</div>
+            <div style="font-weight:700;font-size:0.8em;margin-bottom:3px;">Google Gemini</div>
+            <div style="font-size:0.65em;color:var(--text-muted);line-height:1.4;">Live Audio &amp; Caméra<br>Photos · PDF · Gratuit</div>
           </div>
 
           <!-- Pollinations -->
           <div id="obcard-pollinations" onclick="obSelectProvider('pollinations')" style="cursor:pointer;border-radius:12px;padding:14px 12px;border:2px solid rgba(255,255,255,0.08);background:rgba(255,255,255,0.02);text-align:center;position:relative;transition:all 0.2s;">
-            <span style="font-size:0.55em;font-weight:700;letter-spacing:0.06em;background:#06b6d4;color:#000;border-radius:4px;padding:2px 5px;position:absolute;top:8px;right:8px;">GRATUIT</span>
+            <span style="font-size:0.55em;font-weight:700;letter-spacing:0.06em;background:#22c55e;color:#fff;border-radius:4px;padding:2px 5px;position:absolute;top:8px;right:8px;">SANS CLÉ</span>
             <div id="obcheck-pollinations" style="display:none;position:absolute;top:8px;left:8px;color:var(--cyan);font-size:0.85em;">✓</div>
             <div style="font-size:1.4em;margin-bottom:5px;">🌸</div>
             <div style="font-weight:700;font-size:0.8em;margin-bottom:3px;">Pollinations</div>
-            <div style="font-size:0.65em;color:var(--text-muted);line-height:1.4;">Sans compte · Sans clé<br>GPT-4o · Gemini · DeepSeek</div>
+            <div style="font-size:0.65em;color:var(--text-muted);line-height:1.4;">Sans compte · Sans clé<br>Texte &amp; Documents</div>
           </div>
 
           <!-- Local -->
@@ -410,13 +410,22 @@ body::before{
             <div id="obcheck-qwen" style="display:none;position:absolute;top:8px;left:8px;color:var(--cyan);font-size:0.85em;">✓</div>
             <div style="font-size:1.4em;margin-bottom:5px;">🖥️</div>
             <div style="font-weight:700;font-size:0.8em;margin-bottom:3px;">Local Privé</div>
-            <div style="font-size:0.65em;color:var(--text-muted);line-height:1.4;">100% privé<br>Limité</div>
+            <div style="font-size:0.65em;color:var(--text-muted);line-height:1.4;">100% privé<br>Texte &amp; Documents</div>
           </div>
         </div>
 
         <!-- AUTRES -->
         <div style="font-size:0.62em;color:var(--text-muted);letter-spacing:0.1em;text-transform:uppercase;margin-bottom:8px;">Autres fournisseurs</div>
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin-bottom:14px;">
+
+          <!-- Puter Cloud -->
+          <div id="obcard-puter" onclick="obSelectProvider('puter')" style="cursor:pointer;border-radius:12px;padding:12px 10px;border:2px solid rgba(255,255,255,0.08);background:rgba(255,255,255,0.02);text-align:center;position:relative;transition:all 0.2s;">
+            <span style="font-size:0.52em;font-weight:700;letter-spacing:0.06em;background:#06b6d4;color:#000;border-radius:4px;padding:2px 5px;position:absolute;top:7px;right:7px;">QUOTA</span>
+            <div id="obcheck-puter" style="display:none;position:absolute;top:7px;left:7px;color:var(--cyan);font-size:0.85em;">✓</div>
+            <div style="font-size:1.2em;margin-bottom:4px;">☁️</div>
+            <div style="font-weight:700;font-size:0.76em;margin-bottom:2px;">Puter Cloud</div>
+            <div style="font-size:0.62em;color:var(--text-muted);">GPT-4o · Compte Puter</div>
+          </div>
 
           <!-- OpenAI -->
           <div id="obcard-openai" onclick="obSelectProvider('openai')" style="cursor:pointer;border-radius:12px;padding:12px 10px;border:2px solid rgba(255,255,255,0.08);background:rgba(255,255,255,0.02);text-align:center;position:relative;transition:all 0.2s;">
@@ -438,8 +447,22 @@ body::before{
 
         </div>
 
+        <!-- Google Gemini 1-click key helper (visible si Gemini sélectionné) -->
+        <div id="obGeminiSection" style="background:rgba(56,189,248,0.07);border:1px solid rgba(56,189,248,0.28);border-radius:10px;padding:12px 14px;margin-bottom:10px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+            <div style="font-size:0.75em;font-weight:700;color:#7dd3fc;">💎 Clé Gemini gratuite (1 clic)</div>
+            <button type="button" class="voice-test-btn" onclick="var u='https://aistudio.google.com/apikey';if(window.eva&&window.eva.shell&&window.eva.shell.openExternal){window.eva.shell.openExternal(u);}else{window.open(u,'_blank','noopener');}">🔑 Obtenir ma clé</button>
+          </div>
+          <div style="font-size:0.68em;color:var(--text-muted);line-height:1.5;margin-bottom:8px;">1. Cliquez sur <em>Obtenir ma clé</em> · 2. Cliquez sur <strong>Create API key</strong> · 3. Collez-la ici (vous pouvez aussi l'ajouter plus tard dans Paramètres → IA).</div>
+          <div style="display:flex;gap:8px;align-items:center;">
+            <input type="password" id="obGeminiKey" autocomplete="new-password" placeholder="AIza... (clé Google AI Studio)" style="flex:1;padding:8px 10px;border-radius:8px;border:1px solid rgba(255,255,255,0.14);background:rgba(0,0,0,0.25);color:var(--text);font-size:0.78em;">
+            <button type="button" class="voice-test-btn" onclick="obTestGeminiKey()">✓ Tester</button>
+          </div>
+          <div id="obGeminiTestMsg" style="font-size:0.68em;margin-top:6px;display:none;"></div>
+        </div>
+
         <!-- Puter connect (visible si Puter sélectionné) -->
-        <div id="obPuterSection" style="background:rgba(0,212,255,0.05);border:1px solid rgba(0,212,255,0.15);border-radius:10px;padding:12px 14px;">
+        <div id="obPuterSection" style="display:none;background:rgba(0,212,255,0.05);border:1px solid rgba(0,212,255,0.15);border-radius:10px;padding:12px 14px;">
           <div id="obPuterStatus" style="font-size:0.74em;color:rgba(0,212,255,0.6);margin-bottom:8px;">Vérification du statut Puter...</div>
           <button id="obPuterBtn" class="voice-test-btn" onclick="obConnectPuter(event)">🔗 Connexion Puter</button>
         </div>
@@ -657,7 +680,7 @@ body::before{
 <script>
 var currentStep = 1;
 var selectedVoice       = 'auto';
-var selectedProvider    = 'puter';
+var selectedProvider    = 'gemini';
 var selectedTTSProvider = 'piper';
 var currentUser = null;
 var isGoogleOnlyUser = false;
@@ -1705,7 +1728,7 @@ function goStep(n) {
 
 function obSelectProvider(prov) {
   selectedProvider = prov;
-  var allCards = ['puter','pollinations','qwen','openai','claude'];
+  var allCards = ['gemini','puter','pollinations','qwen','openai','claude'];
   allCards.forEach(function(k) {
     var card = document.getElementById('obcard-'+k);
     var chk  = document.getElementById('obcheck-'+k);
@@ -1715,9 +1738,30 @@ function obSelectProvider(prov) {
     card.style.background = active ? 'rgba(0,212,255,0.07)' : 'rgba(255,255,255,0.02)';
     if (chk) chk.style.display = active ? '' : 'none';
   });
+  var gemSec = document.getElementById('obGeminiSection');
+  if (gemSec) gemSec.style.display = prov === 'gemini' ? '' : 'none';
   /* Bloc connexion Puter — visible seulement si Puter sélectionné */
   var puterSec = document.getElementById('obPuterSection');
   if (puterSec) puterSec.style.display = prov === 'puter' ? '' : 'none';
+}
+
+async function obTestGeminiKey() {
+  var inp = document.getElementById('obGeminiKey');
+  var msgEl = document.getElementById('obGeminiTestMsg');
+  var key = (inp && inp.value || '').trim();
+  if (!key) {
+    if (msgEl) { msgEl.style.display = ''; msgEl.style.color = '#f87171'; msgEl.textContent = 'Collez votre clé Gemini (AIza...)'; }
+    return;
+  }
+  if (msgEl) { msgEl.style.display = ''; msgEl.style.color = 'var(--text-muted)'; msgEl.textContent = '⏳ Test de la clé Gemini...'; }
+  try {
+    var r = await fetch('https://generativelanguage.googleapis.com/v1beta/models?key=' + encodeURIComponent(key));
+    var d = await r.json().catch(function(){ return {}; });
+    if (!r.ok || d.error) throw new Error((d.error && d.error.message) || ('Erreur HTTP ' + r.status));
+    if (msgEl) { msgEl.style.color = '#4ade80'; msgEl.textContent = '✓ Clé Gemini valide ! Live Audio, Caméra & Vision prêts.'; }
+  } catch(e) {
+    if (msgEl) { msgEl.style.color = '#f87171'; msgEl.textContent = '✕ Clé invalide : ' + (e.message || e); }
+  }
 }
 /* Alias pour compatibilité ancienne fonction */
 function selectProvider(prov, el) { obSelectProvider(prov); }
@@ -1947,10 +1991,12 @@ async function finish() {
   var oaiKey     = (document.getElementById('obOAIKey')||{}).value||'';
   var oaiVoice   = (document.getElementById('obOAIVoice')||{}).value||'nova';
   var piperVoice = (document.getElementById('obPiperVoice')||{}).value||'fr_FR-siwis-medium';
+  var obGemKey   = ((document.getElementById('obGeminiKey')||{}).value||'').trim();
   var extraKeys  = {};
   if (elKey)     extraKeys.elevenLabsApiKey  = elKey;
   if (elVoiceId) extraKeys.elevenLabsVoiceId = elVoiceId;
   if (oaiKey)    extraKeys.openAIApiKey      = oaiKey;
+  if (obGemKey)  extraKeys.geminiApiKey      = obGemKey;
   if (selectedTTSProvider === 'openai') extraKeys.openAITTSVoice = oaiVoice;
   if (selectedTTSProvider === 'piper')  extraKeys.piperVoice     = piperVoice;
   try {
@@ -1963,7 +2009,7 @@ async function finish() {
         date: new Date().toISOString()
       },
       adaptationEnabled: adaptation,
-      preferences: {
+      preferences: Object.assign({
         voiceProvider:   selectedTTSProvider,
         selectedVoice:   selectedVoice,
         voiceLang:       'fr-FR',
@@ -1973,7 +2019,7 @@ async function finish() {
         autoLaunch:      autoLaunch,
         showEvaPanel:    _obIsMobile ? false : obAvatarEnabled,
         experimentalFeatures: experimental
-      }
+      }, obGemKey ? { geminiApiKey: obGemKey } : {})
     }, extraKeys), { merge: true });
 
     // Save initial brain map if user modified it

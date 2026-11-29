@@ -76,10 +76,6 @@ function renderSettings(section) {
         return '<div style="font-size:0.78em;color:var(--cyan)">'+esc(roleLabels[(p.role||'user').toLowerCase()]||dLabel||p.role||roleLabels.user)+'</div>';
       })() + '</div>' +
       '</div>' +
-      '<div class="settings-row" style="padding:10px 0;border-top:1px solid var(--border);margin-top:4px">' +
-      '<div><div class="settings-row-label">Panneau E.V.A</div><div style="font-size:0.7em;color:var(--text-muted)">Afficher le panneau d\'état et d\'action rapide</div></div>' +
-      '<label class="eva-switch"><input type="checkbox" id="sEvaPanel"'+(S.config.showEvaPanel!==false?' checked':'')+' onchange="toggleEvaPanelSetting(this.checked)"><span class="eva-switch-track"></span></label>' +
-      '</div>' +
       '</div>' +
       '<div style="display:flex;gap:8px;margin-top:8px"><button class="btn btn-primary" onclick="saveProfileSettings()">Sauvegarder le profil</button></div>';
 
@@ -137,74 +133,75 @@ function renderSettings(section) {
 
       /* === RECOMMANDÉS === */
       '<div style="font-size:0.65em;color:var(--text-muted);letter-spacing:0.1em;text-transform:uppercase;margin-bottom:10px;">⭐ Recommandés</div>' +
-      '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(128px,1fr));gap:12px;margin-bottom:20px;">' +
+      '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));gap:12px;margin-bottom:20px;">' +
 
-      /* Pollinations card — EN PREMIER, badge DÉFAUT */
+      /* Google Gemini — RECOMMANDÉ EN PREMIER */
+      '<div id="aicard-gemini" style="'+cardStyle('gemini')+'" onclick="window._selectAIProv(\'gemini\')">' +
+        (cur==='gemini' ? '<div class="aicard-check" style="position:absolute;top:10px;left:10px;color:var(--cyan);font-size:0.9em;">✓</div>' : '') +
+        '<span style="font-size:0.5em;font-weight:800;letter-spacing:0.05em;background:linear-gradient(135deg,#38bdf8,#6366f1);color:#fff;border-radius:4px;padding:2px 7px;position:absolute;top:10px;right:10px;">RECOMMANDÉ</span>' +
+        '<div style="font-size:1.6em;margin-bottom:6px;">💎</div>' +
+        '<div style="font-weight:700;font-size:0.85em;margin-bottom:4px;">Google Gemini</div>' +
+        '<div style="font-size:0.65em;color:var(--text-muted);line-height:1.4;">Live Audio &amp; Caméra<br>Photos · Docs · Gratuit<br>Clé AI Studio (1 clic)</div>' +
+      '</div>' +
+
+      /* Pollinations card — gratuit sans clé */
       '<div id="aicard-pollinations" style="'+cardStyle('pollinations')+'" onclick="window._selectAIProv(\'pollinations\')">' +
-        checkMark('pollinations') +
-        '<span style="font-size:0.5em;font-weight:800;letter-spacing:0.05em;background:linear-gradient(135deg,#22c55e,#16a34a);color:#fff;border-radius:4px;padding:2px 7px;position:absolute;top:10px;right:10px;">DÉFAUT</span>' +
+        (cur==='pollinations' ? '<div class="aicard-check" style="position:absolute;top:10px;left:10px;color:var(--cyan);font-size:0.9em;">✓</div>' : '') +
+        '<span style="font-size:0.52em;font-weight:800;letter-spacing:0.05em;background:linear-gradient(135deg,#22c55e,#16a34a);color:#fff;border-radius:4px;padding:2px 7px;position:absolute;top:10px;right:10px;">SANS CLÉ</span>' +
         '<div style="font-size:1.6em;margin-bottom:6px;">🌸</div>' +
         '<div style="font-weight:700;font-size:0.85em;margin-bottom:4px;">Pollinations</div>' +
-        '<div style="font-size:0.65em;color:var(--text-muted);line-height:1.4;">Sans compte ni clé<br>Gratuit · Multi-modèles<br>1 msg / 10 sec.</div>' +
+        '<div style="font-size:0.65em;color:var(--text-muted);line-height:1.4;">Sans compte ni clé<br>Gratuit · Texte &amp; Docs<br>1 msg / 10 sec.</div>' +
       '</div>' +
 
       /* E.V.A card — officiel Astral */
       '<div id="aicard-eva" style="'+cardStyle('eva')+'" onclick="window._selectAIProv(\'eva\')">' +
-        checkMark('eva') +
+        (cur==='eva' ? '<div class="aicard-check" style="position:absolute;top:10px;left:10px;color:var(--cyan);font-size:0.9em;">✓</div>' : '') +
         '<span style="font-size:0.55em;font-weight:700;letter-spacing:0.06em;background:#a855f7;color:#fff;border-radius:4px;padding:2px 6px;position:absolute;top:10px;right:10px;">LOCAL</span>' +
         '<div style="margin-bottom:6px;display:flex;align-items:center;justify-content:center;"><img src="/assets/images/eva-logo.png" alt="E.V.A" style="height:32px;width:auto;object-fit:contain;" onerror="this.style.display=\'none\';this.nextSibling.style.display=\'block\'"><span style="display:none;font-size:1.5em;">🌌</span></div>' +
         '<div style="font-weight:700;font-size:0.85em;margin-bottom:4px;">E.V.A</div>' +
-        '<div style="font-size:0.68em;color:var(--text-muted);line-height:1.4;">Officiel Astral<br>100% local · Privé<br>Cache navigateur</div>' +
-      '</div>' +
-
-      /* Puter card */
-      '<div id="aicard-puter" style="'+cardStyle('puter')+'" onclick="window._selectAIProv(\'puter\')">' +
-        checkMark('puter') + tagBadge(provDefs.puter) +
-        '<div style="font-size:1.6em;margin-bottom:6px;">☁️</div>' +
-        '<div style="font-weight:700;font-size:0.85em;margin-bottom:4px;">Puter Cloud</div>' +
-        '<div style="font-size:0.68em;color:var(--text-muted);line-height:1.4;">Gratuit avec connexion<br>~50 à 100 msgs / jour<br>GPT-4o disponible</div>' +
-      '</div>' +
-
-      /* Local card */
-      '<div id="aicard-qwen" style="'+cardStyle('qwen')+'" onclick="window._selectAIProv(\'qwen\')">' +
-        checkMark('qwen') + tagBadge(provDefs.qwen) +
-        '<div style="font-size:1.6em;margin-bottom:6px;">🖥️</div>' +
-        '<div style="font-weight:700;font-size:0.85em;margin-bottom:4px;">Local Privé</div>' +
-        '<div style="font-size:0.68em;color:var(--text-muted);line-height:1.4;">100% privé · Offline<br>Téléchargement requis<br>Performances limitées</div>' +
+        '<div style="font-size:0.65em;color:var(--text-muted);line-height:1.4;">Officiel Astral<br>100% local · Privé<br>Texte &amp; Documents</div>' +
       '</div>' +
       '</div>' +
 
       /* === AUTRES FOURNISSEURS === */
       '<div style="font-size:0.65em;color:var(--text-muted);letter-spacing:0.1em;text-transform:uppercase;margin-bottom:10px;">Autres fournisseurs</div>' +
-      '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(128px,1fr));gap:10px;margin-bottom:20px;">' +
+      '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:10px;margin-bottom:20px;">' +
 
-      /* Google Gemini */
-      '<div id="aicard-gemini" style="'+cardStyle('gemini')+'" onclick="window._selectAIProv(\'gemini\')">' +
-        checkMark('gemini') + tagBadge(provDefs.gemini) +
-        '<div style="font-size:1.3em;margin-bottom:5px;">💎</div>' +
-        '<div style="font-weight:700;font-size:0.8em;margin-bottom:3px;">Google Gemini</div>' +
-        '<div style="font-size:0.64em;color:var(--text-muted);">Flash 2.5 · Pro · Vision<br>Clé AI Studio</div>' +
+      /* Puter card */
+      '<div id="aicard-puter" style="'+cardStyle('puter')+'" onclick="window._selectAIProv(\'puter\')">' +
+        (cur==='puter' ? '<div class="aicard-check" style="position:absolute;top:10px;left:10px;color:var(--cyan);font-size:0.9em;">✓</div>' : '') + tagBadge(provDefs.puter) +
+        '<div style="font-size:1.3em;margin-bottom:5px;">☁️</div>' +
+        '<div style="font-weight:700;font-size:0.8em;margin-bottom:3px;">Puter Cloud</div>' +
+        '<div style="font-size:0.64em;color:var(--text-muted);">GPT-4o · Quota limité<br>Compte Puter requis</div>' +
+      '</div>' +
+
+      /* Local card */
+      '<div id="aicard-qwen" style="'+cardStyle('qwen')+'" onclick="window._selectAIProv(\'qwen\')">' +
+        (cur==='qwen' ? '<div class="aicard-check" style="position:absolute;top:10px;left:10px;color:var(--cyan);font-size:0.9em;">✓</div>' : '') + tagBadge(provDefs.qwen) +
+        '<div style="font-size:1.3em;margin-bottom:5px;">🖥️</div>' +
+        '<div style="font-weight:700;font-size:0.8em;margin-bottom:3px;">Local Privé</div>' +
+        '<div style="font-size:0.64em;color:var(--text-muted);">Offline WebGPU<br>Texte &amp; Documents</div>' +
       '</div>' +
 
       /* OpenAI */
       '<div id="aicard-openai" style="'+cardStyle('openai')+'" onclick="window._selectAIProv(\'openai\')">' +
-        checkMark('openai') + tagBadge(provDefs.openai) +
+        (cur==='openai' ? '<div class="aicard-check" style="position:absolute;top:10px;left:10px;color:var(--cyan);font-size:0.9em;">✓</div>' : '') + tagBadge(provDefs.openai) +
         '<div style="font-size:1.3em;margin-bottom:5px;">🤖</div>' +
         '<div style="font-weight:700;font-size:0.8em;margin-bottom:3px;">OpenAI</div>' +
-        '<div style="font-size:0.64em;color:var(--text-muted);">GPT-4o · Vision<br>Clé API requise</div>' +
+        '<div style="font-size:0.64em;color:var(--text-muted);">GPT-4o · Photos &amp; Docs<br>Clé API requise</div>' +
       '</div>' +
 
       /* Claude */
       '<div id="aicard-claude" style="'+cardStyle('claude')+'" onclick="window._selectAIProv(\'claude\')">' +
-        checkMark('claude') + tagBadge(provDefs.claude) +
+        (cur==='claude' ? '<div class="aicard-check" style="position:absolute;top:10px;left:10px;color:var(--cyan);font-size:0.9em;">✓</div>' : '') + tagBadge(provDefs.claude) +
         '<div style="font-size:1.3em;margin-bottom:5px;">🧠</div>' +
         '<div style="font-weight:700;font-size:0.8em;margin-bottom:3px;">Claude</div>' +
-        '<div style="font-size:0.64em;color:var(--text-muted);">Anthropic · Vision<br>Clé API requise</div>' +
+        '<div style="font-size:0.64em;color:var(--text-muted);">Anthropic · Photos &amp; Docs<br>Clé API requise</div>' +
       '</div>' +
 
       /* LM Studio */
       '<div id="aicard-lmstudio" style="'+cardStyle('lmstudio')+'" onclick="window._selectAIProv(\'lmstudio\')">' +
-        checkMark('lmstudio') + tagBadge(provDefs.lmstudio) +
+        (cur==='lmstudio' ? '<div class="aicard-check" style="position:absolute;top:10px;left:10px;color:var(--cyan);font-size:0.9em;">✓</div>' : '') + tagBadge(provDefs.lmstudio) +
         '<div style="font-size:1.3em;margin-bottom:5px;">💻</div>' +
         '<div style="font-weight:700;font-size:0.8em;margin-bottom:3px;">LM Studio</div>' +
         '<div style="font-size:0.64em;color:var(--text-muted);">Local · Serveur perso<br>LM Studio requis</div>' +
@@ -212,7 +209,7 @@ function renderSettings(section) {
 
       /* Ollama */
       '<div id="aicard-ollama" style="'+cardStyle('ollama')+'" onclick="window._selectAIProv(\'ollama\')">' +
-        checkMark('ollama') + tagBadge(provDefs.ollama) +
+        (cur==='ollama' ? '<div class="aicard-check" style="position:absolute;top:10px;left:10px;color:var(--cyan);font-size:0.9em;">✓</div>' : '') + tagBadge(provDefs.ollama) +
         '<div style="font-size:1.3em;margin-bottom:5px;">🦙</div>' +
         '<div style="font-weight:700;font-size:0.8em;margin-bottom:3px;">Ollama</div>' +
         '<div style="font-size:0.64em;color:var(--text-muted);">Local · 100% privé<br>Ollama requis</div>' +
@@ -245,15 +242,30 @@ function renderSettings(section) {
 
       /* Modèle sélectionnable */
       '<div class="form-field" id="sModelField" style="'+(curDef.models.length?'':'display:none')+'"><label class="form-label">Modèle</label>' +
-        '<select class="form-select" id="sModel">'+buildModelOpts(cur,curModel)+'</select>' +
+        '<select class="form-select" id="sModel" onchange="if(window._refreshAICapsBadge)window._refreshAICapsBadge();">'+buildModelOpts(cur,curModel)+'</select>' +
         '<div style="font-size:0.66em;color:var(--text-muted);margin-top:4px">Le modèle peut aussi être changé directement dans la barre de chat.</div>' +
       '</div>' +
+      '<div id="aiModelCapsHint" style="display:flex;flex-wrap:wrap;gap:6px;margin:-4px 0 12px;"></div>' +
 
-      /* Google Gemini key */
+      /* Google Gemini key + Assistant 1 clic */
       '<div class="form-field" id="apiKeyFieldGemini" style="'+(cur==='gemini'?'':'display:none')+'">' +
+        '<div style="background:rgba(56,189,248,0.07);border:1px solid rgba(56,189,248,0.28);border-radius:12px;padding:12px 14px;margin-bottom:10px;">' +
+          '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:8px;">' +
+            '<div style="font-size:0.78em;font-weight:700;color:#7dd3fc;">💎 Configuration rapide &amp; gratuite (1 clic)</div>' +
+            '<button type="button" class="btn btn-primary" style="padding:6px 12px;font-size:0.74em;" onclick="window.open(\'https://aistudio.google.com/apikey\',\'_blank\',\'noopener\')">🔑 Obtenir ma clé gratuite</button>' +
+          '</div>' +
+          '<div style="font-size:0.69em;color:var(--text-muted);line-height:1.55;">' +
+            '<strong>1.</strong> Cliquez sur <em>Obtenir ma clé gratuite</em> (Google AI Studio, sans carte bancaire)<br>' +
+            '<strong>2.</strong> Cliquez sur <strong>Create API key</strong> puis copiez la clé<br>' +
+            '<strong>3.</strong> Collez la clé ci-dessous et cliquez sur <strong>Tester</strong> — débloque Photos, PDF, Caméra &amp; Mode Live Audio' +
+          '</div>' +
+        '</div>' +
         '<label class="form-label">Clé API Google Gemini</label>' +
-        '<input type="password" class="form-input" id="sApiKeyGemini" placeholder="AIza..." value="'+esc(cfg.geminiApiKey||'')+'">' +
-        '<div style="font-size:0.66em;color:var(--text-muted);margin-top:4px">Clé gratuite sur <strong>aistudio.google.com</strong></div>' +
+        '<div style="display:flex;gap:8px;align-items:center;">' +
+          '<input type="password" class="form-input" id="sApiKeyGemini" name="eva_gemini_key" autocomplete="new-password" placeholder="AIza..." value="'+esc(cfg.geminiApiKey||'')+'" style="flex:1">' +
+          '<button type="button" class="btn btn-secondary" id="testGeminiKeyBtn" onclick="window._testGeminiKeyUI()" style="white-space:nowrap;padding:8px 12px;font-size:0.76em;">✓ Tester</button>' +
+        '</div>' +
+        '<div id="geminiKeyTestMsg" style="font-size:0.69em;margin-top:5px;min-height:16px;"></div>' +
       '</div>' +
 
       /* OpenAI key */
@@ -373,8 +385,45 @@ function renderSettings(section) {
           if (modelField) modelField.style.display = 'none';
         }
         if (v==='puter') refreshPuterStatusUI();
+        if (window._refreshAICapsBadge) window._refreshAICapsBadge(v);
       };
 
+      window._refreshAICapsBadge = function(provOverride) {
+        var box = document.getElementById('aiModelCapsHint');
+        if (!box) return;
+        var pv = provOverride || (document.getElementById('sProvider') && document.getElementById('sProvider').value) || cur;
+        var ms = document.getElementById('sModel');
+        var md = (ms && ms.value) || '';
+        var caps = window.getProviderCapabilities ? window.getProviderCapabilities(pv, md) : { image: true, document: true };
+        var pill = function(ok, lbl) {
+          return '<span style="font-size:0.66em;padding:3px 8px;border-radius:999px;border:1px solid '+(ok?'rgba(52,211,153,0.4)':'rgba(255,255,255,0.12)')+';background:'+(ok?'rgba(16,185,129,0.1)':'rgba(255,255,255,0.03)')+';color:'+(ok?'#34d399':'var(--text-dim)')+';">'+(ok?'✓ ':'✕ ')+lbl+'</span>';
+        };
+        box.innerHTML = pill(caps.image, 'Photos / Images') + pill(caps.document, 'Documents (PDF, Word…)') + (pv === 'gemini' ? pill(true, 'Live Audio & Caméra') : pill(false, 'Mode Live (Gemini uniquement)'));
+      };
+
+      window._testGeminiKeyUI = async function() {
+        var inp = document.getElementById('sApiKeyGemini');
+        var msg = document.getElementById('geminiKeyTestMsg');
+        var btn = document.getElementById('testGeminiKeyBtn');
+        var key = (inp && inp.value || '').trim();
+        if (!key) { if (msg) { msg.style.color = '#f87171'; msg.textContent = 'Collez d\'abord votre clé Gemini (AIza...)'; } return; }
+        if (btn) btn.disabled = true;
+        if (msg) { msg.style.color = 'var(--text-muted)'; msg.textContent = '⏳ Vérification auprès de Google Gemini...'; }
+        try {
+          var r = await fetch('https://generativelanguage.googleapis.com/v1beta/models?key=' + encodeURIComponent(key));
+          var d = await r.json().catch(function(){ return {}; });
+          if (!r.ok || d.error) throw new Error((d.error && d.error.message) || ('Erreur HTTP ' + r.status));
+          if (S.config) { S.config.geminiApiKey = key; }
+          if (msg) { msg.style.color = '#4ade80'; msg.textContent = '✓ Clé Gemini valide ! Live Audio, Caméra, Photos & PDF prêts. Cliquez sur Appliquer.'; }
+          toast('Clé Google Gemini validée ✓', 'success');
+        } catch(e) {
+          if (msg) { msg.style.color = '#f87171'; msg.textContent = '✕ Clé invalide : ' + (e.message || e); }
+        } finally {
+          if (btn) btn.disabled = false;
+        }
+      };
+
+      window._refreshAICapsBadge(cur);
       if (cur==='puter') refreshPuterStatusUI();
     }, 50);
 
@@ -655,9 +704,9 @@ function renderSettings(section) {
         '</div>' +
 
         /* Explication */
-        '<div style="background:rgba(168,85,247,0.06);border:1px solid rgba(168,85,247,0.15);border-radius:10px;padding:12px 14px;font-size:0.72em;color:var(--text-muted);line-height:1.65;">' +
-          '<strong style="color:#a855f7;">☁️ Connecté à CloudWorks</strong><br>' +
-          'Vos statistiques d\'utilisation sont désormais synchronisées de manière sécurisée et globale via votre compte CloudWorks/Firebase.' +
+        '<div style="background:rgba(0,212,255,0.05);border:1px solid rgba(0,212,255,0.16);border-radius:10px;padding:12px 14px;font-size:0.72em;color:var(--text-muted);line-height:1.65;">' +
+          '<strong style="color:var(--cyan);">☁️ Synchronisation E.V.A active</strong><br>' +
+          'Vos statistiques d\'utilisation et compteurs réels sont synchronisés de manière sécurisée avec votre compte.' +
         '</div>' +
 
         '</div>' +
@@ -860,17 +909,17 @@ function renderSettings(section) {
       (!isGoogleUser ?
         '<div class="settings-section">' +
         '<div class="settings-section-title">Changer l\'adresse email</div>' +
-        '<div class="form-field"><label class="form-label">Nouvel email</label><input type="email" class="form-input" id="sNewEmail" placeholder="nouveau@email.com"></div>' +
-        '<div class="form-field"><label class="form-label">Mot de passe actuel (confirmation)</label><input type="password" class="form-input" id="sEmailPassword" placeholder="••••••••"></div>' +
+        '<div class="form-field"><label class="form-label">Nouvel email</label><input type="email" class="form-input" id="sNewEmail" name="eva_new_email" autocomplete="off" readonly onfocus="this.removeAttribute(\'readonly\')" placeholder="nouveau@email.com"></div>' +
+        '<div class="form-field"><label class="form-label">Mot de passe actuel (confirmation)</label><input type="password" class="form-input" id="sEmailPassword" name="eva_email_pwd" autocomplete="new-password" placeholder="••••••••"></div>' +
         '<button class="btn btn-secondary" onclick="changeEmail()" style="margin-top:4px">Mettre à jour l\'email</button>' +
         '</div>'
       : '') +
       '<div class="settings-section">' +
       '<div class="settings-section-title">'+(isGoogleOnly ? 'Créer un mot de passe' : 'Changer le mot de passe')+'</div>' +
       '<div style="font-size:0.74em;color:var(--text-muted);margin-bottom:10px">'+(isGoogleOnly ? 'Ajoutez un mot de passe à votre compte Google pour pouvoir vous connecter sans Google.' : '')+'</div>' +
-      (isGoogleOnly ? '' : '<div class="form-field"><label class="form-label">Mot de passe actuel</label><input type="password" class="form-input" id="sCurPassword" placeholder="••••••••"></div>') +
-      '<div class="form-field"><label class="form-label">Nouveau mot de passe</label><input type="password" class="form-input" id="sNewPassword" placeholder="Minimum 6 caractères"></div>' +
-      '<div class="form-field"><label class="form-label">Confirmer le mot de passe</label><input type="password" class="form-input" id="sConfPassword" placeholder="Idem ci-dessus"></div>' +
+      (isGoogleOnly ? '' : '<div class="form-field"><label class="form-label">Mot de passe actuel</label><input type="password" class="form-input" id="sCurPassword" name="eva_cur_pwd" autocomplete="new-password" placeholder="••••••••"></div>') +
+      '<div class="form-field"><label class="form-label">Nouveau mot de passe</label><input type="password" class="form-input" id="sNewPassword" name="eva_new_pwd" autocomplete="new-password" placeholder="Minimum 6 caractères"></div>' +
+      '<div class="form-field"><label class="form-label">Confirmer le mot de passe</label><input type="password" class="form-input" id="sConfPassword" name="eva_conf_pwd" autocomplete="new-password" placeholder="Idem ci-dessus"></div>' +
       '<button class="btn btn-secondary" onclick="changePassword()" style="margin-top:4px">'+(isGoogleOnly ? 'Créer le mot de passe' : 'Mettre à jour le mot de passe')+'</button>' +
               '</div>' +
         '<div class="settings-section">' +

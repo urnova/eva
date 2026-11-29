@@ -1,10 +1,9 @@
 /* =============================================================
-   STT.JS — Moteur de Reconnaissance Vocale E.V.A (PC & Web)
-   - Support Vosk WebAssembly local ultra-rapide (zéro dépendance)
-   - Mode Web : webkitSpeechRecognition (Standard Chrome / Edge)
-   - IPC natif optionnel
-   - Maintien continu de l'écoute sans désactivation intempestive
-   - 100% gratuit, fiable et robuste
+   STT.JS — Moteur de Reconnaissance Vocale E.V.A (PC & Mobile/Web)
+   - PC Electron : Faster-Whisper GPU IPC -> Vosk WASM -> Web Speech
+   - Mobile / Web : SpeechRecognition natif (sans conflit getUserMedia)
+     avec gestion mobile (continuous=false + relance fluide),
+     Vosk WASM si modèle présent sur serveur, ou MediaRecorder + Gemini Audio.
    ============================================================= */
 
 (function() {
@@ -14,6 +13,7 @@ var _onResultCallback = null;
 var _onEndCallback = null;
 var _isListening = false;
 var _committed = '';
+var _segFinal = '';
 var _sttGen = 0;
 var _dropNextVoskFinal = false;
 
@@ -26,13 +26,19 @@ var _mediaStream = null;
 var _audioCtx = null;
 var _scriptProcessor = null;
 
+// MediaRecorder fallback (ex: mobile sans SpeechRecognition + clé Gemini)
+var _mediaRecorder = null;
+var _recordedChunks = [];
+
 // Vosk WebAssembly
 var _voskModel = null;
 var _voskRecognizer = null;
 var _voskLoading = false;
+var _voskAvailable = null; // null = non testé, true/false ensuite
 
 // Web Speech API
 var _webRecognition = null;
+var _webRestartTimer = null;
 var _shouldKeepListening = false;
 
 /* ══════════════════════════════════════════════════════════
@@ -42,13 +48,51 @@ function _isElectron() {
   return !!(window.eva && window.eva.stt && typeof window.eva.stt.start === 'function');
 }
 
+function _isMobile() {
+  try {
+    return /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent || '');
+  } catch (e) { return false; }
+}
+
+function _hasSpeechRecognition() {
+  return !!(window.SpeechRecognition || window.webkitSpeechRecognition);
+}
+
+function prefersDirectSpeechRecognition() {
+  return !_isElectron() && _hasSpeechRecognition();
+}
+
 function isSupported() {
-  return true;
+  return _isElectron() || _hasSpeechRecognition() ||
+    !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
+}
+
+function _stopStreamOnly() {
+  if (_mediaStream) {
+    try { _mediaStream.getTracks().forEach(function(t) { t.stop(); }); } catch (e) {}
+    _mediaStream = null;
+  }
 }
 
 /* ══════════════════════════════════════════════════════════
-   MOTEUR VOSK WEBASSEMBLY (LOCAL & GRATUIT)
+   MOTEUR VOSK WEBASSEMBLY (LOCAL SI MODÈLE PRÉSENT)
    ══════════════════════════════════════════════════════════ */
+async function _checkVoskModelAvailable() {
+  if (_voskAvailable !== null) return _voskAvailable;
+  if (_isMobile()) { _voskAvailable = false; return false; }
+  if (typeof window.Vosk === 'undefined' || !window.Vosk.createModel) {
+    _voskAvailable = false;
+    return false;
+  }
+  try {
+    var head = await fetch('/models/vosk-model-small-fr.tar.gz', { method: 'HEAD' });
+    _voskAvailable = !!head.ok;
+  } catch (e) {
+    _voskAvailable = false;
+  }
+  return _voskAvailable;
+}
+
 async function _initVoskModel() {
   if (_voskModel) return _voskModel;
   if (_voskLoading) {
@@ -57,10 +101,7 @@ async function _initVoskModel() {
     }
     return _voskModel;
   }
-
-  if (typeof window.Vosk === 'undefined' || !window.Vosk.createModel) {
-    return null;
-  }
+  if (!(await _checkVoskModelAvailable())) return null;
 
   try {
     _voskLoading = true;
@@ -69,20 +110,25 @@ async function _initVoskModel() {
     _voskModel = await window.Vosk.createModel(modelUrl);
     console.log('[STT Vosk] Modèle chargé avec succès !');
     return _voskModel;
-  } catch(e) {
+  } catch (e) {
     console.warn('[STT Vosk] Impossible de charger le modèle Vosk:', e);
+    _voskAvailable = false;
     return null;
   } finally {
     _voskLoading = false;
   }
 }
 
-// Auto-warm Vosk model immédiatement en tâche de fond
-setTimeout(function() {
-  _initVoskModel().catch(function() {});
-}, 300);
+// Auto-warm Vosk uniquement sur desktop quand le modèle existe
+if (_isElectron() || !_isMobile()) {
+  setTimeout(function() {
+    _checkVoskModelAvailable().then(function(ok) {
+      if (ok) _initVoskModel().catch(function() {});
+    }).catch(function() {});
+  }, 500);
+}
 
-async function _startVoskSTT(stream, onResult) {
+async function _startVoskSTT(stream) {
   try {
     var model = await _initVoskModel();
     if (!model) return false;
@@ -131,61 +177,175 @@ async function _startVoskSTT(stream, onResult) {
           else return;
         }
         _voskRecognizer.acceptWaveform(event.inputBuffer);
-      } catch(e) {}
+      } catch (e) {}
     };
 
     source.connect(_scriptProcessor);
     _scriptProcessor.connect(_audioCtx.destination);
     console.log('[STT Vosk] Reconnaissance locale démarrée ✓');
     return true;
-  } catch(err) {
+  } catch (err) {
     console.warn('[STT Vosk] Erreur démarrage:', err);
     return false;
   }
 }
 
 /* ══════════════════════════════════════════════════════════
-   MODE WEB — webkitSpeechRecognition (Standard Chrome/Edge)
+   MODE WEB / MOBILE — SpeechRecognition sans conflit micro
    ══════════════════════════════════════════════════════════ */
 function _buildWebRecognition() {
   var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SR) return null;
   try {
     var r = new SR();
-    r.lang = 'fr-FR';
-    r.continuous = true;
+    var isMob = _isMobile();
+    r.lang = (window.S && window.S.config && window.S.config.voiceLang) || 'fr-FR';
+    // Mobile Android Chrome / iOS Safari : continuous=false évite les doublons & pertes de flux
+    r.continuous = !isMob;
     r.interimResults = true;
     r.maxAlternatives = 1;
 
     r.onresult = function(event) {
       if (!_isListening) return;
+      if (isMob) {
+        var mobFinal = '';
+        var mobInterim = '';
+        for (var i = 0; i < event.results.length; i++) {
+          var part = (event.results[i][0] && event.results[i][0].transcript) || '';
+          if (event.results[i].isFinal) mobFinal += (mobFinal ? ' ' : '') + part.trim();
+          else mobInterim += (mobInterim ? ' ' : '') + part.trim();
+        }
+        _segFinal = mobFinal.trim();
+        var liveMob = [_committed, _segFinal, mobInterim.trim()].filter(Boolean).join(' ').trim();
+        if (liveMob && _onResultCallback) _onResultCallback(liveMob, !mobInterim && !!_segFinal);
+        return;
+      }
+
       var interim = '', newFinal = '';
-      for (var i = event.resultIndex; i < event.results.length; i++) {
-        var t = event.results[i][0].transcript;
-        if (event.results[i].isFinal) { newFinal += t; }
-        else { interim += t; }
+      for (var j = event.resultIndex; j < event.results.length; j++) {
+        var t = (event.results[j][0] && event.results[j][0].transcript) || '';
+        if (event.results[j].isFinal) newFinal += t;
+        else interim += t;
       }
       if (newFinal) _committed += (_committed ? ' ' : '') + newFinal.trim();
-      var display = _committed + (interim ? (_committed ? ' ' : '') + interim : '');
+      var display = _committed + (interim ? (_committed ? ' ' : '') + interim.trim() : '');
       if (display && _onResultCallback) _onResultCallback(display, !!(newFinal && !interim.trim()));
     };
 
-    r.onstart = function() { _isListening = true; };
+    r.onstart = function() {
+      _isListening = true;
+      _segFinal = '';
+    };
 
     r.onend = function() {
+      if (isMob && _segFinal) {
+        _committed = (_committed ? _committed + ' ' : '') + _segFinal;
+        _segFinal = '';
+        if (_onResultCallback && _committed) _onResultCallback(_committed, true);
+      }
       if (_isListening && _shouldKeepListening) {
-        try { r.start(); } catch(e) {}
+        if (_webRestartTimer) clearTimeout(_webRestartTimer);
+        _webRestartTimer = setTimeout(function() {
+          if (_isListening && _shouldKeepListening && _webRecognition) {
+            try { _webRecognition.start(); } catch (e) {}
+          }
+        }, isMob ? 180 : 120);
       }
     };
 
     r.onerror = function(e) {
-      if (e.error === 'no-speech' && _shouldKeepListening) return;
-      console.warn('[STT] Web Speech info:', e.error);
+      var errCode = (e && e.error) || '';
+      if (errCode === 'no-speech' || errCode === 'aborted') return;
+      console.warn('[STT] Web Speech info:', errCode);
+      if (errCode === 'not-allowed' || errCode === 'service-not-allowed') {
+        _shouldKeepListening = false;
+        if (errCode === 'service-not-allowed' && _canUseGeminiAudioFallback()) {
+          try { if (_webRecognition) _webRecognition.stop(); } catch (_) {}
+          _startGeminiRecorderFallback();
+          return;
+        }
+        if (typeof window.toast === 'function') {
+          window.toast('Permission microphone refusée ou reconnaissance vocale indisponible', 'error');
+        }
+        stopListening();
+      }
     };
 
     return r;
-  } catch(e) {
+  } catch (e) {
     return null;
+  }
+}
+
+/* ══════════════════════════════════════════════════════════
+   FALLBACK MEDIARECORDER + GEMINI AUDIO (navigateurs sans SpeechRecognition)
+   ══════════════════════════════════════════════════════════ */
+function _canUseGeminiAudioFallback() {
+  var cfg = (window.S && window.S.config) || {};
+  return !!(cfg.geminiApiKey && String(cfg.geminiApiKey).trim());
+}
+
+async function _transcribeBlobWithGemini(blob) {
+  var cfg = (window.S && window.S.config) || {};
+  var key = (cfg.geminiApiKey || '').trim();
+  if (!key || !blob || blob.size < 600) return '';
+  var dataUrl = await new Promise(function(resolve, reject) {
+    var fr = new FileReader();
+    fr.onload = function() { resolve(fr.result || ''); };
+    fr.onerror = reject;
+    fr.readAsDataURL(blob);
+  });
+  var m = String(dataUrl).match(/^data:([^;]+);base64,(.+)$/);
+  if (!m) return '';
+  var mime = (m[1] || 'audio/webm').split(';')[0];
+  var lang = (cfg.voiceLang || 'fr-FR');
+  var r = await fetch(
+    'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=' + encodeURIComponent(key),
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [{
+          role: 'user',
+          parts: [
+            { text: 'Transcris exactement ce message vocal en langue ' + lang + '. Renvoie uniquement le texte dicté sans guillemets ni commentaire.' },
+            { inline_data: { mime_type: mime, data: m[2] } }
+          ]
+        }],
+        generationConfig: { temperature: 0.1, maxOutputTokens: 512 }
+      })
+    }
+  );
+  if (!r.ok) return '';
+  var data = await r.json().catch(function() { return {}; });
+  var txt = (data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts || [])
+    .map(function(p) { return p.text || ''; }).join('').trim();
+  return txt;
+}
+
+async function _startGeminiRecorderFallback() {
+  try {
+    _stopStreamOnly();
+    _mediaStream = await navigator.mediaDevices.getUserMedia({
+      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+    });
+    _recordedChunks = [];
+    var mimeOpts = (typeof MediaRecorder !== 'undefined' && MediaRecorder.isTypeSupported)
+      ? (MediaRecorder.isTypeSupported('audio/webm;codecs=opus') ? { mimeType: 'audio/webm;codecs=opus' }
+        : MediaRecorder.isTypeSupported('audio/mp4') ? { mimeType: 'audio/mp4' } : {})
+      : {};
+    _mediaRecorder = new MediaRecorder(_mediaStream, mimeOpts);
+    _mediaRecorder.ondataavailable = function(ev) {
+      if (ev.data && ev.data.size > 0) _recordedChunks.push(ev.data);
+    };
+    _mediaRecorder.start(250);
+    if (typeof window.toast === 'function') {
+      window.toast('🎙️ Enregistrement vocal actif — appuyez à nouveau pour transcrire', 'info');
+    }
+    return true;
+  } catch (e) {
+    console.warn('[STT Fallback Recorder]', e);
+    return false;
   }
 }
 
@@ -203,6 +363,7 @@ async function startListening(onResult, onEnd, opts) {
   _onResultCallback = onResult || null;
   _onEndCallback = onEnd || null;
   _committed = '';
+  _segFinal = '';
   _sttGen++;
   var myGen = _sttGen;
   _isListening = true;
@@ -213,12 +374,12 @@ async function startListening(onResult, onEnd, opts) {
     if (_isElectron()) {
       try {
         if (window.eva.stt && typeof window.eva.stt.reset === 'function') {
-          try { await window.eva.stt.reset(); } catch(_) {}
+          try { await window.eva.stt.reset(); } catch (_) {}
         }
         var stRes = await window.eva.stt.start();
         if (stRes && stRes.success && stRes.engine === 'whisper-gpu') {
           _ipcSttActive = true;
-          if (_ipcSttUnsub) { try { _ipcSttUnsub(); } catch(_) {} _ipcSttUnsub = null; }
+          if (_ipcSttUnsub) { try { _ipcSttUnsub(); } catch (_) {} _ipcSttUnsub = null; }
           _ipcSttUnsub = window.eva.stt.onResult(function(result) {
             if (!_isListening || myGen !== _sttGen || !result || !result.text) return;
             if (result.isFinal) {
@@ -232,38 +393,64 @@ async function startListening(onResult, onEnd, opts) {
           console.log('[STT] Faster-Whisper GPU actif ✓');
           return true;
         }
-      } catch(wErr) {
+      } catch (wErr) {
         console.warn('[STT] Whisper GPU indisponible, repli Vosk:', wErr);
       }
     }
 
-    // 2. Capture microphone Web Audio + Vosk (avec VAD RMS)
-    _mediaStream = await navigator.mediaDevices.getUserMedia({
-      audio: {
-        channelCount: 1,
-        sampleRate: 16000,
-        echoCancellation: true,
-        noiseSuppression: true,
-        autoGainControl: true
-      }
-    });
-
-    var voskStarted = await _startVoskSTT(_mediaStream, onResult);
-    if (!voskStarted) {
-      // 3. Fallback Web Speech Recognition
-      if (!_webRecognition) _webRecognition = _buildWebRecognition();
+    // 2. Sur Web / Mobile : libérer toute piste micro avant SpeechRecognition (sinon Android/iOS bloque le micro)
+    if (prefersDirectSpeechRecognition()) {
+      _stopStreamOnly();
+      _webRecognition = _buildWebRecognition();
       if (_webRecognition) {
-        try { _webRecognition.start(); } catch(e) {}
+        _webRecognition.start();
+        return true;
       }
     }
 
-    return true;
-  } catch(err) {
-    console.error('[STT] Impossible d\'accéder au microphone:', err);
+    // 3. Desktop Web (ou sans SpeechRecognition) : Vosk local si le modèle existe
+    if (await _checkVoskModelAvailable()) {
+      _mediaStream = await navigator.mediaDevices.getUserMedia({
+        audio: {
+          channelCount: 1,
+          sampleRate: 16000,
+          echoCancellation: true,
+          noiseSuppression: true,
+          autoGainControl: true
+        }
+      });
+      var voskStarted = await _startVoskSTT(_mediaStream);
+      if (voskStarted) return true;
+      // IMPORTANT : libérer _mediaStream si Vosk échoue avant Web Speech / Recorder !
+      _stopStreamOnly();
+    }
+
+    // 4. Web Speech API générique
+    if (_hasSpeechRecognition()) {
+      _webRecognition = _buildWebRecognition();
+      if (_webRecognition) {
+        _webRecognition.start();
+        return true;
+      }
+    }
+
+    // 5. Fallback MediaRecorder + Gemini Audio (mobile Safari/Firefox sans SpeechRecognition)
+    if (_canUseGeminiAudioFallback() && await _startGeminiRecorderFallback()) {
+      return true;
+    }
+
+    throw new Error('Dictée vocale non supportée sur ce navigateur.');
+  } catch (err) {
+    console.error('[STT] Impossible de démarrer l\'écoute:', err);
     _isListening = false;
     _shouldKeepListening = false;
-    if (typeof toast === 'function') toast('Erreur micro : ' + err.message, 'error');
-    if (_onEndCallback) _onEndCallback();
+    _stopStreamOnly();
+    if (typeof window.toast === 'function') window.toast('Erreur micro : ' + (err.message || err), 'error');
+    if (_onEndCallback) {
+      var cb = _onEndCallback;
+      _onEndCallback = null;
+      cb('');
+    }
     return false;
   }
 }
@@ -272,94 +459,104 @@ function stopListening() {
   if (!_isListening) return;
   _isListening = false;
   _shouldKeepListening = false;
+  if (_webRestartTimer) { clearTimeout(_webRestartTimer); _webRestartTimer = null; }
+  if (_segFinal) {
+    _committed = (_committed ? _committed + ' ' : '') + _segFinal;
+    _segFinal = '';
+  }
   var savedFinal = _committed;
+  var activeResultCb = _onResultCallback;
+  var activeEndCb = _onEndCallback;
   _onResultCallback = null;
+  _onEndCallback = null;
+
+  // Si enregistrement MediaRecorder (fallback mobile sans SpeechRecognition)
+  if (_mediaRecorder && _mediaRecorder.state !== 'inactive') {
+    var rec = _mediaRecorder;
+    var chunksRef = _recordedChunks;
+    _mediaRecorder = null;
+    _recordedChunks = [];
+    rec.onstop = function() {
+      _stopStreamOnly();
+      var blob = new Blob(chunksRef, { type: rec.mimeType || 'audio/webm' });
+      _transcribeBlobWithGemini(blob).then(function(txt) {
+        var out = (txt || '').trim();
+        if (out && activeResultCb) activeResultCb(out, true);
+        if (activeEndCb) activeEndCb(out);
+      }).catch(function() {
+        if (activeEndCb) activeEndCb(savedFinal);
+      });
+    };
+    try { rec.stop(); } catch (e) { _stopStreamOnly(); if (activeEndCb) activeEndCb(savedFinal); }
+    _sttGen++;
+    _committed = '';
+    return;
+  }
 
   // Nettoyage Vosk
-  if (_scriptProcessor) {
-    try { _scriptProcessor.disconnect(); } catch(e) {}
-    _scriptProcessor = null;
-  }
-  if (_audioCtx) {
-    try { _audioCtx.close(); } catch(e) {}
-    _audioCtx = null;
-  }
-  if (_voskRecognizer) {
-    try { _voskRecognizer.remove(); } catch(e) {}
-    _voskRecognizer = null;
-  }
+  if (_scriptProcessor) { try { _scriptProcessor.disconnect(); } catch (e) {} _scriptProcessor = null; }
+  if (_audioCtx) { try { _audioCtx.close(); } catch (e) {} _audioCtx = null; }
+  if (_voskRecognizer) { try { _voskRecognizer.remove(); } catch (e) {} _voskRecognizer = null; }
 
   // Nettoyage Web Speech
-  if (_webRecognition) {
-    try { _webRecognition.stop(); } catch(e) {}
-  }
+  if (_webRecognition) { try { _webRecognition.stop(); } catch (e) {} }
 
   // Nettoyage flux micro
-  if (_mediaStream) {
-    try {
-      _mediaStream.getTracks().forEach(function(t) { t.stop(); });
-    } catch(e) {}
-    _mediaStream = null;
-  }
+  _stopStreamOnly();
 
   // Nettoyage Electron IPC
   _sttGen++;
   _committed = '';
-  if (_ipcSttUnsub) {
-    try { _ipcSttUnsub(); } catch(e) {}
-    _ipcSttUnsub = null;
-  }
+  if (_ipcSttUnsub) { try { _ipcSttUnsub(); } catch (e) {} _ipcSttUnsub = null; }
   if (_ipcSttActive && _isElectron()) {
     _ipcSttActive = false;
     if (window.eva.stt && typeof window.eva.stt.reset === 'function') {
-      try { window.eva.stt.reset(); } catch(e) {}
+      try { window.eva.stt.reset(); } catch (e) {}
     }
     if (!(window.S && window.S.wakeWordOn)) {
-      try { window.eva.stt.stop(); } catch(e) {}
+      try { window.eva.stt.stop(); } catch (e) {}
     }
   }
 
-  // Notifier le callback de fin une fois arrêté (avec texte préservé)
-  if (_onEndCallback) {
-    var cb = _onEndCallback;
-    _onEndCallback = null;
-    cb(savedFinal);
-  }
+  if (activeEndCb) activeEndCb(savedFinal);
 }
 
 function getIsListening() { return _isListening; }
 function getCommitted() { return _committed; }
 function resetCommitted() {
   _committed = '';
+  _segFinal = '';
   _sttGen++;
   if (_voskRecognizer) {
     if (typeof _voskRecognizer.reset === 'function') {
-      try { _voskRecognizer.reset(); } catch(e) {}
+      try { _voskRecognizer.reset(); } catch (e) {}
     } else if (typeof _voskRecognizer.retrieveFinalResult === 'function') {
       _dropNextVoskFinal = true;
-      try { _voskRecognizer.retrieveFinalResult(); } catch(e) {}
+      try { _voskRecognizer.retrieveFinalResult(); } catch (e) {}
       setTimeout(function() { _dropNextVoskFinal = false; }, 650);
     }
   }
   if (_isElectron() && window.eva.stt && typeof window.eva.stt.reset === 'function') {
-    try { window.eva.stt.reset(); } catch(e) {}
+    try { window.eva.stt.reset(); } catch (e) {}
   }
 }
 
 async function requestMicPermission() {
+  if (prefersDirectSpeechRecognition()) return true;
   try {
     var s = await navigator.mediaDevices.getUserMedia({
-      audio: { autoGainControl: false, echoCancellation: true, noiseSuppression: false }
+      audio: { autoGainControl: true, echoCancellation: true, noiseSuppression: true }
     });
     s.getTracks().forEach(function(t) { t.stop(); });
     return true;
-  } catch(e) { return false; }
+  } catch (e) { return false; }
 }
 
 function initSTT() { return true; }
 
 window.EVASTS = {
   isSupported: isSupported,
+  prefersDirectSpeechRecognition: prefersDirectSpeechRecognition,
   initSTT: initSTT,
   startListening: startListening,
   stopListening: stopListening,

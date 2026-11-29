@@ -70,10 +70,14 @@ function renderConvs(filter) {
     var act = c.id === S.convId;
     var pinIcon = c.isPinned ? '<div style="position:absolute;top:5px;right:5px;color:#f1c40f;width:16px;height:16px;">'+_svgPin+'</div>' : '';
     var pinBtnText = c.isPinned ? 'Désépingler' : 'Épingler';
+    var isGeminiLive = c.liveEngine === 'gemini-live' || c.liveBadge === 'Gemini Live';
+    var liveBadgeHtml = isGeminiLive
+      ? '<span style="display:inline-block;margin-left:6px;padding:1px 6px;border-radius:999px;font-size:0.68em;font-weight:700;background:rgba(56,189,248,0.16);color:#38bdf8;border:1px solid rgba(56,189,248,0.38);vertical-align:middle;">Gemini Live</span>'
+      : '';
     return '<div class="conv-item'+(act?' active':'')+'" data-id="'+c.id+'" style="position:relative;">' +
       pinIcon +
       '<div class="conv-icon"><svg viewBox="0 0 24 24" style="width:13px;height:13px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></div>' +
-      '<div class="conv-body"><div class="conv-title">'+esc(c.title||'Conversation')+'</div><div class="conv-preview">'+esc(c.lastMessage||'')+'</div></div>' +
+      '<div class="conv-body"><div class="conv-title">'+esc(c.title||'Conversation')+liveBadgeHtml+'</div><div class="conv-preview">'+esc(c.lastMessage||'')+'</div></div>' +
       '<div class="conv-menu-wrap">' +
         '<button class="conv-menu-btn" data-id="'+c.id+'" title="Options" aria-label="Options">'+_svgDots+'</button>' +
         '<div class="conv-dropdown">' +

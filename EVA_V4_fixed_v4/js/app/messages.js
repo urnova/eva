@@ -680,12 +680,19 @@ async function handleSend(customText) {
   var _timeStr = _now.getHours().toString().padStart(2,'0') + ':' + _now.getMinutes().toString().padStart(2,'0');
   var _mediaOn = !!(window.EVAProviders && window.EVAProviders.EVAMedia && window.EVAProviders.EVAMedia.isEnabled(S.config));
   var _deepOn = !!window._evaDeepSearch;
+  var _actProvForCaps = (window.getActiveProvider && window.getActiveProvider()) || (S.config && S.config.aiProvider) || 'gemini';
+  var _actModelForCaps = (window.getActiveModel && window.getActiveModel()) || '';
+  var _attachCaps = window.getProviderCapabilities ? window.getProviderCapabilities(_actProvForCaps, _actModelForCaps) : { image: true, document: true, label: _actProvForCaps };
   var _connAddendum = (window.EVAConnectors && typeof window.EVAConnectors.buildSystemPromptAddendum === 'function')
     ? window.EVAConnectors.buildSystemPromptAddendum() : '';
   var _capsCtx = '\n\n[ CAPACITÉS EN TEMPS RÉEL ]\n' +
     '- Génération d\'images / Studio Média : ' + (_mediaOn
       ? 'ACTIVÉ (utilise [ACTION:{"type":"generate_image","prompt":"detailed visual prompt in English"}] quand l\'utilisateur demande une image/illustration/logo).'
       : 'DÉSACTIVÉ (indique poliment qu\'on peut l\'activer dans Paramètres → IA).') + '\n' +
+    '- Analyse d\'images / photos (' + _attachCaps.label + ') : ' + (_attachCaps.image
+      ? 'ACTIVÉE (tu vois et analyses directement les photos/captures jointes par l\'utilisateur).'
+      : 'INDISPONIBLE avec le modèle actuel (dis-le honnêtement si l\'utilisateur demande d\'analyser une photo).') + '\n' +
+    '- Analyse de documents (PDF, Word, Excel, PowerPoint, TXT, CSV) : ' + (_attachCaps.document ? 'ACTIVÉE.' : 'INDISPONIBLE.') + '\n' +
     '- Recherche approfondie : ' + (_deepOn ? 'ACTIVÉE (analyse multi-sources injectée).' : 'Standard (recherche web automatique si besoin).') +
     (_connAddendum ? '\n' + _connAddendum.trim() : '');
   var _dateCtx = '\n\n[ DONNÉES TEMPS RÉEL INJECTÉES PAR LE SYSTÈME ]\nDate : ' + _dateStr + '\nHeure actuelle : ' + _timeStr + '\nTimezone : ' + Intl.DateTimeFormat().resolvedOptions().timeZone + _capsCtx;
@@ -778,26 +785,53 @@ async function handleSend(customText) {
   /* EVAMediaTrigger */
     var isCWPCTask = false;
   var msgContent = text;
+    var _sendProv = (window.getActiveProvider && window.getActiveProvider()) || (S.config && S.config.aiProvider) || 'gemini';
+    var _sendModel = (window.getActiveModel && window.getActiveModel()) || '';
+    var _sendCaps = window.getProviderCapabilities ? window.getProviderCapabilities(_sendProv, _sendModel) : { image: true, document: true, label: _sendProv };
+
     if (allImages.length) {
-      window.setThinkingPhase(_SVG_THINK_SEARCH, 'Analyse...', 'J\'examine votre image...');
-      try {
-        var vision = await analyzeImage(allImages[0].data, text || 'Décris cette image.');
-        if (vision) msgContent = vision;
-        for (var _ii = 1; _ii < allImages.length; _ii++) {
-          window.setThinkingPhase(_SVG_THINK_SEARCH, 'Analyse...', 'J\'examine l\'image ' + (_ii + 1) + ' sur ' + allImages.length + '...');
-          try {
-            var vision2 = await analyzeImage(allImages[_ii].data, 'Décris aussi cette image.');
-            if (vision2) msgContent += '\n\n[Image ' + (_ii + 1) + '] ' + vision2;
-          } catch(_) {}
+      if (!_sendCaps.image) {
+        toast(_sendCaps.label + ' ne supporte pas l\'analyse d\'images.', 'warning');
+      } else {
+        window.setThinkingPhase(_SVG_THINK_SEARCH, 'Analyse visuelle...', 'J\'examine votre image avec ' + _sendCaps.label + '...');
+        var _visionPrompt = 'L\'utilisateur a joint cette image et demande : "' + (text || 'Décris cette image en détail.') + '". Analyse attentivement tout le contenu visuel (texte complet, interfaces, codes d\'erreur, objets, personnes, chiffres, structure) pour lui permettre de recevoir une réponse exacte et complète.';
+        var _visionParts = [];
+        try {
+          var vision = await analyzeImage(allImages[0].data, _visionPrompt);
+          if (vision) _visionParts.push('[Image 1 — Analyse visuelle]\n' + vision);
+          for (var _ii = 1; _ii < allImages.length; _ii++) {
+            window.setThinkingPhase(_SVG_THINK_SEARCH, 'Analyse visuelle...', 'J\'examine l\'image ' + (_ii + 1) + ' sur ' + allImages.length + '...');
+            try {
+              var vision2 = await analyzeImage(allImages[_ii].data, _visionPrompt);
+              if (vision2) _visionParts.push('[Image ' + (_ii + 1) + ' — Analyse visuelle]\n' + vision2);
+            } catch(_) {}
+          }
+        } catch(e) {
+          console.warn('[EVA Vision] Erreur:', e);
         }
-      } catch(e) {}
+        if (_visionParts.length) {
+          msgContent = _visionParts.join('\n\n') + '\n\n[Demande de l\'utilisateur]\n' + (text || 'Décris et analyse ces images.');
+        } else {
+          toast('Impossible d\'analyser l\'image avec ' + _sendCaps.label + ' (vérifiez votre clé API ou le modèle choisi).', 'error');
+        }
+      }
     }
-    
+
     if (allDocs.length) {
       var xmlDocs = '';
       for (var _di = 0; _di < allDocs.length; _di++) {
-        if (allDocs[_di] && allDocs[_di].text) {
-          xmlDocs += '\n<document>\n  <source>' + allDocs[_di].name + '</source>\n  <document_content>\n' + allDocs[_di].text + '\n  </document_content>\n</document>\n';
+        var _docItem = allDocs[_di];
+        if (!_docItem) continue;
+        var _docTxt = (_docItem.text || '').trim();
+        if (_docTxt.length < 40 && _docItem.pdfBase64 && _sendProv === 'gemini' && S.config && S.config.geminiApiKey) {
+          try {
+            window.setThinkingPhase(_SVG_THINK_SEARCH, 'Lecture PDF...', 'Analyse visuelle du PDF "' + _docItem.name + '" via Gemini...');
+            var _pdfRes = await analyzePdfWithGemini(_docItem.pdfBase64, text || 'Extrais tout le texte et résume ce document PDF fidèlement.');
+            if (_pdfRes) _docTxt = _pdfRes;
+          } catch(_pe) { console.warn('[EVA PDF Gemini]', _pe); }
+        }
+        if (_docTxt) {
+          xmlDocs += '\n<document>\n  <source>' + _docItem.name + '</source>\n  <document_content>\n' + _docTxt + '\n  </document_content>\n</document>\n';
         }
       }
       if (xmlDocs !== '') {
@@ -1192,8 +1226,67 @@ function _revealMsgBlocks(container, onDone) {
   }, totalDelay + 350);
 }
 
+async function analyzePdfWithGemini(pdfBase64, prompt) {
+  var key = (S.config && S.config.geminiApiKey || '').trim();
+  if (!key || !pdfBase64) return null;
+  var model = (S.config && S.config.geminiModel) || 'gemini-2.5-flash';
+  var r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent?key=' + encodeURIComponent(key), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      contents: [{
+        role: 'user',
+        parts: [
+          { inline_data: { mime_type: 'application/pdf', data: pdfBase64 } },
+          { text: prompt || 'Lis ce PDF en détail et extrais toutes les informations importantes.' }
+        ]
+      }],
+      generationConfig: { maxOutputTokens: 2048 }
+    })
+  });
+  var data = await r.json().catch(function() { return {}; });
+  if (!r.ok || data.error) throw new Error((data.error && data.error.message) || ('Gemini PDF HTTP ' + r.status));
+  return ((data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts) || []).map(function(p) { return p.text || ''; }).join('').trim() || null;
+}
+
 async function analyzeImage(base64Data, prompt) {
-  var prov = (S.config && S.config.aiProvider) || 'puter';
+  var prov = (window.getActiveProvider && window.getActiveProvider()) || (S.config && S.config.aiProvider) || 'gemini';
+
+  /* ── Google Gemini Vision (API officielle) ── */
+  if (prov === 'gemini') {
+    var gemKey = (S.config && S.config.geminiApiKey || '').trim();
+    if (!gemKey) {
+      toast('Clé API Google Gemini requise pour analyser les images (Paramètres → IA).', 'warning');
+      return null;
+    }
+    try {
+      var mGem = String(base64Data || '').match(/^data:([^;]+);base64,(.+)$/);
+      if (!mGem) return null;
+      var gemModel = (S.config && S.config.geminiModel) || 'gemini-2.5-flash';
+      var gResp = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(gemModel) + ':generateContent?key=' + encodeURIComponent(gemKey), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{
+            role: 'user',
+            parts: [
+              { inline_data: { mime_type: mGem[1], data: mGem[2] } },
+              { text: prompt || 'Décris cette image en détail.' }
+            ]
+          }],
+          generationConfig: { maxOutputTokens: 1500 }
+        })
+      });
+      var gData = await gResp.json().catch(function() { return {}; });
+      if (!gResp.ok || gData.error) throw new Error((gData.error && gData.error.message) || ('Gemini HTTP ' + gResp.status));
+      var gTxt = ((gData.candidates && gData.candidates[0] && gData.candidates[0].content && gData.candidates[0].content.parts) || []).map(function(p) { return p.text || ''; }).join('').trim();
+      if (gTxt) return gTxt;
+    } catch(e) {
+      console.warn('[EVA Vision] Gemini error:', e);
+      toast('Erreur Gemini Vision : ' + (e.message || e), 'error');
+    }
+    return null;
+  }
 
   /* ── OpenAI Vision ── */
   if (prov === 'openai' && S.config && S.config.openaiApiKey) {
@@ -1208,7 +1301,7 @@ async function analyzeImage(base64Data, prompt) {
             { type: 'image_url', image_url: { url: base64Data } },
             { type: 'text', text: prompt }
           ]}],
-          max_tokens: 600
+          max_tokens: 900
         })
       });
       var data = await resp.json();
@@ -1229,11 +1322,12 @@ async function analyzeImage(base64Data, prompt) {
         headers: {
           'Content-Type': 'application/json',
           'x-api-key': S.config.claudeApiKey,
-          'anthropic-version': '2023-06-01'
+          'anthropic-version': '2023-06-01',
+          'anthropic-dangerous-direct-browser-access': 'true'
         },
         body: JSON.stringify({
           model: claudeModel,
-          max_tokens: 600,
+          max_tokens: 900,
           messages: [{ role: 'user', content: [
             { type: 'image', source: { type: 'base64', media_type: mimeType, data: b64 } },
             { type: 'text', text: prompt }
@@ -1258,7 +1352,7 @@ async function analyzeImage(base64Data, prompt) {
             { type: 'image_url', image_url: { url: base64Data } },
             { type: 'text', text: prompt }
           ]}],
-          max_tokens: 600
+          max_tokens: 900
         })
       });
       var data = await resp.json();
@@ -1267,7 +1361,7 @@ async function analyzeImage(base64Data, prompt) {
     return null;
   }
 
-  /* ── Ollama Vision (llava) ── */
+  /* ── Ollama Vision (llava / gemma3 / vision) ── */
   if (prov === 'ollama') {
     try {
       var endpoint = (S.config && S.config.ollamaUrl) || 'http://localhost:11434';
@@ -1288,45 +1382,25 @@ async function analyzeImage(base64Data, prompt) {
     return null;
   }
 
-  /* ── Qwen / EVA Local — vision non disponible ── */
-  if (prov === 'qwen' || prov === 'eva') return null;
+  /* ── Providers text-only (Pollinations, Qwen, EVA Local) : jamais de fallback Puter silencieux ── */
+  if (prov === 'pollinations' || prov === 'qwen' || prov === 'eva') return null;
 
-  /* ── Pollinations — pas d'API vision native ──
-     Fallback vers Puter (gpt-4o) si disponible, sinon null.
-     NB : Cette branche ne devrait plus être atteinte car le bouton
-          d'upload image est désactivé pour Pollinations via _providerSupportsVision.
-          Garde-fou au cas où l'image passe quand même. */
-  if (prov === 'pollinations') {
-    if (typeof puter !== 'undefined') {
-      console.info('[EVA Vision] Pollinations sans vision native → fallback Puter gpt-4o');
-      try {
-        var msg = [{ role:'user', content:[
-          { type:'image_url', image_url:{ url: base64Data } },
-          { type:'text', text: prompt }
-        ]}];
-        var resp2 = await puter.ai.chat(msg, { model:'gpt-4o' });
-        if (typeof resp2 === 'string') return resp2;
-        if (resp2 && resp2.message && resp2.message.content) return resp2.message.content;
-      } catch(e) { console.warn('[EVA Vision] Puter fallback error:', e); }
-    }
-    return null;
+  /* ── Puter Vision : UNIQUEMENT lorsque Puter est explicitement sélectionné ── */
+  if (prov === 'puter' && typeof puter !== 'undefined') {
+    try {
+      var msg = [{
+        role: 'user',
+        content: [
+          { type: 'image_url', image_url: { url: base64Data } },
+          { type: 'text', text: prompt }
+        ]
+      }];
+      var resp = await puter.ai.chat(msg, { model: (S.config && S.config.puterModel) || 'gpt-4o' });
+      if (typeof resp === 'string') return resp;
+      if (resp && resp.message && resp.message.content) return resp.message.content;
+    } catch(e) { console.warn('[EVA Vision] Puter error:', e); }
   }
-
-  /* ── Puter (défaut / fallback) ── */
-  if (typeof puter === 'undefined') return null;
-  try {
-    var msg = [{
-      role: 'user',
-      content: [
-        { type: 'image_url', image_url: { url: base64Data } },
-        { type: 'text', text: prompt }
-      ]
-    }];
-    var resp = await puter.ai.chat(msg, { model: 'gpt-4o' });
-    if (typeof resp === 'string') return resp;
-    if (resp && resp.message && resp.message.content) return resp.message.content;
-    return null;
-  } catch(e) { return null; }
+  return null;
 }
 
 
@@ -1467,16 +1541,16 @@ function handleFileSelect(e) {
   var pendingDocs = 0;
   var docErrors = 0;
 
-  /* Vérification des capacités vision du modèle actif */
-  var _prov = (S.config && S.config.aiProvider) || 'puter';
+  /* Vérification des capacités du modèle actif (image + document) */
+  var _prov = (window.getActiveProvider && window.getActiveProvider()) || (S.config && S.config.aiProvider) || 'gemini';
   var _model = (window.getActiveModel && window.getActiveModel()) || '';
-  var _canPhoto = window._providerSupportsVision ? window._providerSupportsVision(_prov, _model) : true;
+  var _caps = window.getProviderCapabilities ? window.getProviderCapabilities(_prov, _model) : { image: true, document: true, label: _prov };
 
   files.forEach(function(file) {
     /* ── Images ─────────────────────────────────────── */
     if (file.type.startsWith('image/')) {
-      if (!_canPhoto) {
-        toast('Ce modèle (' + (_prov === 'qwen' ? 'local' : _prov) + ') ne supporte pas les images — joignez un document (PDF, Word…) à la place', 'warning');
+      if (!_caps.image) {
+        toast('Ce modèle (' + _caps.label + ') ne supporte pas les images' + (_caps.document ? ' — joignez un document à la place.' : '.'), 'warning');
         return;
       }
       if (file.size > 10*1024*1024) { toast('Image "'+file.name+'" trop grande (max 10 Mo)','error'); return; }
@@ -1494,6 +1568,10 @@ function handleFileSelect(e) {
     }
 
     /* ── Documents ───────────────────────────────────── */
+    if (!_caps.document) {
+      toast('Les documents ne sont pas supportés par ' + _caps.label + '.', 'warning');
+      return;
+    }
     var ext = _docExt(file);
     var allowed = ['pdf','doc','docx','xls','xlsx','ppt','pptx','txt','csv'];
     if (!allowed.includes(ext)) { toast('Format non supporté : '+file.name,'error'); return; }
@@ -1502,16 +1580,30 @@ function handleFileSelect(e) {
     pendingDocs++;
     document.getElementById('sendBtn').disabled = true;
     /* Afficher nom immédiatement */
-    S.documents.push({ name: file.name, ext: ext, text: null, size: file.size, url: URL.createObjectURL(file), _loading: true });
+    S.documents.push({ name: file.name, ext: ext, text: null, pdfBase64: null, size: file.size, url: URL.createObjectURL(file), _loading: true });
     S.document = S.documents[0];
     _refreshFilePreviewBars();
 
     var loadTimer = setTimeout(function(){ toast('Lecture de "'+file.name+'"…','info'); }, 800);
     extractDocumentText(file).then((function(f, ext2) {
-      return function(text) {
+      return async function(text) {
         clearTimeout(loadTimer);
         var entry = S.documents.find(function(d){ return d.name === f.name && d._loading; });
-        if (entry) { entry.text = text; entry._loading = false; }
+        if (entry) {
+          entry.text = text;
+          if (ext2 === 'pdf' && (!text || text.trim().length < 40) && f.size <= 8 * 1024 * 1024) {
+            try {
+              var ab = await f.arrayBuffer();
+              var bytes = new Uint8Array(ab);
+              var bin = '';
+              for (var bi = 0; bi < bytes.length; bi += 8192) {
+                bin += String.fromCharCode.apply(null, bytes.subarray(bi, bi + 8192));
+              }
+              entry.pdfBase64 = btoa(bin);
+            } catch(_) {}
+          }
+          entry._loading = false;
+        }
         S.document = S.documents.find(function(d){ return !d._loading; }) || null;
         pendingDocs--;
         _refreshFilePreviewBars();
@@ -1631,15 +1723,12 @@ function handleMic() {
     return;
   }
   var basePrefix = (inputEl && inputEl.value ? inputEl.value.trim() : '');
-  var perm = window.EVASTS.requestMicPermission();
-  perm.then(function(ok) {
-    if (!ok) { toast('Permission micro refusée','error'); return; }
+  var _startDictation = function() {
     if (S.wakeWordOn && window.EVAWakeWord) window.EVAWakeWord.stop();
     btn.classList.add('recording');
     setEvaStatusHeader('🎤 ÉCOUTE...', 'listening');
     window.EVASTS.startListening(
       function(transcript, isFinal) {
-        /* Mise à jour en temps réel sans jamais effacer le texte existant */
         var cleanT = (transcript || '').trim();
         if (!cleanT) return;
         var input = document.getElementById('msgInput');
@@ -1653,9 +1742,12 @@ function handleMic() {
       function(savedFinal) {
         var input = document.getElementById('msgInput');
         var cleanSaved = (savedFinal || '').trim();
-        if (input && cleanSaved && !input.value.trim()) {
-          input.value = basePrefix ? (basePrefix + ' ' + cleanSaved) : cleanSaved;
-          autoResize(input);
+        if (input && cleanSaved) {
+          var fullSaved = basePrefix ? (basePrefix + ' ' + cleanSaved) : cleanSaved;
+          if (!input.value.trim() || input.value.trim().length < fullSaved.length) {
+            input.value = fullSaved;
+            autoResize(input);
+          }
         }
         var sb = document.getElementById('sendBtn');
         if (sb && input) sb.disabled = !input.value.trim();
@@ -1664,25 +1756,33 @@ function handleMic() {
         if (S.wakeWordOn && window.EVAWakeWord) setTimeout(function(){ window.EVAWakeWord.start(); }, 800);
       }
     );
+  };
+  if (window.EVASTS.prefersDirectSpeechRecognition && window.EVASTS.prefersDirectSpeechRecognition()) {
+    _startDictation();
+    return;
+  }
+  window.EVASTS.requestMicPermission().then(function(ok) {
+    if (!ok) { toast('Permission micro refusée','error'); return; }
+    _startDictation();
   });
 }
 
 /* ══════════════════════════════════════════════════════════
-   DRAG & DROP + PASTE D'IMAGES
+   DRAG & DROP + PASTE D'IMAGES & DOCUMENTS
 ══════════════════════════════════════════════════════════ */
 function _processDroppedOrPastedFiles(files) {
   if (!S.images) S.images = [];
   if (!S.documents) S.documents = [];
 
-  var _prov = (S.config && S.config.aiProvider) || 'puter';
+  var _prov = (window.getActiveProvider && window.getActiveProvider()) || (S.config && S.config.aiProvider) || 'gemini';
   var _model = (window.getActiveModel && window.getActiveModel()) || '';
-  var _canPhoto = window._providerSupportsVision ? window._providerSupportsVision(_prov, _model) : true;
+  var _caps = window.getProviderCapabilities ? window.getProviderCapabilities(_prov, _model) : { image: true, document: true, label: _prov };
 
   files.forEach(function(file) {
     if (!file) return;
     if (file.type.startsWith('image/')) {
-      if (!_canPhoto) {
-        toast('Ce modèle ne supporte pas les images — joignez un document (PDF, Word…) à la place', 'warning');
+      if (!_caps.image) {
+        toast('Ce modèle (' + _caps.label + ') ne supporte pas les images' + (_caps.document ? ' — joignez un document à la place.' : '.'), 'warning');
         return;
       }
       if (file.size > 10 * 1024 * 1024) { toast('Image "' + file.name + '" trop grande (max 10 Mo)', 'error'); return; }
@@ -1698,6 +1798,10 @@ function _processDroppedOrPastedFiles(files) {
       })(file);
       reader.readAsDataURL(file);
     } else {
+      if (!_caps.document) {
+        toast('Les documents ne sont pas supportés par ' + _caps.label + '.', 'warning');
+        return;
+      }
       /* Traiter comme document via handleFileSelect */
       var fakeEvt = { target: { files: [file], value: '' } };
       handleFileSelect(fakeEvt);
@@ -1717,7 +1821,7 @@ function initChatDragDropPaste() {
         '<polyline points="17 8 12 3 7 8"/>' +
         '<line x1="12" y1="3" x2="12" y2="15"/>' +
       '</svg>' +
-      '<span>Déposer une image ou un fichier</span>' +
+      '<span id="dropOverlayText">Déposer une image ou un fichier</span>' +
     '</div>';
   document.body.appendChild(overlay);
 
@@ -1726,6 +1830,10 @@ function initChatDragDropPaste() {
   document.addEventListener('dragenter', function(e) {
     var dt = e.dataTransfer;
     if (!dt || !dt.types) return;
+    var _p = (window.getActiveProvider && window.getActiveProvider()) || (S.config && S.config.aiProvider) || 'gemini';
+    var _m = (window.getActiveModel && window.getActiveModel()) || '';
+    var _c = window.getProviderCapabilities ? window.getProviderCapabilities(_p, _m) : { image: true, document: true };
+    if (!_c.image && !_c.document) return;
     var hasFiles = Array.prototype.indexOf.call(dt.types, 'Files') !== -1;
     if (hasFiles) { dragCount++; overlay.classList.add('visible'); }
   });
