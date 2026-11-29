@@ -771,6 +771,7 @@ class EvaProvider {
 
 async function preloadLocalModel(providerName, config = {}) {
   try {
+    if (!['eva', 'qwen'].includes(providerName)) return { success: false, reason: 'not-local-provider' };
     if (window.eva?.system?.llmCheck) {
       const chk = await window.eva.system.llmCheck();
       if (chk && chk.exists) {
@@ -779,7 +780,6 @@ async function preloadLocalModel(providerName, config = {}) {
       }
       return { success: false, reason: 'native-not-downloaded' };
     }
-    if (!['eva', 'qwen'].includes(providerName)) return { success: false, reason: 'not-local-provider' };
     const inst = providerName === 'eva' ? new EvaProvider(config) : new QwenProvider(config);
     await inst._ensureReady(true);
     return { success: true, backend: 'webgpu' };

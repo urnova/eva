@@ -76,7 +76,7 @@ async function initChatHandler(config) {
 async function sendMessage(userMessage, options) {
   options = options || {};
 
-  if (isProcessing) {
+  if (isProcessing && !options.skipHistory) {
     toast('Message en cours de traitement...', 'info');
     return { success: false, error: 'Already processing' };
   }
@@ -86,23 +86,27 @@ async function sendMessage(userMessage, options) {
     return { success: false, error: 'Provider not initialized' };
   }
 
+  var prevBusy = isProcessing;
   isProcessing = true;
 
   try {
-    // Ajouter le message utilisateur au contexte
-    conversationContext.push({
-      role: 'user',
-      content: userMessage
-    });
-
-    // Limiter le contexte (garder les N derniers messages)
-    const contextLimit = (currentConfig && currentConfig.contextLength) || 10;
-    if (conversationContext.length > contextLimit * 2) {
-      conversationContext = conversationContext.slice(-contextLimit * 2);
+    var msgPayload;
+    if (options.skipHistory) {
+      msgPayload = [{ role: 'user', content: userMessage }];
+    } else {
+      conversationContext.push({
+        role: 'user',
+        content: userMessage
+      });
+      const contextLimit = (currentConfig && currentConfig.contextLength) || 10;
+      if (conversationContext.length > contextLimit * 2) {
+        conversationContext = conversationContext.slice(-contextLimit * 2);
+      }
+      msgPayload = conversationContext;
     }
 
     // Construire le prompt système
-    let systemPrompt = window.EVA_SYSTEM_PROMPT || 'Tu es Eva, une assistante IA bienveillante. Réponds en français.';
+    let systemPrompt = options.systemPrompt || window.EVA_SYSTEM_PROMPT || 'Tu es Eva, une assistante IA bienveillante. Réponds en français.';
 
     // Ajouter le ton si spécifié
     const tones = window.CONVERSATION_TONES || {};
@@ -132,7 +136,7 @@ async function sendMessage(userMessage, options) {
     _lastCloudReqAt = Date.now();
 
     // Envoyer au provider principal
-    let response = await currentProvider.sendMessage(conversationContext, systemPrompt);
+    let response = await currentProvider.sendMessage(msgPayload, systemPrompt);
 
     // Cascade fallback STRICTEMENT opt-in (jamais Puter silencieux pour éviter les popups quota)
     if (!response.success && currentConfig && currentConfig.autoFallback === true) {
@@ -143,7 +147,7 @@ async function sendMessage(userMessage, options) {
           toast('Bascule opt-in vers ' + alt + '...', 'warning');
           const altProv = window.EVAProviders.createProvider(alt, currentConfig);
           if (altProv.initialize) await altProv.initialize().catch(() => ({}));
-          const altRes = await altProv.sendMessage(conversationContext, systemPrompt);
+          const altRes = await altProv.sendMessage(msgPayload, systemPrompt);
           if (altRes && altRes.success) { response = altRes; break; }
         } catch (_) {}
       }
@@ -157,13 +161,15 @@ async function sendMessage(userMessage, options) {
     // Nettoyage défensif des préfixes parasites genre "cyan actif"
     const cleaned = _stripLeakedPrefix(response.content);
 
-    // Ajouter la réponse au contexte
-    conversationContext.push({
-      role: 'assistant',
-      content: cleaned
-    });
+    // Ajouter la réponse au contexte uniquement si ce n'est pas un appel interne
+    if (!options.skipHistory) {
+      conversationContext.push({
+        role: 'assistant',
+        content: cleaned
+      });
+    }
 
-    isProcessing = false;
+    isProcessing = prevBusy;
 
     return {
       success: true,

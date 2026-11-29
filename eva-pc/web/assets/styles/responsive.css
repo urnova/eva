@@ -108,7 +108,9 @@
   }
   
   .settings-sidebar {
-    display: none; /* Remplacé par des tabs */
+    display: flex;
+    flex-direction: row;
+    overflow-x: auto;
   }
   
   .settings-content {

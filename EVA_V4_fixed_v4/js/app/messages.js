@@ -857,7 +857,12 @@ async function handleSend(customText) {
       window.setRealThinking(result.thinking);
     }
 
-    var cleanContent = parseEvaActions(result.content);
+    var cleanContent = parseEvaActions(result.content, { collectConnectorActions: true });
+    if (typeof window.evaProcessConnectorActions === 'function') {
+      try {
+        cleanContent = await window.evaProcessConnectorActions(text || '', cleanContent);
+      } catch(_ce) { console.warn('[CONNECTORS]', _ce); }
+    }
     if (hasCW && (!cleanContent || cleanContent.trim().length < 5)) {
       cleanContent = "Je m'en occupe tout de suite ! Je lance l'exécution sur votre PC via CloudWorks.";
     }

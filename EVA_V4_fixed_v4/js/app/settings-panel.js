@@ -1156,7 +1156,10 @@ async function saveAISettings() {
   k = document.getElementById('sOllamaModel'); if(k && k.value.trim()) S.config.ollamaModel = k.value.trim();
   k = document.getElementById('sContextLen'); if(k) S.config.contextLength = parseInt(k.value);
 
-  /* Sauvegarde locale */
+  /* Sauvegarde locale + profil en memoire */
+  if (S.profile) {
+    S.profile.preferences = Object.assign({}, S.profile.preferences || {}, S.config);
+  }
   saveCfg();
 
   /* Sauvegarde Firebase — sync cross-appareils */
@@ -1169,8 +1172,8 @@ async function saveAISettings() {
     } catch(e) { console.warn('[EVA] Firebase AI prefs save:', e); }
   }
 
-  /* Réinitialiser le conv state pour que la nouvelle conv utilise le nouveau provider */
-  if (!S.convId) S.conv = {};
+  /* Reinitialiser le conv state pour appliquer immediatement le nouveau provider */
+  S.conv = {};
 
   /* Pour Qwen : ne pas initialiser maintenant (téléchargement lourd, se fait au 1er message) */
   if (prov !== 'qwen') {

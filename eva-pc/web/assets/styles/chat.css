@@ -3479,18 +3479,22 @@ html.eva-pwa .sb-footer {
 /* 6.5. Redesign épuré Notes & Agenda (.cal-bento) — Obsidian SaaS Pro */
 #viewNotes .view-header,
 #viewCalendar .view-header,
-#viewMail .view-header {
+#viewMail .view-header,
+#viewDrive .view-header {
   background: #131317;
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
   padding: 16px 24px;
 }
 #viewNotes .view-content,
-#viewCalendar .view-content {
+#viewCalendar .view-content,
+#viewMail .view-content,
+#viewDrive .view-content {
   padding: 20px 24px;
 }
 #viewNotes .view-title,
 #viewCalendar .view-title,
-#viewMail .view-title {
+#viewMail .view-title,
+#viewDrive .view-title {
   font-family: 'Inter', 'Segoe UI', system-ui, sans-serif;
   font-size: 1.05em;
   font-weight: 700;
@@ -3700,61 +3704,103 @@ html.eva-pwa .sb-footer {
     width: min(62vw, 240px) !important;
   }
   .input-area {
-    padding: 6px 10px calc(10px + env(safe-area-inset-bottom, 0px)) !important;
+    padding: 8px 10px calc(12px + env(safe-area-inset-bottom, 0px)) !important;
+    width: 100% !important;
+    box-sizing: border-box !important;
   }
   .input-box.d2-input-pill {
-    padding: 9px 10px 8px !important;
-    border-radius: 16px !important;
-    gap: 6px !important;
+    padding: 10px 12px 9px !important;
+    border-radius: 18px !important;
+    gap: 8px !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    box-sizing: border-box !important;
+  }
+  #msgInput,
+  .input-box textarea {
+    font-size: 16px !important;
+    line-height: 1.45 !important;
+    min-height: 24px !important;
   }
   .input-toolbar {
     display: flex !important;
     align-items: center !important;
     justify-content: space-between !important;
-    flex-wrap: nowrap !important;
-    gap: 4px !important;
+    flex-wrap: wrap !important;
+    gap: 8px !important;
+    width: 100% !important;
+    box-sizing: border-box !important;
   }
   .input-tools-left,
   .input-tools-right {
     display: flex !important;
     align-items: center !important;
-    gap: 4px !important;
-    flex-wrap: nowrap !important;
+    gap: 6px !important;
+    flex-wrap: wrap !important;
     overflow: visible !important;
+    min-width: 0 !important;
   }
-  .input-tools-left { flex: 0 1 auto !important; }
-  .input-tools-right { flex: 0 0 auto !important; margin-left: auto; }
+  .input-tools-left {
+    flex: 1 1 auto !important;
+  }
+  .input-tools-right {
+    flex: 0 0 auto !important;
+    margin-left: auto !important;
+  }
   .input-btn,
   .input-pill-toggle,
   .tone-select-btn {
-    height: 32px !important;
-    padding: 0 8px !important;
+    height: 36px !important;
+    min-height: 36px !important;
+    padding: 0 11px !important;
     border-radius: 999px !important;
-    font-size: 0.72em !important;
+    font-size: 0.78em !important;
+    white-space: nowrap !important;
   }
   #attachBtn,
   #chatToolsBtn,
   #micBtn,
   #sendBtn,
   #stopBtn {
-    width: 32px !important;
-    height: 32px !important;
+    width: 36px !important;
+    height: 36px !important;
+    min-width: 36px !important;
     padding: 0 !important;
     justify-content: center !important;
   }
+  #liveModeBtn {
+    height: 36px !important;
+    padding: 0 12px !important;
+    gap: 5px !important;
+  }
   #liveModeBtn span { display: inline !important; font-size: 0.92em; }
-  #toneSelectLabel { max-width: 48px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  #convModelLabel { max-width: 68px !important; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .tone-dropdown {
+  #toneSelectLabel { display: inline !important; max-width: 96px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #convModelLabel { display: inline !important; max-width: 130px !important; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tone-dropdown,
+  .model-dropdown,
+  .chat-tools-menu {
     position: fixed !important;
     left: 12px !important;
     right: 12px !important;
-    bottom: calc(74px + env(safe-area-inset-bottom, 0px)) !important;
+    bottom: calc(92px + env(safe-area-inset-bottom, 0px)) !important;
     top: auto !important;
     width: auto !important;
     max-width: none !important;
-    max-height: 55dvh;
-    overflow-y: auto;
+    max-height: 55dvh !important;
+    overflow-y: auto !important;
+    z-index: 950 !important;
+  }
+  .message {
+    max-width: 100% !important;
+  }
+  .msg-content {
+    max-width: calc(100% - 38px) !important;
+    min-width: 0 !important;
+  }
+  .msg-bubble {
+    max-width: 100% !important;
+    overflow-wrap: anywhere !important;
+    word-break: break-word !important;
   }
   .eva-local-pill,
   #evaToast {
@@ -3768,7 +3814,8 @@ html.eva-pwa .sb-footer {
   }
   #viewNotes .view-content,
   #viewCalendar .view-content,
-  #viewMail .view-content {
+  #viewMail .view-content,
+  #viewDrive .view-content {
     padding: 12px 12px 24px !important;
   }
   .notes-grid {
@@ -3781,43 +3828,76 @@ html.eva-pwa .sb-footer {
     padding: 12px !important;
     min-height: 0;
   }
-  .mod-modal {
-    padding: 10px !important;
+  .mod-modal,
+  .modal-overlay {
+    padding: 0 !important;
   }
-  .mod-modal-box {
-    width: 100% !important;
-    max-width: 100% !important;
-    max-height: 90dvh;
-    overflow-y: auto;
-    border-radius: 14px !important;
+  .mod-modal-box,
+  .modal-box {
+    width: 100vw !important;
+    max-width: 100vw !important;
+    height: 100dvh !important;
+    max-height: 100dvh !important;
+    border-radius: 0 !important;
+    border: none !important;
+    display: flex !important;
+    flex-direction: column !important;
   }
   .modal-body {
     flex-direction: column !important;
     display: flex !important;
+    flex: 1 !important;
+    min-height: 0 !important;
+    overflow: hidden !important;
   }
+  .modal-sidebar,
   .settings-sidebar {
     display: flex !important;
     flex-direction: row !important;
     width: 100% !important;
+    min-width: 100% !important;
+    max-width: 100% !important;
     overflow-x: auto !important;
+    overflow-y: hidden !important;
     border-right: none !important;
     border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
     padding: 8px 10px !important;
     gap: 6px !important;
-    flex-shrink: 0;
+    flex-shrink: 0 !important;
+    -webkit-overflow-scrolling: touch;
   }
   .settings-nav {
     white-space: nowrap !important;
     flex-shrink: 0 !important;
-    padding: 7px 12px !important;
+    padding: 8px 12px !important;
   }
-  .settings-content {
+  .settings-content,
+  .modal-main {
     padding: 14px !important;
-    flex: 1;
-    overflow-y: auto;
+    flex: 1 !important;
+    min-height: 0 !important;
+    overflow-y: auto !important;
+    width: 100% !important;
+    box-sizing: border-box !important;
   }
 }
-@media (max-width: 430px) {
-  #toneSelectLabel { display: none !important; }
-  #convModelLabel { max-width: 56px !important; }
+@media (max-width: 480px) {
+  .input-toolbar {
+    row-gap: 8px !important;
+  }
+  .input-tools-left {
+    width: 100% !important;
+    justify-content: flex-start !important;
+  }
+  .input-tools-right {
+    width: 100% !important;
+    justify-content: flex-end !important;
+    padding-top: 2px !important;
+    border-top: 1px solid rgba(255, 255, 255, 0.05) !important;
+  }
+  #toneSelectLabel { max-width: 82px !important; }
+  #convModelLabel { max-width: 115px !important; }
+  .welcome-chips {
+    grid-template-columns: 1fr !important;
+  }
 }

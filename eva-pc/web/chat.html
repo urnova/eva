@@ -136,6 +136,10 @@
         <svg viewBox="0 0 24 24"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>
         Mails
       </div>
+      <div class="nav-item" data-view="drive" id="navDrive">
+        <svg viewBox="0 0 24 24"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+        Drive
+      </div>
       <div class="nav-item" data-view="cloudworks" id="navCloudWorks" style="display:none;">
         <svg viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></svg>
         Cloud Works
@@ -651,6 +655,23 @@
       </div>
     </div>
 
+    <!-- View: Google Drive -->
+    <div class="view" id="viewDrive">
+      <div class="view-header">
+        <div>
+          <div class="view-title">DRIVE</div>
+          <div class="view-sub">Fichiers &amp; documents Google Drive connectés à E.V.A</div>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <button class="btn btn-secondary" id="driveRefreshBtn" onclick="EVADrive && EVADrive.load()">↻ Synchroniser</button>
+          <button class="btn btn-primary" onclick="openSettings('connectors')">Connecteurs</button>
+        </div>
+      </div>
+      <div class="view-content" id="driveViewBody">
+        <div class="empty-state"><p>Chargement de Google Drive...</p></div>
+      </div>
+    </div>
+
     <!-- ══ VIEW: RAPPORTS (admin uniquement) ══ -->
     <div class="view" id="viewReports">
       <div class="view-header">
@@ -902,9 +923,6 @@
               <div class="cw-spinner"></div>
               <span>Chargement du module CloudWorks…</span>
             </div>
-          </div>
-
-
           </div>
 
         </div>

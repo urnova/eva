@@ -164,19 +164,18 @@ async function loadConv(id) {
   try {
     var conv = S.convs.find(function(c){return c.id===id;});
     if (conv) document.getElementById('convTitleHeader').textContent = conv.title || 'Conversation';
-    /* Restaurer provider/modèle de cette conversation */
+    /* Restaurer le modele de la conversation sans ecraser le fournisseur global configure */
     S.conv = {};
-    if (conv && conv.aiProvider) S.conv.provider = conv.aiProvider;
-    if (conv && conv.aiModel) S.conv.model = conv.aiModel;
-    if (S.conv.provider || S.conv.model) {
-      var restProv = S.conv.provider || S.config.aiProvider;
-      var mk = {eva:'evaModel',puter:'puterModel',openai:'openaiModel',claude:'claudeModel',qwen:'qwenModel'}[restProv];
-      if (mk && S.conv.model) S.config[mk] = S.conv.model;
-      if (window.EVAChatHandler) {
-        window.EVAChatHandler.initChatHandler(Object.assign({aiProvider:restProv},S.config));
-      }
-      updateProviderLabel(restProv);
+    var activeProv = (S.config && S.config.aiProvider) || 'puter';
+    if (conv && conv.aiProvider && conv.aiProvider === activeProv) S.conv.provider = conv.aiProvider;
+    if (conv && conv.aiModel && (!conv.aiProvider || conv.aiProvider === activeProv)) S.conv.model = conv.aiModel;
+    var restProv = S.conv.provider || activeProv;
+    var mk = {eva:'evaModel',puter:'puterModel',pollinations:'pollinationsModel',gemini:'geminiModel',openai:'openaiModel',claude:'claudeModel',qwen:'qwenModel'}[restProv];
+    if (mk && S.conv.model) S.config[mk] = S.conv.model;
+    if (window.EVAChatHandler) {
+      window.EVAChatHandler.initChatHandler(Object.assign({aiProvider:restProv},S.config));
     }
+    updateProviderLabel(restProv);
     updateModelSelectUI();
       var _ml = document.getElementById('messagesList');
       if (_ml) _ml.innerHTML = '<div style="text-align:center;padding:40px;color:var(--text-muted);font-family:monospace;font-size:13px;">Chargement de la conversation...</div>';

@@ -71,8 +71,13 @@ function initAuth() {
       }
     });
 
-    loadProfile(user.uid);
-    initChatSession();
+    var _chatInitStarted = false;
+    var _startChatOnce = function() {
+      if (_chatInitStarted) return;
+      _chatInitStarted = true;
+      initChatSession();
+    };
+    loadProfile(user.uid).then(_startChatOnce, _startChatOnce);
     loadConvs();
     setTimeout(function(){ initFCM(); }, 3000);
     // Init wake word (stays off until user activates)
@@ -180,6 +185,13 @@ async function loadProfile(uid) {
         
         /* Persist merged config back to localStorage as cache */
         try { localStorage.setItem('eva_config', JSON.stringify(S.config)); } catch(e){}
+        /* Synchroniser le chat handler et les labels avec le provider Firestore */
+        var _prov = S.config.aiProvider || 'puter';
+        if (window.EVAChatHandler) {
+          window.EVAChatHandler.initChatHandler(Object.assign({aiProvider:_prov}, S.config));
+        }
+        if (window.updateProviderLabel) updateProviderLabel(_prov);
+        if (window.updateModelSelectUI) updateModelSelectUI();
       }
       if (typeof setupReportsAccess === 'function') { setupReportsAccess(); updateReportBadge(); }
       if (typeof initVisionModules === 'function') { initVisionModules(); }

@@ -65,7 +65,8 @@ function _lenientParse(jsonStr) {
   return null;
 }
 
-function parseEvaActions(content) {
+function parseEvaActions(content, opts) {
+  window._lastParsedConnectorActions = [];
   if (!content || !S.user) return content;
   /* Garde absolue : tronquer les réponses anormalement longues AVANT tout traitement */
   if (content.length > 40000) content = content.slice(0, 40000);
@@ -134,10 +135,14 @@ function parseEvaActions(content) {
 
   /* ── Exécuter les actions détectées ── */
   var _fileActionTypes = ['pdf','excel','pptx','txt','csv','pdf_repair'];
+  var _connectorActionTypes = ['gws_calendar','gws_gmail','gdrive_query','github_query','mcp_call','slack_query'];
   /* Actions CloudWorks nécessitant confirmation avant exécution */
   var _cwActionTypes = ['agentic_task','screenshot','sysinfo','run_script','lock','sleep','shutdown','open_ide_file'];
+  var _collectedConnectors = [];
   actions.forEach(function(action) {
-    if (action && _fileActionTypes.indexOf(action.type) !== -1) {
+    if (opts && opts.collectConnectorActions && action && _connectorActionTypes.indexOf(action.type) !== -1) {
+      _collectedConnectors.push(action);
+    } else if (action && _fileActionTypes.indexOf(action.type) !== -1) {
       /* Capturer _evaFileTarget maintenant (avant qu'il soit remis à null) */
       var _capturedTarget = window._evaFileTarget || null;
       /* Différer la création de la carte fichier pour qu'elle s'affiche APRÈS le texte */
@@ -218,8 +223,87 @@ function parseEvaActions(content) {
   }
 
     window._lastEvaSuggestions = suggestions;
+    window._lastParsedConnectorActions = _collectedConnectors;
   return clean.trim();
 }
+
+window.evaProcessConnectorActions = async function(userText, cleanContent) {
+  var actions = Array.isArray(window._lastParsedConnectorActions) ? window._lastParsedConnectorActions.slice() : [];
+  window._lastParsedConnectorActions = [];
+  if (!window.EVAConnectors || typeof window.EVAConnectors.runActionStructured !== 'function') return cleanContent;
+
+  /* Secours d'intention si l'IA a repondu sans generer le tag [ACTION:...] */
+  var uTxt = String(userText || '');
+  if (!actions.length && uTxt) {
+    var personalScope = /\b(mon|mes|notre|voir|montre|affiche|regarde|consulte|liste|check|quel|quels|quelles|aujourd|demain|semaine|hier|récen|recen|non\s*lus?|dernier|derniers)\b/i.test(uTxt);
+    var isWriteCmd = /\b(crée|cree|ajoute|planifie|envoie|écris|ecris|supprime|efface|programme|comment|pourquoi|tuto)\b/i.test(uTxt);
+    if (personalScope && !isWriteCmd) {
+      if (/\b(agenda|calendrier|rendez[-\s]?vous|rdv|planning|emploi du temps|r[ée]union|evenement|[ée]v[ée]nement)s?\b/i.test(uTxt)) {
+        actions.push({ type: 'gws_calendar', op: 'list', userText: uTxt });
+      }
+      if (/\b(mails?|e-?mails?|gmail|bo[îi]te de r[ée]ception)\b/i.test(uTxt)) {
+        actions.push({ type: 'gws_gmail', op: 'list', query: /non[\s-]?lus?/i.test(uTxt) ? 'is:unread' : 'newer_than:7d' });
+      }
+      if (/\b(google\s+drive|mon\s+drive|sur\s+drive|dans\s+drive|fichiers?\s+drive)\b/i.test(uTxt)) {
+        actions.push({ type: 'gdrive_query', query: '' });
+      }
+    }
+  }
+  if (!actions.length) return cleanContent;
+
+  var cardBlocks = [];
+  var disabledNotes = [];
+  var authNotes = [];
+  var dataForLlm = [];
+
+  for (var i = 0; i < actions.length; i++) {
+    try {
+      var res = await window.EVAConnectors.runActionStructured(actions[i]);
+      if (!res) continue;
+      if (res.disabled && res.note) disabledNotes.push(res.note);
+      else if (res.needsAuth) authNotes.push(res.service || 'Google Workspace');
+      else {
+        if (res.cardBlock) cardBlocks.push(res.cardBlock);
+        if (res.data) dataForLlm.push({ kind: res.kind || actions[i].type, data: res.data });
+      }
+    } catch(e) {
+      disabledNotes.push('Erreur connecteur (' + (actions[i].type || '') + ') : ' + (e.message || e));
+    }
+  }
+
+  var out = cleanContent || '';
+  var hollowPromise = /(je vais|un instant|je consulte|je regarde|laisse-moi|patienter|v[ée]rifier)/i.test(out);
+
+  if (dataForLlm.length && (hollowPromise || out.trim().length < 25) && window.EVAChatHandler && typeof window.EVAChatHandler.sendMessage === 'function') {
+    try {
+      if (typeof setEvaStatus === 'function') setEvaStatus('SYNTHÈSE CONNECTEUR...', 'action');
+      var synthPrompt = 'Question de l\'utilisateur : "' + uTxt + '"\n\nDonnées réelles récupérées :\n' + JSON.stringify(dataForLlm).slice(0, 4500);
+      var synthRes = await window.EVAChatHandler.sendMessage(synthPrompt, {
+        systemPrompt: 'Tu es E.V.A. Résume en français de manière directe, concise et chaleureuse les données RÉELLES ci-dessous (ne dis jamais "je vais consulter", ne génère aucune balise [ACTION:...]). Les détails complets s\'affichent juste en dessous dans une carte interactive.',
+        skipHistory: true
+      });
+      if (synthRes && synthRes.success && synthRes.content && synthRes.content.trim()) {
+        out = synthRes.content.replace(/\[ACTION:[\s\S]*?\]/g, '').trim();
+      }
+      if (typeof setEvaStatus === 'function') setEvaStatus(null);
+    } catch(_) {
+      if (typeof setEvaStatus === 'function') setEvaStatus(null);
+    }
+  } else if ((disabledNotes.length || authNotes.length) && hollowPromise) {
+    out = '';
+  }
+
+  if (disabledNotes.length) {
+    out = (out ? out + '\n\n' : '') + '⚠️ ' + disabledNotes.join(' ');
+  }
+  if (authNotes.length) {
+    out = (out ? out + '\n\n' : '') + 'Connectez **Google Workspace** dans **Paramètres → Connecteurs** (ou depuis les onglets Mails / Drive) pour consulter ' + authNotes.join(', ') + '.';
+  }
+  if (cardBlocks.length) {
+    out = (out ? out + '\n\n' : '') + cardBlocks.join('\n\n');
+  }
+  return out.trim() || cleanContent;
+};
 
 async function executeEvaAction(action) {
   /* CW_UNIFIED_V2 */

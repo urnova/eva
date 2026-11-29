@@ -702,6 +702,64 @@ function renderMdDom(text, container) {
   }
   if (last < text.length) parts.push({t: 'md', s: text.slice(last)});
   parts.forEach(function(part) {
+    /* ── Cartes persistantes E.V.A (Agenda / Mail / Drive) ── */
+    if (part.t === 'code' && (part.lang === 'eva-agenda' || part.lang === 'eva-mail' || part.lang === 'eva-drive')) {
+      var cardEl = document.createElement('div');
+      cardEl.className = 'eva-agent-card eva-card-' + part.lang.replace('eva-', '');
+      try {
+        var payload = JSON.parse(part.s);
+        var kind = part.lang.replace('eva-', '');
+        var items = kind === 'agenda' ? (payload.events || []) : (kind === 'mail' ? (payload.emails || []) : (payload.files || []));
+        var hdrTitle = payload.title || (kind === 'agenda' ? 'Google Agenda' : kind === 'mail' ? 'Gmail' : 'Google Drive');
+        var hdr = '<div class="eva-agent-card-head">' +
+          '<span class="eva-agent-dot"></span>' +
+          '<span class="eva-agent-title">' + _escMd(hdrTitle) + '</span>' +
+          (payload.account ? '<span class="eva-agent-account">' + _escMd(payload.account) + '</span>' : '') +
+          '<span class="eva-agent-count">' + items.length + ' élément' + (items.length > 1 ? 's' : '') + '</span>' +
+        '</div>';
+        var rows = '';
+        if (!items.length) {
+          rows = '<div class="eva-agent-empty">Aucun élément trouvé pour cette période ou recherche.</div>';
+        } else {
+          rows = items.map(function(it, idx) {
+            var styleAttr = 'style="--eva-idx:' + idx + '"';
+            if (kind === 'agenda') {
+              return '<div class="eva-agent-row" ' + styleAttr + '>' +
+                '<div class="eva-agent-row-main">' +
+                  '<div class="eva-agent-row-title">' + _escMd(it.title || it.summary || '(Sans titre)') + '</div>' +
+                  '<div class="eva-agent-row-sub">' + _escMd(it.when || '') + (it.location ? ' · ' + _escMd(it.location) : '') + '</div>' +
+                '</div>' +
+                (it.link ? '<a class="eva-agent-row-btn" href="' + _escMd(it.link) + '" target="_blank" rel="noopener noreferrer">Ouvrir</a>' : '') +
+              '</div>';
+            }
+            if (kind === 'mail') {
+              var safeId = _escMd(it.id || '').replace(/'/g, '');
+              return '<div class="eva-agent-row eva-agent-row-click" ' + styleAttr + ' onclick="if(window.EVAMail&&window.EVAMail.openMsgById)window.EVAMail.openMsgById(\'' + safeId + '\')">' +
+                '<div class="eva-agent-row-main">' +
+                  '<div class="eva-agent-row-title">' + _escMd(it.subject || '(Sans objet)') + '</div>' +
+                  '<div class="eva-agent-row-meta">' + _escMd(it.from || '') + (it.date ? ' · ' + _escMd(it.date) : '') + '</div>' +
+                  (it.snippet ? '<div class="eva-agent-row-sub">' + _escMd(it.snippet) + '</div>' : '') +
+                '</div>' +
+                '<span class="eva-agent-row-btn">Lire</span>' +
+              '</div>';
+            }
+            return '<div class="eva-agent-row" ' + styleAttr + '>' +
+              '<div class="eva-agent-row-main">' +
+                '<div class="eva-agent-row-title">' + _escMd(it.name || 'Fichier') + '</div>' +
+                '<div class="eva-agent-row-sub">' + _escMd((it.mimeType || '').split('.').pop() || 'Drive') + '</div>' +
+              '</div>' +
+              (it.webViewLink ? '<a class="eva-agent-row-btn" href="' + _escMd(it.webViewLink) + '" target="_blank" rel="noopener noreferrer">Ouvrir</a>' : '') +
+            '</div>';
+          }).join('');
+        }
+        cardEl.innerHTML = hdr + '<div class="eva-agent-card-list">' + rows + '</div>';
+      } catch(e) {
+        cardEl.innerHTML = '<div class="eva-agent-empty">Carte connecteur indisponible</div>';
+      }
+      container.appendChild(cardEl);
+      return;
+    }
+
     /* ── Bloc chart (Chart.js) ── */
     if (part.t === 'code' && part.lang === 'chart') {
       var chartWrap = document.createElement('div');

@@ -6,9 +6,12 @@ function initChatSession() {
   }
   updateProviderLabel(prov);
   updateModelSelectUI();
-  if (window.EVAProviders && typeof window.EVAProviders.preloadLocalModel === 'function') {
+  if ((prov === 'eva' || prov === 'qwen') && window.EVAProviders && typeof window.EVAProviders.preloadLocalModel === 'function') {
     setTimeout(function() {
-      window.EVAProviders.preloadLocalModel(prov, S.config).catch(function() {});
+      var curProv = (S.config && S.config.aiProvider) || prov;
+      if (curProv === 'eva' || curProv === 'qwen') {
+        window.EVAProviders.preloadLocalModel(curProv, S.config).catch(function() {});
+      }
     }, 1200);
   }
 }
@@ -247,7 +250,7 @@ function changeConvModel(modelId) {
   if (!S.conv) S.conv = {};
   S.conv.model = modelId;
   var prov = getActiveProvider();
-  var mk = {eva:'evaModel',puter:'puterModel',openai:'openaiModel',claude:'claudeModel',qwen:'qwenModel'}[prov];
+  var mk = {eva:'evaModel',puter:'puterModel',pollinations:'pollinationsModel',gemini:'geminiModel',openai:'openaiModel',claude:'claudeModel',qwen:'qwenModel'}[prov];
   if (mk) S.config[mk] = modelId;
   if (window.EVAChatHandler) {
     window.EVAChatHandler.initChatHandler(Object.assign({aiProvider:prov},S.config));

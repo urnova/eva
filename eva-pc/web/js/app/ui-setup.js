@@ -348,7 +348,7 @@ window.addEventListener('popstate', function() {
     if (m) m.classList.remove('open');
     var view = p.replace(/^\/chat\//, '') || 'chat';
     if (view === 'agenda') view = 'calendar';
-    var valid = ['notes','calendar','mail','cloudworks','reports','visionRepair','visionAssist'];
+    var valid = ['notes','calendar','mail','drive','cloudworks','reports','visionRepair','visionAssist'];
     setView(valid.indexOf(view) !== -1 ? view : 'chat');
   }
 });
@@ -368,6 +368,7 @@ function setView(name) {
   if (name === 'notes') loadNotes();
   if (name === 'calendar') { loadEvents(); renderCalendar(); }
   if (name === 'mail' && window.EVAMail && window.EVAMail.load) window.EVAMail.load();
+  if (name === 'drive' && window.EVADrive && window.EVADrive.load) window.EVADrive.load();
   if (name === 'cloudworks' && window.loadCloudWorks) loadCloudWorks();
   pushRoute(name === 'chat' ? '/chat' : '/chat/' + name);
 }

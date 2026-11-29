@@ -1241,3 +1241,402 @@ body[data-view="cloudworks"] .eva-panel {
     grid-template-columns: 1fr;
   }
 }
+
+/* ═══ PC CLOUDWORKS SECTIONS, AGENT CARDS, HTML MAIL & DRIVE ═══ */
+.cw-wrap {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 20px 22px 44px;
+  box-sizing: border-box;
+}
+.cw-section {
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  margin-bottom: 14px;
+}
+.cw-section-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 13px 16px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  background: rgba(255, 255, 255, 0.02);
+}
+.cw-section-header.cw-toggle-header {
+  cursor: pointer;
+  user-select: none;
+}
+.cw-section-icon {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background: rgba(0, 212, 255, 0.1);
+  color: #00d4ff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.cw-section-title {
+  font-size: 0.9em;
+  font-weight: 700;
+  color: #f4f4f8;
+  flex: 1;
+  min-width: 0;
+}
+.cw-section-body {
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.cw-chevron {
+  font-size: 0.8em;
+  color: #9a9aa8;
+  transition: transform 0.2s ease;
+}
+.cw-section.collapsed .cw-section-body {
+  display: none;
+}
+.cw-llm-info {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.cw-info-row {
+  background: #131317;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 10px;
+  padding: 9px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.cw-info-label {
+  font-size: 0.7em;
+  color: #8b8d9a;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+.cw-info-value {
+  font-size: 0.83em;
+  font-weight: 600;
+  color: #ededf2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cw-llm-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.cw-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border-radius: 9px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: #202026;
+  color: #ededf2;
+  font-family: inherit;
+  font-size: 0.8em;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.cw-btn:hover { background: #292932; border-color: rgba(255, 255, 255, 0.22); }
+.cw-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.cw-btn-primary {
+  background: linear-gradient(135deg, #00d4ff, #6366f1);
+  border-color: transparent;
+  color: #061018;
+  font-weight: 700;
+}
+.cw-btn-primary:hover { filter: brightness(1.08); }
+.cw-btn-warning {
+  background: rgba(245, 158, 11, 0.12);
+  border-color: rgba(245, 158, 11, 0.35);
+  color: #fbbf24;
+}
+.cw-btn-danger {
+  background: rgba(248, 113, 113, 0.1);
+  border-color: rgba(248, 113, 113, 0.3);
+  color: #fca5a5;
+}
+.cw-btn-full { width: 100%; }
+.cw-agentic-box {
+  background: #131317;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 12px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+.cw-agentic-label {
+  font-size: 0.78em;
+  font-weight: 600;
+  color: #cbd5e1;
+}
+.cw-agentic-box .cw-textarea {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 62px;
+  resize: vertical;
+}
+.cw-stat-badges {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.cw-stat-badge {
+  font-size: 0.72em;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: #131317;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  color: #cbd5e1;
+  font-weight: 600;
+}
+.cw-badge-online {
+  color: #4ade80;
+  border-color: rgba(74, 222, 128, 0.3);
+  background: rgba(74, 222, 128, 0.08);
+}
+
+/* ── Connector inline MCP & Codemod config drawer ── */
+.conn-subpanel {
+  background: #131317;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 10px;
+  padding: 10px 12px;
+}
+
+/* ── HTML Mail iframe & AI Agent Summary ── */
+.mail-iframe-wrap {
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: #ffffff;
+}
+.mail-html-frame {
+  width: 100%;
+  min-height: 260px;
+  border: none;
+  display: block;
+  background: #ffffff;
+}
+.mail-text-link {
+  color: #38bdf8;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  word-break: break-all;
+}
+@keyframes evaCardIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes evaRowIn {
+  from { opacity: 0; transform: translateX(-6px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+@keyframes evaPulseDot {
+  0%, 100% { transform: scale(1); opacity: 0.85; }
+  50% { transform: scale(1.35); opacity: 1; }
+}
+.mail-ai-card {
+  background: linear-gradient(180deg, rgba(0, 212, 255, 0.08) 0%, rgba(24, 24, 28, 0.96) 100%);
+  border: 1px solid rgba(0, 212, 255, 0.28);
+  border-radius: 12px;
+  padding: 12px 14px;
+  animation: evaCardIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.mail-ai-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.8em;
+  font-weight: 700;
+  color: #e2e8f0;
+  margin-bottom: 8px;
+}
+.mail-ai-pulse {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #00d4ff;
+  animation: evaPulseDot 1.6s ease-in-out infinite;
+}
+.mail-ai-body {
+  font-size: 0.83em;
+  line-height: 1.6;
+  color: #e4e4ec;
+}
+.mail-ai-skeleton {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+.mail-ai-skeleton span {
+  height: 8px;
+  flex: 1;
+  border-radius: 999px;
+  background: rgba(0, 212, 255, 0.22);
+  animation: evaPulseDot 1.2s ease-in-out infinite;
+}
+
+/* ── Google Drive View (#viewDrive) ── */
+.drive-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 10px;
+}
+.drive-file-card {
+  background: #18181c;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 12px;
+  padding: 12px 14px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  animation: evaCardIn 0.24s ease both;
+}
+.drive-file-badge {
+  font-size: 0.68em;
+  font-weight: 700;
+  padding: 4px 8px;
+  border-radius: 7px;
+  background: rgba(0, 212, 255, 0.1);
+  color: #00d4ff;
+  border: 1px solid rgba(0, 212, 255, 0.25);
+  flex-shrink: 0;
+}
+.drive-file-name {
+  font-size: 0.84em;
+  font-weight: 600;
+  color: #f3f4f8;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.drive-file-meta {
+  font-size: 0.72em;
+  color: #8f919e;
+  margin-top: 2px;
+}
+.drive-file-actions {
+  display: flex;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+/* ── Persistent Chat Agent Cards (```eva-agenda / ```eva-mail / ```eva-drive) ── */
+.eva-agent-card {
+  margin: 10px 0 4px;
+  background: #141418;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 13px;
+  overflow: hidden;
+  animation: evaCardIn 0.3s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.eva-agent-card-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  background: rgba(255, 255, 255, 0.03);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  flex-wrap: wrap;
+}
+.eva-agent-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #00d4ff;
+  animation: evaPulseDot 2s ease-in-out infinite;
+}
+.eva-card-mail .eva-agent-dot { background: #38bdf8; }
+.eva-card-agenda .eva-agent-dot { background: #4ade80; }
+.eva-card-drive .eva-agent-dot { background: #facc15; }
+.eva-agent-title {
+  font-size: 0.84em;
+  font-weight: 700;
+  color: #f4f4f8;
+}
+.eva-agent-account {
+  font-size: 0.72em;
+  color: #9a9aa8;
+}
+.eva-agent-count {
+  margin-left: auto;
+  font-size: 0.72em;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  color: #cbd5e1;
+}
+.eva-agent-card-list {
+  display: flex;
+  flex-direction: column;
+}
+.eva-agent-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+  animation: evaRowIn 0.25s ease both;
+  animation-delay: calc(var(--eva-idx, 0) * 45ms);
+}
+.eva-agent-row:last-child { border-bottom: none; }
+.eva-agent-row-click { cursor: pointer; transition: background 0.15s ease; }
+.eva-agent-row-click:hover { background: rgba(0, 212, 255, 0.06); }
+.eva-agent-row-main { flex: 1; min-width: 0; }
+.eva-agent-row-title {
+  font-size: 0.84em;
+  font-weight: 600;
+  color: #f3f4f8;
+}
+.eva-agent-row-meta {
+  font-size: 0.72em;
+  color: #38bdf8;
+  margin-top: 2px;
+}
+.eva-agent-row-sub {
+  font-size: 0.75em;
+  color: #9a9aa8;
+  margin-top: 2px;
+}
+.eva-agent-row-btn {
+  padding: 4px 10px;
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: #e4e4ec;
+  font-size: 0.73em;
+  font-weight: 600;
+  text-decoration: none;
+  flex-shrink: 0;
+}
+.eva-agent-empty {
+  padding: 14px;
+  font-size: 0.8em;
+  color: #9a9aa8;
+}
+@media (max-width: 640px) {
+  .cw-wrap { padding: 12px 12px 32px !important; }
+  .cw-llm-info { grid-template-columns: 1fr; }
+  .cw-quick-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .drive-grid { grid-template-columns: 1fr; }
+  .drive-file-card { flex-wrap: wrap; }
+  .drive-file-actions { width: 100%; justify-content: flex-end; }
+  .eva-agent-row { flex-wrap: wrap; }
+  .mail-reader { padding: 14px; }
+  .mail-grid { grid-template-columns: 1fr; }
+}
