@@ -375,6 +375,7 @@ async function handleRegister(e) {
   var btn = document.getElementById('registerBtn');
   btn.disabled = true; btn.textContent = 'Création...';
   try {
+    await auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL);
     var result = await auth.createUserWithEmailAndPassword(email, password);
     await result.user.updateProfile({ displayName: name });
     await db.collection('users').doc(result.user.uid).set({
@@ -392,6 +393,7 @@ async function handleRegister(e) {
 async function handleGoogle() {
   clearMsg();
   try {
+    await auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL);
     var provider = new firebase.auth.GoogleAuthProvider();
     provider.setCustomParameters({ prompt: 'select_account' });
     var result = await auth.signInWithPopup(provider);

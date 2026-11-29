@@ -10,6 +10,20 @@
   var _analyser = null;
   var _micStream = null;
   var _rafId = null;
+  var _silenceTimer = null;
+  var _turnCommitted = false;
+  var _lastHeardText = '';
+
+  /* ── Gemini Live WebSocket (audio bidirectionnel temps réel) ── */
+  var _geminiWs = null;
+  var _geminiMode = false;
+  var _geminiReady = false;
+  var _geminiMicProc = null;
+  var _geminiPlayCtx = null;
+  var _geminiPlayTime = 0;
+  var _geminiQueuedSources = [];
+  var _geminiModels = ['models/gemini-2.5-flash-native-audio-preview-09-2025', 'models/gemini-2.0-flash-live-001'];
+  var _geminiModelIdx = 0;
 
   var SVG_MIC = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>';
   var SVG_MIC_OFF = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><line x1="2" y1="2" x2="22" y2="22"/><path d="M18.89 13.23A7.12 7.12 0 0 0 19 12v-2"/><path d="M5 10v2a7 7 0 0 0 12 5"/><path d="M15 9.34V5a3 3 0 0 0-5.68-1.33"/><path d="M9 9v3a3 3 0 0 0 5.12 2.12"/><line x1="12" y1="19" x2="12" y2="22"/></svg>';
@@ -79,7 +93,10 @@
     ov.innerHTML =
       '<div class="eva-live-bg-glow"></div>' +
       '<div class="eva-live-hdr">' +
-        '<div class="eva-live-pill"><span class="eva-live-dot"></span><span id="evaLiveStateLabel">Écoute active</span></div>' +
+        '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">' +
+          '<div class="eva-live-pill"><span class="eva-live-dot"></span><span id="evaLiveStateLabel">Écoute active</span></div>' +
+          '<button type="button" class="eva-live-pill" id="evaLiveEngineBtn" style="display:none;cursor:pointer;text-transform:none;letter-spacing:0.01em;font-weight:600;color:#67e8f9;border-color:rgba(0,212,255,0.28);" title="Basculer entre Gemini Live (audio natif) et Live E.V.A">Gemini Live</button>' +
+        '</div>' +
         '<button type="button" class="eva-live-close-x" id="evaLiveCloseX" title="Quitter Live" aria-label="Quitter">' + SVG_CLOSE + '</button>' +
       '</div>' +
       '<div class="eva-live-stage">' +
@@ -116,15 +133,21 @@
       _muteMic = !_muteMic;
       this.classList.toggle('muted', _muteMic);
       this.innerHTML = (_muteMic ? SVG_MIC_OFF : SVG_MIC) + '<span>' + (_muteMic ? 'Micro coupé' : 'Micro actif') + '</span>';
-      if (_muteMic && w.EVASTS) w.EVASTS.stopListening();
       if (_muteMic) {
+        if (_silenceTimer) { clearTimeout(_silenceTimer); _silenceTimer = null; }
+        if (w.EVASTS) w.EVASTS.stopListening();
         _setLiveState('muted', 'Micro en pause');
       } else {
-        _setLiveState('listening', 'Écoute active');
-        if (!_busy) _listenNextTurn();
+        _setLiveState('listening', _geminiMode && _geminiReady ? 'Gemini Live · Écoute' : 'Écoute active');
+        if (!_geminiMode && !_busy) _listenNextTurn();
       }
     };
     ov.querySelector('#evaLiveSkipBtn').onclick = function() {
+      if (_geminiMode && _geminiWs && _geminiReady) {
+        _flushGeminiAudioQueue();
+        _setLiveState('listening', 'Gemini Live · À vous');
+        return;
+      }
       if (w.EVATTS && w.EVATTS.stopTTS) w.EVATTS.stopTTS();
       if (w.EVATTS && w.EVATTS.stopAll) w.EVATTS.stopAll();
       _busy = false;
@@ -133,12 +156,37 @@
         _listenNextTurn();
       }
     };
+    var engBtn = ov.querySelector('#evaLiveEngineBtn');
+    if (engBtn) {
+      engBtn.onclick = function() {
+        var nextGemini = !_geminiMode;
+        _closeGeminiLiveWs();
+        _geminiMode = nextGemini;
+        _updateEngineBadge();
+        if (_geminiMode) {
+          if (_silenceTimer) { clearTimeout(_silenceTimer); _silenceTimer = null; }
+          if (w.EVASTS) try { w.EVASTS.stopListening(); } catch(_) {}
+          _startGeminiLiveSession();
+        } else {
+          _listenNextTurn();
+        }
+      };
+    }
     ov.querySelector('#evaLiveQuickForm').onsubmit = function(ev) {
       ev.preventDefault();
       var inp = document.getElementById('evaLiveInput');
       var val = inp ? inp.value.trim() : '';
       if (!val || _busy) return;
       inp.value = '';
+      if (_geminiMode && _geminiWs && _geminiWs.readyState === 1 && _geminiReady) {
+        _setLiveState('thinking', 'Gemini Live', val, '');
+        _geminiWs.send(JSON.stringify({
+          clientContent: { turns: [{ role: 'user', parts: [{ text: val }] }], turnComplete: true }
+        }));
+        return;
+      }
+      if (_silenceTimer) { clearTimeout(_silenceTimer); _silenceTimer = null; }
+      _turnCommitted = true;
       if (w.EVASTS) try { w.EVASTS.stopListening(); } catch(_) {}
       if (w.EVATTS && w.EVATTS.stopTTS) try { w.EVATTS.stopTTS(); } catch(_) {}
       if (w.EVATTS && w.EVATTS.stopAll) try { w.EVATTS.stopAll(); } catch(_) {}
@@ -317,30 +365,272 @@
     } catch (_) {}
   }
 
+  function _buildLiveEvaSystemPrompt() {
+    var base = '';
+    if (typeof w.getDynamicSysPrompt === 'function') {
+      try { base = w.getDynamicSysPrompt(''); } catch(_) {}
+    }
+    if (!base && typeof w.SYS === 'string') base = w.SYS;
+    var nick = (w.S && w.S.profile && (w.S.profile.nickname || w.S.profile.displayName))
+      ? (w.S.profile.nickname || w.S.profile.displayName).split(' ')[0] : '';
+    var now = new Date();
+    var voiceRules = '\n\n[MODE LIVE VOCAL ACTIF]\n' +
+      'Tu es E.V.A (Evolutionary Virtual Assistant), créée par Enzo (Astral Technologie). Tu n\'es jamais Gemini ni ChatGPT.\n' +
+      (nick ? 'Tu parles en direct à ' + nick + '.\n' : '') +
+      'Date : ' + now.toLocaleDateString('fr-FR', { weekday:'long', day:'numeric', month:'long', year:'numeric' }) +
+      ' · Heure : ' + now.getHours().toString().padStart(2,'0') + ':' + now.getMinutes().toString().padStart(2,'0') + '.\n' +
+      'Réponds en français naturel, chaleureux et fluide adapté à la voix (1 à 4 phrases directes, zéro markdown, zéro liste à puces, zéro balise technique).';
+    return (base ? base + voiceRules : voiceRules.trim());
+  }
+
+  function _updateEngineBadge() {
+    var btn = document.getElementById('evaLiveEngineBtn');
+    if (!btn) return;
+    var cfg = (w.S && w.S.config) || {};
+    var hasGem = cfg.aiProvider === 'gemini' && !!(cfg.geminiApiKey && cfg.geminiApiKey.trim());
+    if (!hasGem) {
+      btn.style.display = 'none';
+      return;
+    }
+    btn.style.display = 'inline-flex';
+    btn.textContent = _geminiMode ? 'Gemini Live · Audio natif' : 'Live E.V.A (STT+TTS)';
+    btn.style.color = _geminiMode ? '#34d399' : '#67e8f9';
+    btn.style.borderColor = _geminiMode ? 'rgba(52,211,153,0.35)' : 'rgba(0,212,255,0.28)';
+  }
+
+  function _flushGeminiAudioQueue() {
+    while (_geminiQueuedSources.length) {
+      var s = _geminiQueuedSources.pop();
+      try { s.stop(); } catch(_) {}
+    }
+    if (_geminiPlayCtx) {
+      _geminiPlayTime = _geminiPlayCtx.currentTime;
+    }
+  }
+
+  function _playGeminiPcm24k(b64) {
+    try {
+      var bin = atob(b64);
+      var bytes = new Uint8Array(bin.length);
+      for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      var int16 = new Int16Array(bytes.buffer);
+      if (!int16.length) return;
+      var Ctx = w.AudioContext || w.webkitAudioContext;
+      if (!Ctx) return;
+      if (!_geminiPlayCtx || _geminiPlayCtx.state === 'closed') {
+        _geminiPlayCtx = new Ctx({ sampleRate: 24000 });
+        _geminiPlayTime = _geminiPlayCtx.currentTime;
+      }
+      if (_geminiPlayCtx.state === 'suspended') _geminiPlayCtx.resume().catch(function(){});
+      var float32 = new Float32Array(int16.length);
+      for (var j = 0; j < int16.length; j++) float32[j] = int16[j] / 32768;
+      var buf = _geminiPlayCtx.createBuffer(1, float32.length, 24000);
+      buf.getChannelData(0).set(float32);
+      var src = _geminiPlayCtx.createBufferSource();
+      src.buffer = buf;
+      src.connect(_geminiPlayCtx.destination);
+      var startAt = Math.max(_geminiPlayCtx.currentTime + 0.02, _geminiPlayTime);
+      src.start(startAt);
+      _geminiPlayTime = startAt + buf.duration;
+      _geminiQueuedSources.push(src);
+      _setLiveState('speaking', 'Gemini Live · EVA parle');
+      src.onended = function() {
+        var idx = _geminiQueuedSources.indexOf(src);
+        if (idx !== -1) _geminiQueuedSources.splice(idx, 1);
+        if (!_geminiQueuedSources.length && _active && _geminiMode && !_muteMic) {
+          _setLiveState('listening', 'Gemini Live · Écoute');
+        }
+      };
+    } catch(e) { console.warn('[GeminiLive] playback err:', e); }
+  }
+
+  function _arrayBufToBase64(buf) {
+    var bytes = new Uint8Array(buf);
+    var bin = '';
+    for (var i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    return btoa(bin);
+  }
+
+  function _closeGeminiLiveWs() {
+    _geminiReady = false;
+    if (_geminiMicProc) {
+      try { _geminiMicProc.disconnect(); } catch(_) {}
+      _geminiMicProc = null;
+    }
+    _flushGeminiAudioQueue();
+    if (_geminiPlayCtx) {
+      try { _geminiPlayCtx.close(); } catch(_) {}
+      _geminiPlayCtx = null;
+    }
+    if (_geminiWs) {
+      try { _geminiWs.onclose = null; _geminiWs.onerror = null; _geminiWs.close(); } catch(_) {}
+      _geminiWs = null;
+    }
+  }
+
+  function _fallbackToNativeLive(reason) {
+    _closeGeminiLiveWs();
+    _geminiMode = false;
+    _updateEngineBadge();
+    if (!_active) return;
+    if (reason && w.toast) w.toast('Gemini Live : ' + reason + ' — mode Live E.V.A activé', 'info');
+    if (!_muteMic) _listenNextTurn();
+  }
+
+  function _startGeminiLiveSession() {
+    var cfg = (w.S && w.S.config) || {};
+    var key = (cfg.geminiApiKey || '').trim();
+    if (!key) { _fallbackToNativeLive('clé API manquante'); return; }
+    if (_geminiModelIdx >= _geminiModels.length) _geminiModelIdx = 0;
+    var modelName = _geminiModels[_geminiModelIdx];
+    _geminiReady = false;
+    _setLiveState('thinking', 'Connexion Gemini Live...', 'Initialisation de la session audio E.V.A...', '');
+
+    try {
+      var url = 'wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=' + encodeURIComponent(key);
+      var ws = new WebSocket(url);
+      _geminiWs = ws;
+      var setupAcked = false;
+
+      ws.onopen = function() {
+        if (!_active || _geminiWs !== ws) return;
+        ws.send(JSON.stringify({
+          setup: {
+            model: modelName,
+            generationConfig: {
+              responseModalities: ['AUDIO'],
+              speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: cfg.geminiTtsVoice || 'Aoede' } } }
+            },
+            systemInstruction: {
+              parts: [{ text: _buildLiveEvaSystemPrompt() }]
+            }
+          }
+        }));
+      };
+
+      ws.onmessage = async function(evt) {
+        if (!_active || _geminiWs !== ws) return;
+        try {
+          var txt = (typeof evt.data === 'string') ? evt.data : await evt.data.text();
+          var msg = JSON.parse(txt);
+          if (msg.setupComplete !== undefined) {
+            setupAcked = true;
+            _geminiReady = true;
+            _setLiveState('listening', 'Gemini Live · Écoute', 'Parlez naturellement à E.V.A...', '');
+            // Démarrer flux micro 16kHz PCM vers Gemini Live
+            if (_micStream && _audioCtx) {
+              try {
+                var src = _audioCtx.createMediaStreamSource(_micStream);
+                var proc = _audioCtx.createScriptProcessor(4096, 1, 1);
+                var inRate = _audioCtx.sampleRate || 48000;
+                proc.onaudioprocess = function(e) {
+                  if (!_active || !_geminiMode || !_geminiReady || _muteMic || ws.readyState !== 1) return;
+                  var input = e.inputBuffer.getChannelData(0);
+                  var ratio = inRate / 16000;
+                  var outLen = Math.max(1, Math.floor(input.length / ratio));
+                  var pcm16 = new Int16Array(outLen);
+                  for (var k = 0; k < outLen; k++) {
+                    var s = Math.max(-1, Math.min(1, input[Math.floor(k * ratio)] || 0));
+                    pcm16[k] = s < 0 ? s * 32768 : s * 32767;
+                  }
+                  ws.send(JSON.stringify({
+                    realtimeInput: {
+                      mediaChunks: [{ mimeType: 'audio/pcm;rate=16000', data: _arrayBufToBase64(pcm16.buffer) }]
+                    }
+                  }));
+                };
+                src.connect(proc);
+                proc.connect(_audioCtx.destination);
+                _geminiMicProc = proc;
+              } catch(_) {}
+            }
+            return;
+          }
+          if (msg.serverContent) {
+            if (msg.serverContent.interrupted) {
+              _flushGeminiAudioQueue();
+              _setLiveState('listening', 'Gemini Live · Écoute');
+            }
+            var turn = msg.serverContent.modelTurn;
+            if (turn && Array.isArray(turn.parts)) {
+              turn.parts.forEach(function(part) {
+                if (part.inlineData && part.inlineData.data && String(part.inlineData.mimeType || '').indexOf('audio/pcm') !== -1) {
+                  _playGeminiPcm24k(part.inlineData.data);
+                }
+                if (part.text) {
+                  _setLiveState('speaking', 'Gemini Live', undefined, part.text);
+                }
+              });
+            }
+            if (msg.serverContent.outputTranscription && msg.serverContent.outputTranscription.text) {
+              _setLiveState('speaking', 'Gemini Live', undefined, msg.serverContent.outputTranscription.text);
+            }
+            if (msg.serverContent.turnComplete && !_geminiQueuedSources.length && !_muteMic) {
+              _setLiveState('listening', 'Gemini Live · Écoute');
+            }
+          }
+        } catch(_) {}
+      };
+
+      ws.onerror = function() {
+        if (!_active || _geminiWs !== ws) return;
+        _fallbackToNativeLive('WebSocket bloqué');
+      };
+      ws.onclose = function(ev) {
+        if (!_active || _geminiWs !== ws) return;
+        if (!setupAcked && _geminiModelIdx + 1 < _geminiModels.length) {
+          _geminiModelIdx++;
+          _closeGeminiLiveWs();
+          _startGeminiLiveSession();
+          return;
+        }
+        _fallbackToNativeLive((ev && ev.reason) || 'session fermée');
+      };
+    } catch(e) {
+      _fallbackToNativeLive(e.message || 'erreur');
+    }
+  }
+
+  function _commitLiveText(rawTxt) {
+    if (_turnCommitted || _busy || !_active) return;
+    var txt = String(rawTxt || '').trim();
+    if (!txt) return;
+    _turnCommitted = true;
+    if (_silenceTimer) { clearTimeout(_silenceTimer); _silenceTimer = null; }
+    if (w.EVASTS) try { w.EVASTS.stopListening(); } catch(_) {}
+    _processLiveUtterance(txt);
+  }
+
   function _listenNextTurn() {
-    if (!_active || _muteMic || _busy || !w.EVASTS) return;
+    if (!_active || _muteMic || _busy || _geminiMode || !w.EVASTS) return;
+    _turnCommitted = false;
+    _lastHeardText = '';
+    if (_silenceTimer) { clearTimeout(_silenceTimer); _silenceTimer = null; }
     _setLiveState('listening', 'Écoute active');
     try {
       w.EVASTS.startListening(
-        function(partial) {
-          if (partial) _setLiveState('listening', 'Vous parlez', partial);
-        },
-        function(finalText) {
-          if (!_active || _muteMic) return;
-          var txt = (finalText || '').trim();
-          if (!txt) {
-            setTimeout(_listenNextTurn, 250);
-            return;
+        function(text, isFinal) {
+          if (!_active || _muteMic || _busy || _turnCommitted) return;
+          var clean = String(text || '').trim();
+          if (!clean) return;
+          _lastHeardText = clean;
+          _setLiveState('listening', 'Vous parlez', clean);
+          if (_silenceTimer) clearTimeout(_silenceTimer);
+          if (isFinal) {
+            _commitLiveText(clean);
+          } else {
+            _silenceTimer = setTimeout(function() {
+              if (!_turnCommitted && _lastHeardText) _commitLiveText(_lastHeardText);
+            }, 1350);
           }
-          if (w.EVASTS) try { w.EVASTS.stopListening(); } catch(_) {}
-          _processLiveUtterance(txt);
         },
-        function(err) {
-          if (!_active || _muteMic) return;
-          var msg = err && err.message ? err.message : 'Micro indisponible — utilisez la saisie texte';
-          _setLiveState('muted', msg);
+        function(finalFromStop) {
+          if (!_active || _muteMic || _busy || _turnCommitted) return;
+          var txt = String(finalFromStop || _lastHeardText || '').trim();
+          if (txt) _commitLiveText(txt);
+          else setTimeout(_listenNextTurn, 250);
         },
-        { continuous: false, silent: true }
+        { force: true }
       );
     } catch (_) {
       _setLiveState('muted', 'Reconnaissance vocale indisponible');
@@ -355,8 +645,15 @@
       await _ensureLiveVoiceConversation();
       var reply = '';
       if (w.EVAChatHandler && typeof w.EVAChatHandler.sendMessage === 'function') {
-        var r = await w.EVAChatHandler.sendMessage(text, { voice: true });
-        reply = (r && (r.content || r.reply || r.text)) || (typeof r === 'string' ? r : '');
+        var origSys = w.EVA_SYSTEM_PROMPT;
+        w.EVA_SYSTEM_PROMPT = _buildLiveEvaSystemPrompt();
+        try {
+          var r = await w.EVAChatHandler.sendMessage(text, { voice: true, systemPrompt: w.EVA_SYSTEM_PROMPT });
+          reply = (r && (r.content || r.reply || r.text)) || (typeof r === 'string' ? r : '');
+          if (r && r.success === false && r.error) reply = r.error;
+        } finally {
+          w.EVA_SYSTEM_PROMPT = origSys;
+        }
       }
       if (!reply && w.sendMessage) {
         var inp = document.getElementById('msgInput');
@@ -365,7 +662,17 @@
           await w.sendMessage();
         }
       }
-      if (!reply) reply = 'Message reçu.';
+      if (reply && typeof w.parseEvaActions === 'function') {
+        try { reply = w.parseEvaActions(reply, { collectConnectorActions: false }); } catch(_) {}
+      }
+      reply = String(reply || '')
+        .replace(/\[ACTION:[\s\S]*?\]/g, '')
+        .replace(/\[SUGGESTIONS:[\s\S]*?\]/g, '')
+        .trim();
+      if (!reply) reply = 'Je t\'écoute.';
+      if (typeof w.saveConvMsg === 'function') {
+        try { w.saveConvMsg(text, reply); } catch(_) {}
+      }
       _setLiveState('speaking', 'EVA parle', text, reply);
 
       if (w.EVATTS && typeof w.EVATTS.speakTextStreaming === 'function') {
@@ -376,7 +683,7 @@
           var timer = setInterval(function() {
             var speaking = !!(w.EVATTS && w.EVATTS.isSpeaking && w.EVATTS.isSpeaking());
             if (speaking) sawSpeaking = true;
-            var timedOutNoStart = !sawSpeaking && (Date.now() - start > 2400);
+            var timedOutNoStart = !sawSpeaking && (Date.now() - start > 3000);
             if (!_active || (sawSpeaking && !speaking) || timedOutNoStart || Date.now() - start > 45000) {
               clearInterval(timer);
               resolve();
@@ -389,7 +696,7 @@
       await new Promise(function(r) { setTimeout(r, 1400); });
     }
     _busy = false;
-    if (_active && !_muteMic) _listenNextTurn();
+    if (_active && !_muteMic && !_geminiMode) _listenNextTurn();
   }
 
   async function openLiveMode() {
@@ -398,12 +705,24 @@
     _muteMic = false;
     _busy = false;
     _liveConvCreated = false;
+    _turnCommitted = false;
+    _lastHeardText = '';
+    _geminiModelIdx = 0;
+    var cfg = (w.S && w.S.config) || {};
+    _geminiMode = !!(cfg.aiProvider === 'gemini' && cfg.geminiApiKey && cfg.geminiApiKey.trim());
+    _updateEngineBadge();
     ov.classList.add('open');
     var mb = document.getElementById('evaLiveMuteBtn');
     if (mb) { mb.classList.remove('muted'); mb.innerHTML = SVG_MIC + '<span>Micro actif</span>'; }
     _setLiveState('listening', 'Initialisation micro', 'Parlez naturellement ou saisissez un message ci-dessous.', '');
     await _initMicAnalyser();
     _startAudioVisualizer();
+
+    if (_geminiMode) {
+      if (w.EVASTS) { try { await w.EVASTS.requestMicPermission(); } catch(_) {} }
+      _startGeminiLiveSession();
+      return;
+    }
 
     if (!w.EVASTS) {
       _setLiveState('muted', 'Saisie vocale indisponible — utilisez le champ texte');
@@ -424,6 +743,9 @@
   function closeLiveMode() {
     _active = false;
     _busy = false;
+    _turnCommitted = false;
+    if (_silenceTimer) { clearTimeout(_silenceTimer); _silenceTimer = null; }
+    _closeGeminiLiveWs();
     if (w.EVASTS) try { w.EVASTS.stopListening(); } catch(_) {}
     if (w.EVATTS && w.EVATTS.stopTTS) try { w.EVATTS.stopTTS(); } catch(_) {}
     if (w.EVATTS && w.EVATTS.stopAll) try { w.EVATTS.stopAll(); } catch(_) {}

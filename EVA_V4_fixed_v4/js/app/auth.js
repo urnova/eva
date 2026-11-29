@@ -32,44 +32,21 @@ function initAuth() {
       device: devType,
       browser: browserName,
       os: osName,
+      revoke: false,
       lastSeen: window.timestamp ? window.timestamp() : new Date(),
       connectedAt: window.timestamp ? window.timestamp() : new Date(),
       online: true
-    }, { merge: true });
-    
-    // Keep alive every 5 minutes
-    setInterval(function() {
-      if (S.user) {
-        db.collection('users').doc(S.user.uid).collection('sessions').doc(S.sessionId).update({
-          lastSeen: window.timestamp ? window.timestamp() : new Date(),
-          online: true
-        }).catch(function(){});
-      }
-    }, 300000);
-    
-    window.addEventListener('beforeunload', function() {
-      if (S.user && S.sessionId) {
-        db.collection('users').doc(S.user.uid).collection('sessions').doc(S.sessionId).update({
-          online: false,
-          lastSeen: window.timestamp ? window.timestamp() : new Date()
-        }).catch(function(){});
-      }
-    });
-
-    // Écouter si la session a été révoquée
-    db.collection('users').doc(user.uid).collection('sessions').doc(S.sessionId).onSnapshot(function(doc) {
-      if (doc.exists && doc.data().revoke === true) {
-        auth.signOut().then(function() {
-          localStorage.removeItem('eva_session_id');
-          window.location.reload();
-        });
-      } else if (!doc.exists) {
-        auth.signOut().then(function() {
-          localStorage.removeItem('eva_session_id');
-          window.location.reload();
-        });
-      }
-    });
+    }, { merge: true }).then(function() {
+      // Écouter uniquement une révocation explicite (jamais sur un snapshot !doc.exists transitoire)
+      db.collection('users').doc(user.uid).collection('sessions').doc(S.sessionId).onSnapshot(function(doc) {
+        if (doc.exists && doc.data() && doc.data().revoke === true) {
+          auth.signOut().then(function() {
+            localStorage.removeItem('eva_session_id');
+            window.location.href = '/login';
+          });
+        }
+      });
+    }).catch(function() {});
 
     var _chatInitStarted = false;
     var _startChatOnce = function() {

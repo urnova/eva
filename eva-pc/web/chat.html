@@ -128,7 +128,7 @@
         <svg viewBox="0 0 24 24"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/></svg>
         Notes
       </div>
-      <div class="nav-item" data-view="calendar">
+      <div class="nav-item" data-view="calendar" id="navCalendar">
         <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
         Agenda
       </div>
@@ -416,7 +416,7 @@
         <div id="imagePreviewBar" style="display:none;flex-wrap:wrap;gap:6px;padding:4px 0;"></div>
         <div id="docPreviewBar" style="display:none;flex-wrap:wrap;gap:6px;padding:4px 0;"></div>
         <div class="input-box d2-input-pill">
-          <textarea id="msgInput" autocomplete="off" autocorrect="off" autocapitalize="sentences" spellcheck="true" data-lpignore="true" data-1p-ignore placeholder="Message à Eva... (Entrée pour envoyer, glissez un fichier)" rows="1"></textarea>
+          <textarea id="msgInput" autocomplete="off" autocorrect="off" autocapitalize="sentences" spellcheck="true" data-lpignore="true" data-1p-ignore placeholder="Message à Eva..." rows="1"></textarea>
           <div class="input-toolbar">
             <div class="input-tools-left">
               <button class="input-btn" id="attachBtn" title="Joindre une image ou un document (PDF, Word, Excel, PowerPoint, CSV, TXT)">
@@ -424,7 +424,7 @@
               </button>
               <div class="tone-select-wrap" id="toneSelectWrap">
                 <button class="tone-select-btn" id="toneSelectBtn" onclick="toggleToneMenu(event)" aria-haspopup="true" aria-expanded="false">
-                  <span class="tone-select-icon" id="toneSelectIcon"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/></svg></span>
+                  <span class="tone-select-icon" id="toneSelectIcon">😊</span>
                   <span class="tone-select-label" id="toneSelectLabel">Normal</span>
                   <svg class="tone-select-chevron" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><polyline points="6 9 12 15 18 9"/></svg>
                 </button>

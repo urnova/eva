@@ -1036,23 +1036,20 @@ function renderCalendar() {
 function _updateCalGoogleBtn() {
   var btn = document.getElementById('calGoogleSyncBtn');
   var sel = document.getElementById('calAccountSelect');
+  if (sel) sel.style.display = 'none';
   var st = (window.EVAConnectors && window.EVAConnectors.loadState) ? window.EVAConnectors.loadState() : null;
   var accs = (st && st.googleAccounts) || [];
-  var tok = window.EVAConnectors && window.EVAConnectors.getGoogleToken && window.EVAConnectors.getGoogleToken();
+  var activeToks = (window.EVAConnectors && window.EVAConnectors.getActiveTokensForSection) ? window.EVAConnectors.getActiveTokensForSection('calendar') : [];
 
-  if (sel) {
-    if (accs.length > 0) {
-      sel.style.display = 'inline-block';
-      sel.innerHTML = accs.map(function(a) {
-        return '<option value="' + esc(a.email) + '"' + (tok && a.email === tok.email ? ' selected' : '') + '>' + esc(a.email) + (a.isPrimary ? ' (Principal)' : '') + '</option>';
-      }).join('');
-    } else {
-      sel.style.display = 'none';
-    }
-  }
   if (!btn) return;
-  if (tok) {
-    btn.textContent = 'Synchroniser Google';
+  if (st && st.calendar && st.calendar.mode !== 'native') {
+    btn.textContent = st.calendar.mode === 'mcp' ? 'Mode MCP' : (st.calendar.mode === 'codemod' ? 'Code Mode' : 'Désactivé');
+    btn.className = 'btn btn-secondary cal-gws-btn';
+    btn.onclick = function() { if (window.openSettings) openSettings('connectors'); };
+    return;
+  }
+  if (activeToks.length) {
+    btn.textContent = '↻ Synchroniser';
     btn.className = 'btn btn-secondary cal-gws-btn connected';
     btn.onclick = function() { loadEvents(); if (window.toast) toast('Agenda synchronisé', 'success'); };
   } else if (accs.length > 0) {
@@ -1060,13 +1057,13 @@ function _updateCalGoogleBtn() {
     btn.className = 'btn btn-secondary cal-gws-btn';
     btn.onclick = async function() {
       if (window.EVAConnectors && window.EVAConnectors.connectGoogleWorkspace) {
-        var pref = accs.find(function(a) { return a.email === (st && st.activeGoogleEmail); }) || accs[0];
+        var pref = accs.find(function(a) { return a.isPrimary; }) || accs[0];
         var ok = await window.EVAConnectors.connectGoogleWorkspace({ loginHint: pref.email, isPrimary: !!pref.isPrimary, secondary: !pref.isPrimary });
         if (ok) loadEvents();
       }
     };
   } else {
-    btn.textContent = 'Connecter Google Agenda';
+    btn.textContent = 'Connecter Google';
     btn.className = 'btn btn-secondary cal-gws-btn';
     btn.onclick = async function() {
       if (window.EVAConnectors && window.EVAConnectors.connectGoogleWorkspace) {
@@ -1086,9 +1083,45 @@ window._calSwitchAccount = async function(email) {
   loadEvents();
 };
 
+function _renderCalAccountsStrip(st) {
+  var bento = document.querySelector('#viewCalendar .cal-bento');
+  if (!bento || !bento.parentNode) return;
+  var bar = document.getElementById('calAccountsBar');
+  if (!bar) {
+    bar = document.createElement('div');
+    bar.id = 'calAccountsBar';
+    bento.parentNode.insertBefore(bar, bento);
+  }
+  var calMode = (st && st.calendar && st.calendar.mode) || 'native';
+  if (calMode === 'mcp' || calMode === 'codemod') {
+    var conf = st.calendar || {};
+    var isMcp = calMode === 'mcp';
+    var ep = isMcp ? (conf.mcpUrl || '') : (conf.codemodEndpoint || '');
+    bar.innerHTML =
+      '<div class="gws-mode-banner" style="margin-bottom:14px;">' +
+        '<span class="gws-mode-pill ' + (isMcp ? 'mcp' : 'codemod') + '">' + (isMcp ? 'MCP' : 'Code Mode') + '</span>' +
+        '<div style="min-width:0;flex:1;">' +
+          '<div style="font-weight:600;font-size:0.84em;color:#f3f4f8;">Agenda — Mode ' + (isMcp ? 'MCP' : 'Code Mode') + '</div>' +
+          '<div style="font-size:0.73em;color:#9a9aa8;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + esc(ep || (conf.codemodCode ? 'Script Code Mode local' : 'Non configuré — paramétrez dans Connecteurs')) + '</div>' +
+        '</div>' +
+        '<button type="button" class="btn btn-secondary" style="font-size:0.75em;padding:5px 11px;" onclick="openSettings(\'connectors\')">Configurer</button>' +
+      '</div>';
+    return;
+  }
+  if (window.EVAConnectors && typeof window.EVAConnectors.renderAccountsStripHtml === 'function') {
+    var strip = window.EVAConnectors.renderAccountsStripHtml('calendar', 'loadEvents()');
+    bar.innerHTML = strip ? ('<div style="margin-bottom:14px;">' + strip + '</div>') : '';
+  } else {
+    bar.innerHTML = '';
+  }
+}
+
 async function loadEvents() {
   if (!S.user) return;
+  var st = (window.EVAConnectors && window.EVAConnectors.loadState) ? window.EVAConnectors.loadState() : null;
   _updateCalGoogleBtn();
+  _renderCalAccountsStrip(st);
+
   var localItems = [];
   try {
     var snap = await db.collection('users').doc(S.user.uid)
@@ -1097,42 +1130,53 @@ async function loadEvents() {
   } catch(e) {}
 
   var googleItems = [];
-  try {
-    var tok = window.EVAConnectors && window.EVAConnectors.getGoogleToken && window.EVAConnectors.getGoogleToken();
-    if (tok && tok.accessToken) {
+  var calMode = (st && st.calendar && st.calendar.mode) || 'native';
+  if (calMode === 'native') {
+    try {
+      var toks = (window.EVAConnectors && window.EVAConnectors.getActiveTokensForSection)
+        ? window.EVAConnectors.getActiveTokensForSection('calendar') : [];
       var monthStart = new Date(S.calYear, S.calMonth, 1).toISOString();
       var monthEnd = new Date(S.calYear, S.calMonth + 1, 1, 23, 59, 59).toISOString();
-      var r = await fetch(
-        'https://www.googleapis.com/calendar/v3/calendars/primary/events?singleEvents=true&orderBy=startTime&maxResults=60&timeMin=' +
-        encodeURIComponent(monthStart) + '&timeMax=' + encodeURIComponent(monthEnd),
-        { headers: { 'Authorization': 'Bearer ' + tok.accessToken } }
-      );
-      if (r.status === 401 && window.EVAConnectors && window.EVAConnectors.markGoogleAccountExpired) {
-        await window.EVAConnectors.markGoogleAccountExpired(tok.email);
-        _updateCalGoogleBtn();
-      } else if (!r.ok) {
-        var ej = await r.json().catch(function() { return {}; });
-        if (window.toast) toast('Google Agenda HTTP ' + r.status + (ej.error && ej.error.message ? ' : ' + ej.error.message : ''), 'warning');
-      } else {
-        var g = await r.json();
-        (g.items || []).forEach(function(it) {
-          var s = (it.start && (it.start.dateTime || it.start.date)) || '';
-          var dPart = s.slice(0, 10);
-          var tPart = s.indexOf('T') !== -1 ? s.split('T')[1].slice(0, 5) : '';
-          googleItems.push({
-            id: 'gcal_' + it.id,
-            gcalId: it.id,
-            source: 'google',
-            title: it.summary || '(Google Agenda)',
-            date: dPart,
-            time: tPart,
-            description: it.description || it.location || '',
-            category: 'work'
+      await Promise.all(toks.map(async function(tok) {
+        try {
+          var r = await fetch(
+            'https://www.googleapis.com/calendar/v3/calendars/primary/events?singleEvents=true&orderBy=startTime&maxResults=60&timeMin=' +
+            encodeURIComponent(monthStart) + '&timeMax=' + encodeURIComponent(monthEnd),
+            { headers: { 'Authorization': 'Bearer ' + tok.accessToken } }
+          );
+          if (r.status === 401 && window.EVAConnectors && window.EVAConnectors.markGoogleAccountExpired) {
+            await window.EVAConnectors.markGoogleAccountExpired(tok.email);
+            _updateCalGoogleBtn();
+            _renderCalAccountsStrip(window.EVAConnectors.loadState());
+            return;
+          }
+          if (!r.ok) {
+            var ej = await r.json().catch(function() { return {}; });
+            if (window.toast) toast('Google Agenda (' + tok.email + ') HTTP ' + r.status + (ej.error && ej.error.message ? ' : ' + ej.error.message : ''), 'warning');
+            return;
+          }
+          var g = await r.json();
+          (g.items || []).forEach(function(it) {
+            var s = (it.start && (it.start.dateTime || it.start.date)) || '';
+            var dPart = s.slice(0, 10);
+            var tPart = s.indexOf('T') !== -1 ? s.split('T')[1].slice(0, 5) : '';
+            googleItems.push({
+              id: 'gcal_' + tok.email + '_' + it.id,
+              gcalId: it.id,
+              accountEmail: tok.email,
+              isPrimary: !!tok.isPrimary,
+              source: 'google',
+              title: it.summary || '(Google Agenda)',
+              date: dPart,
+              time: tPart,
+              description: it.description || it.location || '',
+              category: 'work'
+            });
           });
-        });
-      }
-    }
-  } catch(e) { console.warn('[Agenda] Google sync warning:', e); }
+        } catch(errAcc) { console.warn('[Agenda]', tok.email, errAcc); }
+      }));
+    } catch(e) { console.warn('[Agenda] Google sync warning:', e); }
+  }
 
   _eventsCache = localItems.concat(googleItems).sort(function(a, b) {
     return String(a.date || '').localeCompare(String(b.date || '')) || String(a.time || '').localeCompare(String(b.time || ''));
@@ -1148,21 +1192,30 @@ function _renderFilteredEvents() {
     ? _eventsCache.filter(function(ev){ return ev.date === _calSelectedDate; })
     : _eventsCache;
   if (!events.length) {
-    list.innerHTML = '<div class="empty-state" style="padding:16px 0"><p>Aucun événement'+(_calSelectedDate?' ce jour-là':'')+' — créez-en un !</p></div>';
+    list.innerHTML = '<div class="empty-state" style="padding:18px 0"><p>Aucun événement'+(_calSelectedDate?' ce jour-là':'')+' — créez-en un !</p></div>';
     return;
   }
   list.innerHTML = events.map(function(ev) {
     var isGoogle = ev.source === 'google';
     var color = isGoogle ? '#00d4ff' : (_eventCatColors[ev.category] || 'var(--cyan)');
-    var dateDisp = ev.date ? ev.date.split('-').reverse().join('/') : '';
+    var dateDisp = ev.date ? (function(d){
+      try {
+        var dt = new Date(d + 'T12:00:00');
+        return dt.toLocaleDateString('fr-FR', { weekday:'short', day:'2-digit', month:'short', year:'numeric' });
+      } catch(_) { return d.split('-').reverse().join('/'); }
+    })(ev.date) : '';
+    var srcBadge = isGoogle
+      ? '<span class="cal-g-tag">' + esc(ev.accountEmail || 'Google') + '</span>'
+      : '<span class="cal-local-tag">E.V.A</span>';
     return '<div class="event-item" style="border-left-color:'+color+'">' +
-      '<div class="event-cat-dot" style="background:'+color+'"></div>' +
-      '<div class="event-item-main">' +
-        (ev.time ? '<div class="event-time">'+esc(ev.time)+'</div>' : '') +
-        '<div class="event-title-text">'+esc(ev.title||'Événement')+(isGoogle?' <span class="cal-g-tag">Google</span>':'')+'</div>' +
+      '<div class="event-item-body">' +
+        '<div class="event-item-meta-top">' +
+          '<span class="event-date-pill">' + esc(dateDisp) + (ev.time ? ' · ' + esc(ev.time) : '') + '</span>' +
+          srcBadge +
+        '</div>' +
+        '<div class="event-title-text">'+esc(ev.title||'Événement')+'</div>' +
         (ev.description ? '<div class="event-desc">'+esc(ev.description)+'</div>' : '') +
       '</div>' +
-      '<div class="event-date-badge">'+dateDisp+'</div>' +
       '<div class="event-acts">' +
         (isGoogle ? '' : '<button class="event-act-btn" onclick="openEventModal(\''+ev.id+'\')" title="Modifier">'+_SVG_EDIT+'</button>') +
         '<button class="event-act-btn del" onclick="deleteEvent(\''+ev.id+'\')" title="Supprimer">'+_SVG_TRASH+'</button>' +
@@ -1258,9 +1311,11 @@ async function deleteEvent(id) {
   if (!confirm('Supprimer cet événement ?')) return;
   try {
     if (String(id).indexOf('gcal_') === 0) {
-      var tok = window.EVAConnectors && window.EVAConnectors.getGoogleToken && window.EVAConnectors.getGoogleToken();
+      var evItem = _eventsCache.find(function(x) { return x.id === id; });
+      var gcalId = (evItem && evItem.gcalId) || String(id).slice(5);
+      var tok = window.EVAConnectors && window.EVAConnectors.getGoogleToken && window.EVAConnectors.getGoogleToken(evItem ? evItem.accountEmail : undefined);
       if (!tok || !tok.accessToken) throw new Error('Connectez Google Agenda pour supprimer cet événement');
-      var r = await fetch('https://www.googleapis.com/calendar/v3/calendars/primary/events/' + encodeURIComponent(String(id).slice(5)), {
+      var r = await fetch('https://www.googleapis.com/calendar/v3/calendars/primary/events/' + encodeURIComponent(gcalId), {
         method: 'DELETE',
         headers: { 'Authorization': 'Bearer ' + tok.accessToken }
       });

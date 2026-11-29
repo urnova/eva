@@ -28,10 +28,10 @@ function initAuth() {
       if (!window.eva && ua.os.name) osName = ua.os.name;
     }
     
-    // Vérifier si le token ou la session a été révoqué(e)
-    user.getIdToken(true).catch(function(err) {
-      if (err && (err.code === 'auth/user-token-expired' || err.code === 'auth/user-disabled' || err.code === 'auth/invalid-user-token' || err.code === 'auth/user-not-found')) {
-        console.warn('[AUTH] Session ou token Firebase révoqué :', err);
+    // Vérifier uniquement si le compte est désactivé ou supprimé (ne jamais déconnecter sur erreur réseau/horloge transitoire)
+    user.getIdToken().catch(function(err) {
+      if (err && (err.code === 'auth/user-disabled' || err.code === 'auth/user-not-found')) {
+        console.warn('[AUTH] Compte désactivé ou supprimé :', err);
         auth.signOut().then(function() {
           localStorage.removeItem('eva_session_id');
           window.location.href = '/login';

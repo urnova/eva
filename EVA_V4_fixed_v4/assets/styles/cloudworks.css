@@ -1520,3 +1520,286 @@ body[data-view="cloudworks"] .eva-panel {
   .cw-log-row { flex-wrap: wrap; gap: 6px; }
   .cw-log-time { margin-left: auto; }
 }
+
+/* ═══ MULTI-ACCOUNT WORKSPACE STRIP, MODE BANNER, MAIL & DRIVE OVERHAUL ═══ */
+.gws-accounts-strip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #16161b;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  max-width: 100%;
+  box-sizing: border-box;
+}
+.gws-strip-lbl {
+  font-size: 0.74em;
+  font-weight: 700;
+  color: #94a3b8;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  margin-right: 2px;
+}
+.gws-acc-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: #1d1e25;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  max-width: 100%;
+  box-sizing: border-box;
+}
+.gws-acc-pill.enabled {
+  border-color: rgba(56, 189, 248, 0.3);
+}
+.gws-acc-pill.disabled {
+  opacity: 0.58;
+}
+.gws-acc-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.gws-acc-dot.ok { background: #34d399; }
+.gws-acc-dot.exp { background: #f59e0b; }
+.gws-acc-email {
+  font-size: 0.76em;
+  font-weight: 600;
+  color: #f3f4f8;
+  max-width: 190px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.gws-acc-prio {
+  font-size: 0.65em;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.14);
+  color: #38bdf8;
+}
+.gws-acc-refresh {
+  border: 1px solid rgba(245, 158, 11, 0.45);
+  background: rgba(245, 158, 11, 0.14);
+  color: #fbbf24;
+  border-radius: 999px;
+  width: 22px;
+  height: 22px;
+  font-size: 0.78em;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+}
+.gws-acc-sw {
+  transform: scale(0.8);
+  margin: 0 -4px;
+}
+.gws-acc-add {
+  margin-left: auto;
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px dashed rgba(255, 255, 255, 0.22);
+  background: transparent;
+  color: #cbd5e1;
+  font-size: 0.74em;
+  font-weight: 600;
+  cursor: pointer;
+}
+.gws-acc-add:hover {
+  border-color: #38bdf8;
+  color: #38bdf8;
+}
+.gws-mode-banner {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 14px;
+  border-radius: 12px;
+  background: #17171d;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  flex-wrap: wrap;
+}
+.gws-mode-pill {
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 0.72em;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+.gws-mode-pill.mcp {
+  background: rgba(56, 189, 248, 0.14);
+  color: #38bdf8;
+  border: 1px solid rgba(56, 189, 248, 0.3);
+}
+.gws-mode-pill.codemod {
+  background: rgba(167, 139, 250, 0.14);
+  color: #c4b5fd;
+  border: 1px solid rgba(167, 139, 250, 0.3);
+}
+
+/* ── Mail Overhaul (PC & Mobile sans scroll horizontal) ── */
+#viewMail .view-content,
+#viewDrive .view-content {
+  padding: 16px 24px 32px !important;
+  overflow-x: hidden !important;
+  box-sizing: border-box !important;
+}
+.mail-shell {
+  width: min(100%, 1120px) !important;
+  margin: 0 auto !important;
+  gap: 12px !important;
+  min-width: 0 !important;
+}
+.mail-grid {
+  grid-template-columns: minmax(280px, 350px) minmax(0, 1fr) !important;
+  min-height: 460px !important;
+  width: 100% !important;
+}
+.mail-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.mail-row-top {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.mail-row-ava {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, rgba(56, 189, 248, 0.2), rgba(167, 139, 250, 0.22));
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: #f4f4f8;
+  font-size: 0.76em;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.mail-row-acc {
+  font-size: 0.68em;
+  color: #38bdf8;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mail-reader {
+  min-width: 0 !important;
+  overflow-x: hidden !important;
+}
+.mail-reader-mobile-back {
+  display: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 10px;
+  margin-bottom: 10px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+.mail-iframe-wrap {
+  width: 100%;
+  overflow-x: auto;
+  border-radius: 10px;
+}
+
+/* ── Drive Overhaul (PC & Mobile) ── */
+.drive-grid {
+  display: grid !important;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)) !important;
+  gap: 12px !important;
+  width: 100% !important;
+}
+.drive-file-card {
+  flex-direction: column !important;
+  align-items: stretch !important;
+  justify-content: space-between !important;
+  gap: 12px !important;
+  padding: 14px !important;
+  border-radius: 14px !important;
+  background: #18181d !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  min-width: 0 !important;
+}
+.drive-file-top {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+}
+.drive-file-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.drive-file-icon.doc { background: rgba(56, 189, 248, 0.14); color: #38bdf8; }
+.drive-file-icon.sheet { background: rgba(52, 211, 153, 0.14); color: #34d399; }
+.drive-file-icon.slide { background: rgba(251, 191, 36, 0.14); color: #fbbf24; }
+.drive-file-icon.pdf { background: rgba(248, 113, 113, 0.14); color: #f87171; }
+.drive-file-icon.folder { background: rgba(129, 140, 248, 0.14); color: #a5b4fc; }
+.drive-file-icon.img { background: rgba(192, 132, 252, 0.14); color: #c084fc; }
+.drive-file-icon.other { background: rgba(148, 163, 184, 0.14); color: #cbd5e1; }
+.drive-file-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  flex-wrap: wrap;
+}
+.drive-acc-tag {
+  font-size: 0.69em;
+  color: #94a3b8;
+  max-width: 150px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 860px) {
+  #viewMail .view-content,
+  #viewDrive .view-content {
+    padding: 12px 12px 24px !important;
+  }
+  .mail-grid {
+    grid-template-columns: minmax(0, 1fr) !important;
+    min-height: 0 !important;
+  }
+  .mail-grid .mail-reader {
+    display: none !important;
+  }
+  .mail-grid.has-selection .mail-list {
+    display: none !important;
+  }
+  .mail-grid.has-selection .mail-reader {
+    display: flex !important;
+    padding: 14px !important;
+  }
+  .mail-reader-mobile-back {
+    display: flex !important;
+  }
+  .mail-list {
+    max-height: none !important;
+  }
+  .gws-acc-add {
+    margin-left: 0;
+  }
+  .drive-grid {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+}

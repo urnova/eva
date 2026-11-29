@@ -400,6 +400,7 @@ async function handleGoogle(){
   }
 
   try {
+    await auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL);
     var provider = new firebase.auth.GoogleAuthProvider();
     provider.setCustomParameters({ prompt: 'select_account' });
     await auth.signInWithPopup(provider);

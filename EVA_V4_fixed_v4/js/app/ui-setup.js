@@ -354,6 +354,14 @@ window.addEventListener('popstate', function() {
 
 /* ═══ VIEWS ═══ */
 function setView(name) {
+  if (window.EVAConnectors && typeof window.EVAConnectors.loadState === 'function') {
+    var _cst = window.EVAConnectors.loadState();
+    var _svcMap = { calendar: 'calendar', mail: 'gmail', drive: 'gdrive' };
+    var _svcK = _svcMap[name];
+    if (_svcK && _cst[_svcK] && _cst[_svcK].mode === 'off') {
+      name = 'chat';
+    }
+  }
   window._currentView = name;
   document.querySelectorAll('.view').forEach(function(v){v.classList.remove('active');});
   document.querySelectorAll('.nav-item').forEach(function(n){n.classList.remove('active');});

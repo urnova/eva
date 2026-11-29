@@ -167,7 +167,7 @@ function _buildWebRecognition() {
       }
       if (newFinal) _committed += (_committed ? ' ' : '') + newFinal.trim();
       var display = _committed + (interim ? (_committed ? ' ' : '') + interim : '');
-      if (display && _onResultCallback) _onResultCallback(display, false);
+      if (display && _onResultCallback) _onResultCallback(display, !!(newFinal && !interim.trim()));
     };
 
     r.onstart = function() { _isListening = true; };
@@ -192,10 +192,12 @@ function _buildWebRecognition() {
 /* ══════════════════════════════════════════════════════════
    API PUBLIQUE
    ══════════════════════════════════════════════════════════ */
-async function startListening(onResult, onEnd) {
+async function startListening(onResult, onEnd, opts) {
   if (_isListening) {
     stopListening();
-    return true;
+    if (!(opts && (opts.force || opts.forceRestart))) {
+      return true;
+    }
   }
 
   _onResultCallback = onResult || null;
