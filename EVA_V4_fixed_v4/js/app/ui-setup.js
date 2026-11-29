@@ -11,6 +11,7 @@ function setupUI() {
 
   // Send
   document.getElementById('sendBtn').addEventListener('click', handleSend);
+  document.getElementById('sendBtn').disabled = false; /* FIX v5.6.15 : toujours actif */
   document.getElementById('msgInput').addEventListener('keydown', function(e) {
     if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSend(); }
   });
@@ -60,7 +61,7 @@ function setupUI() {
   if (window.updateProviderBadge) window.updateProviderBadge();
   if (ttsBtn) ttsBtn.addEventListener('click', window.toggleTtsState);
 
-  // WAKE WORD — le démarrage automatique est délégué à loadProfile (après chargement Firestore)
+  // WAKE WORD -- demarrage auto delegue a loadProfile (apres Firestore)
   var wakeWordBtn = document.getElementById('wakeWordBtn');
   if (wakeWordBtn) {
     wakeWordBtn.classList.toggle('active', S.wakeWordOn);
@@ -260,7 +261,8 @@ function setupUI() {
   // Sign out
   document.getElementById('signOutBtn').addEventListener('click', function() {
     if (confirm('Se déconnecter de E.V.A ?')) {
-      auth.signOut().then(function() { window.location.href = '/'; });
+      if (window.evaSignOut) { window.evaSignOut('/'); }
+      else { auth.signOut().then(function() { window.location.href = '/'; }); }
     }
   });
 

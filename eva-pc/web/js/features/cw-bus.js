@@ -6,14 +6,14 @@ function commands(){return w.db.collection('cloudworks').doc(uid()).collection('
 async function target(explicit){
  if(explicit&&explicit!=='web')return explicit;
  if(w.eva&&w._cwDeviceId)return w._cwDeviceId;
- const saved=localStorage.getItem('cw_target_device');
+ const saved=w._cwTargetDeviceId || (w.S && w.S.config && w.S.config.targetDeviceId) || null;
  const snap=await w.db.collection('cloudworks').doc(uid()).collection('devices').get();
  const now = Date.now();
  const toMs = v => v?.toMillis?.() || v?.toDate?.()?.getTime() || (v instanceof Date ? v.getTime() : (typeof v === 'number' ? v : 0));
  const online = snap.docs.map(d=>({id:d.id, ...d.data()})).map(x=>({...x, _ts: toMs(x.lastSeen) || toMs(x.updatedAt)})).filter(x=>x.online === true && x._ts > 0 && (now - x._ts) < 120000);
  online.sort((a,b)=>((b.workerVersion===2?1:0)-(a.workerVersion===2?1:0))||((b.platform==='win32'||b.deviceType==='windows'?1:0)-(a.platform==='win32'||a.deviceType==='windows'?1:0))||(b._ts-a._ts));
  if(saved&&online.some(d=>d.id===saved))return saved;
- if(saved)try{localStorage.removeItem('cw_target_device');}catch(_){}
+ if(saved){ w._cwTargetDeviceId=null; if(w.S&&w.S.config){ delete w.S.config.targetDeviceId; if(w.saveCfg)try{w.saveCfg();}catch(_){} } }
  if(online.length>=1)return online[0].id;
  throw Error('NO_PC_ONLINE: Aucun PC connecte a CloudWorks (verifiez que EVA Desktop est ouvert et CloudWorks active)');
 }
@@ -38,5 +38,5 @@ function wait(id,emit,untilRouting=false){
  });
 }
 async function cancel(id){await w.db.runTransaction(async tx=>{const r=commands().doc(id),s=await tx.get(r);if(!s.exists||terminal(s.data()))return;tx.update(r,{status:'cancelled',state:'cancelled',step:'Annulation demandee; les effets deja realises restent presents',updatedAt:new Date()});});}
-w.CWBus={submit,watch,wait,cancel,target,terminal,selectDevice:id=>localStorage.setItem('cw_target_device',id)};
+w.CWBus={submit,watch,wait,cancel,target,terminal,selectDevice:id=>{ w._cwTargetDeviceId=id; if(w.S&&w.S.config){ w.S.config.targetDeviceId=id; if(w.saveCfg)try{w.saveCfg();}catch(_){} } }};
 })(window);

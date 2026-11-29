@@ -118,7 +118,12 @@ function extractCity(msg) {
   if (stated && stated[1]) {
     var stCity = _cleanCandidateCity(stated[1]);
     if (stCity) {
-      try { localStorage.setItem('eva_user_city', stCity); } catch(_) {}
+      try {
+        if (window.S && window.S.profile) window.S.profile.city = stCity;
+        if (window.S && window.S.user && window.db) {
+          window.db.collection('users').doc(window.S.user.uid).set({ city: stCity }, { merge: true }).catch(function(){});
+        }
+      } catch(_) {}
       return stCity;
     }
   }
@@ -170,7 +175,7 @@ async function _detectUserLocation() {
 async function resolveDefaultCityAndCountry() {
   var saved = null;
   try {
-    saved = (window.S && window.S.profile && window.S.profile.city) || localStorage.getItem('eva_user_city') || null;
+    saved = (window.S && window.S.profile && window.S.profile.city) || null;
   } catch(_) {}
   var geo = await _detectUserLocation();
   return {

@@ -36,10 +36,20 @@ window._tutoInstallPWA = function(btn) {
 };
 
 /* ═══════════════════════════════════════════════════
-   TUTORIAL — première visite par appareil (v2 rich)
+   TUTORIAL — première visite par compte Firebase
 ═══════════════════════════════════════════════════ */
 (function(){
-  var TUTO_KEY = 'eva_tutorial_done_v1';
+  function _isTutorialDone() {
+    return !!(window.S && window.S.profile && window.S.profile.tutorialCompleted);
+  }
+  function _markTutorialDone() {
+    try {
+      if (window.S && window.S.profile) window.S.profile.tutorialCompleted = true;
+      if (window.S && window.S.user && typeof db !== 'undefined') {
+        db.collection('users').doc(window.S.user.uid).set({ tutorialCompleted: true }, { merge: true }).catch(function(){});
+      }
+    } catch(_) {}
+  }
 
   /* ── Visuals: mini-maquettes CSS animées ─────────── */
 
@@ -599,7 +609,7 @@ window._tutoInstallPWA = function(btn) {
         overlay.style.transition = '';
       }, 300);
     }
-    try { localStorage.setItem(TUTO_KEY, '1'); } catch(e) {}
+    _markTutorialDone();
   }
 
   function showTutorial(forceSteps) {
@@ -615,9 +625,7 @@ window._tutoInstallPWA = function(btn) {
 
   /* Déclenchement — après authentification réussie */
   function maybeShowTutorial() {
-    try {
-      if (localStorage.getItem(TUTO_KEY)) return;
-    } catch(e) { return; }
+    if (!(window.S && window.S.profile) || _isTutorialDone()) return;
     /* Délai pour laisser l'UI se charger complètement */
     setTimeout(showTutorial, 1600);
   }
@@ -631,12 +639,11 @@ window._tutoInstallPWA = function(btn) {
   window.addEventListener('load', function() {
     setTimeout(function() {
       try {
-        if (!localStorage.getItem(TUTO_KEY)) {
+        if (window.S && window.S.user && window.S.profile && !_isTutorialDone()) {
           var overlay = document.getElementById('tutorialOverlay');
           /* Ne montrer que si l'utilisateur est connecté (body visible) */
           if (overlay && overlay.style.display === 'none') {
-            /* Vérification via état S global */
-            if (window.S && window.S.user) maybeShowTutorial();
+            maybeShowTutorial();
           }
         }
       } catch(e) {}

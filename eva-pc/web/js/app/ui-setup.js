@@ -261,7 +261,8 @@ function setupUI() {
   // Sign out
   document.getElementById('signOutBtn').addEventListener('click', function() {
     if (confirm('Se déconnecter de E.V.A ?')) {
-      auth.signOut().then(function() { window.location.href = '/'; });
+      if (window.evaSignOut) { window.evaSignOut('/'); }
+      else { auth.signOut().then(function() { window.location.href = '/'; }); }
     }
   });
 

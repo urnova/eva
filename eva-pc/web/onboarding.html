@@ -1657,18 +1657,34 @@ window.obConnectGoogleWorkspace = async function() {
     var p = new firebase.auth.GoogleAuthProvider();
     p.addScope('https://www.googleapis.com/auth/calendar.events');
     p.addScope('https://www.googleapis.com/auth/gmail.modify');
+    p.addScope('https://www.googleapis.com/auth/gmail.readonly');
+    p.addScope('https://www.googleapis.com/auth/drive.readonly');
     p.setCustomParameters({ prompt: 'consent', access_type: 'offline' });
     var u = auth.currentUser;
     var res = u ? await u.reauthenticateWithPopup(p).catch(function(){ return auth.signInWithPopup(p); }) : await auth.signInWithPopup(p);
     var tok = res && res.credential && res.credential.accessToken;
     if (tok) {
-      localStorage.setItem('eva_gws_oauth', JSON.stringify({
+      var gwsEmail = (res.user && res.user.email) || (u && u.email) || '';
+      var gwsAcc = {
+        email: gwsEmail,
+        isPrimary: true,
         accessToken: tok,
-        email: (res.user && res.user.email) || '',
-        expiresAt: Date.now() + 55 * 60 * 1000
-      }));
+        expiresAt: Date.now() + 55 * 60 * 1000,
+        connectedAt: Date.now()
+      };
+      if (u && typeof db !== 'undefined') {
+        await db.collection('users').doc(u.uid).set({
+          connectors: {
+            calendar: { mode: 'native' },
+            gmail: { mode: 'native' },
+            gdrive: { mode: 'native' },
+            googleAccounts: [gwsAcc],
+            activeGoogleEmail: gwsEmail
+          }
+        }, { merge: true });
+      }
       if (btn) btn.textContent = '✓ Google Workspace connecté !';
-      if (stEl) stEl.innerHTML = '<span style="color:#4ade80;font-weight:600;">Agenda &amp; Gmail activés ✓</span>';
+      if (stEl) stEl.innerHTML = '<span style="color:#4ade80;font-weight:600;">Agenda, Gmail &amp; Drive activés ✓</span>';
     }
   } catch(e) {
     if (btn) { btn.disabled = false; btn.textContent = '📅✉️ Connecter Google Workspace'; }
@@ -1982,7 +1998,6 @@ async function finish() {
   var autoLaunch   = document.getElementById('prefAutoLaunch')   ? document.getElementById('prefAutoLaunch').checked   : true;
   var adaptation   = document.getElementById('prefAdaptation')   ? document.getElementById('prefAdaptation').checked   : true;
   var experimental = document.getElementById('prefExperimental') ? document.getElementById('prefExperimental').checked : false;
-  try { if (experimental) localStorage.setItem('eva_experimental','1'); else localStorage.removeItem('eva_experimental'); } catch(e) {}
   var cookies    = document.getElementById('acceptCookies')   ? document.getElementById('acceptCookies').checked   : false;
   var elKey      = (document.getElementById('obElKey')||{}).value||'';
   var elVoiceId  = (document.getElementById('obElVoiceId')||{}).value||'';

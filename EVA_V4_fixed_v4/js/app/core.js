@@ -6,7 +6,7 @@
 function applyTheme(theme) {
   var validThemes = ['auto','dark'];
   if (!validThemes.includes(theme)) theme = 'dark';
-  localStorage.setItem('eva_theme', theme);
+  if (typeof S !== 'undefined' && S && S.config) S.config.theme = theme;
   document.documentElement.setAttribute('data-theme', 'dark');
   document.querySelectorAll('[data-theme-opt]').forEach(function(el) {
     var isActive = (el.dataset.themeOpt === theme);
@@ -226,14 +226,15 @@ if (typeof window !== 'undefined' && window.eva) {
 
 
 function cfg() {
-  try { return JSON.parse(localStorage.getItem('eva_config') || '{}'); }
-  catch(e) { return {}; }
+  return (typeof S !== 'undefined' && S && S.config) ? S.config : {};
 }
 function saveCfg() {
-  try { localStorage.setItem('eva_config', JSON.stringify(S.config)); } catch(e){}
-  if (S.user && typeof db !== 'undefined') {
+  if (typeof S !== 'undefined' && S && S.profile) {
+    S.profile.preferences = Object.assign({}, S.profile.preferences || {}, S.config || {});
+  }
+  if (typeof S !== 'undefined' && S && S.user && typeof db !== 'undefined') {
     try {
-      db.collection('users').doc(S.user.uid).set({ preferences: S.config }, { merge: true }).catch(function(){});
+      db.collection('users').doc(S.user.uid).set({ preferences: S.config || {} }, { merge: true }).catch(function(){});
     } catch(e){}
   }
 }

@@ -1,4 +1,4 @@
-﻿/* ═══════════════════════════════════════════════════
+/* ═══════════════════════════════════════════════════
    MESSAGES
 ═══════════════════════════════════════════════════ */
 var _renderedMsgOffset = 0;
@@ -175,29 +175,28 @@ function skipTTS() {
 }
 window.skipTTS = skipTTS;
 
+var _lastVoiceCmd = '', _lastVoiceCmdAt = 0;
 function sendVoiceCommand(cmd) {
-  // La wake word force l'envoi : on annule le watchdog et on debloque busy si besoin
-  if (window._busyWatchdog) { clearTimeout(window._busyWatchdog); window._busyWatchdog = null; }
-  if (S.busy) {
-    // Si busy depuis plus de 10s, on debloque (cas provider en timeout)
-    var now = Date.now();
-    var busySince = window._busySince || 0;
-    if (busySince && (now - busySince) > 10000) {
-      S.busy = false;
-      S.cwRunning = false;
-      if (typeof hideTyping === 'function') hideTyping();
-    } else {
-      return; // Toujours occupee et recemment : ignorer
-    }
+  if (!cmd || !cmd.trim()) return;
+  var clean = cmd.trim();
+  var nowMs = Date.now();
+  if (clean.toLowerCase() === _lastVoiceCmd && (nowMs - _lastVoiceCmdAt < 2500)) { console.log('[sendVoiceCommand] Doublon vocal ignore:', clean); return; }
+  _lastVoiceCmd = clean.toLowerCase();
+  _lastVoiceCmdAt = nowMs;
+  console.log('[sendVoiceCommand] Exécution commande vocale :', clean);
+  if (window.S) {
+    window.S.busy = false;
+    window.S.cwRunning = false;
   }
   var input = document.getElementById('msgInput');
   if (input) {
-    input.value = cmd;
+    input.value = clean;
     var sendBtn = document.getElementById('sendBtn');
     if (sendBtn) sendBtn.disabled = false;
   }
-  handleSend(cmd);
+  handleSend(clean);
 }
+window.sendVoiceCommand = sendVoiceCommand;
 
 var _SVG_THINK_BRAIN = '<svg viewBox="0 0 24 24"><path d="M9.5 2A2.5 2.5 0 0 1 12 4.5v15a2.5 2.5 0 0 1-4.96-.44 2.5 2.5 0 0 1-2.96-3.08 3 3 0 0 1-.34-5.58 2.5 2.5 0 0 1 1.32-4.24 2.5 2.5 0 0 1 1.98-3A2.5 2.5 0 0 1 9.5 2Z"/><path d="M14.5 2A2.5 2.5 0 0 0 12 4.5v15a2.5 2.5 0 0 0 4.96-.44 2.5 2.5 0 0 0 2.96-3.08 3 3 0 0 0 .34-5.58 2.5 2.5 0 0 0-1.32-4.24 2.5 2.5 0 0 0-1.98-3A2.5 2.5 0 0 0 14.5 2Z"/></svg>';
 var _SVG_THINK_SEARCH = '<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>';
@@ -249,7 +248,7 @@ window.setRealThinking = function(rawThinking) {
 function showTyping(userMsg) {
   S.busy = true;
   window._busySince = Date.now();
-  // Watchdog : deblocage automatique si le provider ne repond pas apres 90s
+  // Watchdog : deblocage si le provider ne repond pas apres 90s
   if (window._busyWatchdog) clearTimeout(window._busyWatchdog);
   window._busyWatchdog = setTimeout(function() {
     if (S.busy) {
@@ -316,9 +315,16 @@ window.setThinkingPhase = function(iconSvg, label, detail) {
   if (lb && label)   lb.textContent = label;
   if (dt !== null && detail !== undefined) dt.textContent = detail || '';
   if (label) _thinkHistory.push({ label: label, detail: detail || '', ts: Date.now() });
+
+  // Mode Jarvis : relayer la phase de réflexion à l'overlay en temps réel
+  if (window._isJarvisActive && window.eva && window.eva.overlay) {
+    var thoughtText = label || '';
+    if (detail && detail.trim()) thoughtText += ' : ' + detail.trim();
+    window.eva.overlay.setState('thinking', thoughtText);
+  }
 };
 
-/* Ajoute une étape à la boîte de réflexion du dernier message, même une fois terminé (utile pour les process en background comme la mémoire) */
+/* Ajoute une étape à la boîte de réflexion du dernier message, même une fois terminé */
 window.addFinalThinkingStep = function(label, detail) {
   var tb = document.getElementById('lastThoughtBody');
   if (!tb) return;
@@ -522,6 +528,7 @@ function retryMsg(idxOrStr) {
   renderMsgs();
   setTimeout(function() { handleSend(); }, 100);
 }
+window.handleSend = handleSend;
 window.retryMsg = retryMsg;
 
 function speakMsg(btn) {
@@ -536,52 +543,98 @@ window.speakMsg = speakMsg;
    SEND MESSAGE
 ═══════════════════════════════════════════════════ */
 async function handleSend(customText) {
+  try {
   var input = document.getElementById('msgInput');
   var text = (typeof customText === 'string' && customText.trim()) ? customText.trim() : ((input && input.value) || '').trim();
+  try {
+    var _cityStmt = text.match(/\b(?:je suis|j[']habite|ma ville est|j suis)\s+(?:\u00e0|a|en)\s+([A-Za-z\u00c0-\u00ff'\-]{2,30})/i);
+    if (_cityStmt && _cityStmt[1]) {
+      var _cleanCity = _cityStmt[1].trim();
+      if (window.S && window.S.profile) window.S.profile.city = _cleanCity;
+      if (window.S && window.S.user && typeof db !== 'undefined') {
+        db.collection('users').doc(window.S.user.uid).set({ city: _cleanCity }, { merge: true }).catch(function(){});
+      }
+    }
+  } catch(_) {}
   if (input && !customText) { input.value = ''; input.style.height = 'auto'; }
   /* CW_UNIFIED_V2 */
   if (window.CWChat && await window.CWChat.route(text)) return;
   text = text.replace(/^\/chat\s+/i, '');
   var img = S.image || (S.images && S.images[0]) || null;
   var docPending = S.document || (S.documents && S.documents[0]) || null;
-  if (!text && !img && !docPending) return;
-  // Vider l'input immédiatement pour éviter qu'il reste bloqué visuellement
-  if (input) { input.value = ''; input.style.height = 'auto'; }
+  if (!text && !img && !docPending) {
+    if (window._isJarvisActive && window.eva && window.eva.overlay) {
+      window.eva.overlay.setState('listening', 'Je vous écoute... Posez votre question.');
+    }
+    return;
+  }
+  // Interrompre toute synthese vocale en cours des qu'un nouveau message est envoye
   if (window.EVATTS && typeof window.EVATTS.stopTTS === 'function') {
     window.EVATTS.stopTTS();
   }
-  if (S.busy) { toast('Eva réfléchit...','info'); return; }
-  if (!window.EVAChatHandler) { toast('Système non initialisé','error'); return; }
-    if (S.documents && S.documents.some(function(d) { return d._loading; })) { toast('Lecture du document en cours...','warning'); return; }
+  // Déblocage immédiat de tout verrou résiduel pour la nouvelle commande
+  if (window.S) {
+    window.S.busy = false;
+    window.S.cwRunning = false;
+  }
 
   /* Arrêter le micro s'il est actif — l'utilisateur envoie manuellement */
-  if (window.EVASTS && window.EVASTS.getIsListening()) {
-    window.EVASTS.stopListening();
-    var micBtn = document.getElementById('micBtn');
-    if (micBtn) micBtn.classList.remove('recording');
-    setEvaStatusHeader(null);
-    if (S.wakeWordOn && window.EVAWakeWord) setTimeout(function(){ window.EVAWakeWord.start(); }, 800);
+  if (window.EVASTS) {
+    var wasListening = window.EVASTS.getIsListening();
+    if (wasListening) window.EVASTS.stopListening();
+    if (typeof window.EVASTS.resetCommitted === 'function') window.EVASTS.resetCommitted();
+    if (wasListening) {
+      var micBtn = document.getElementById('micBtn');
+      if (micBtn) micBtn.classList.remove('recording');
+      setEvaStatusHeader(null);
+      if (S.wakeWordOn && window.EVAWakeWord) setTimeout(function(){ window.EVAWakeWord.start(); }, 800);
+    }
   }
 
   var doc = S.document || (S.documents && S.documents[0]) || null;
   var allImages = (S.images && S.images.length) ? S.images : (S.image ? [S.image] : []);
   var allDocs   = (S.documents && S.documents.length) ? S.documents : (S.document ? [S.document] : []);
-  input.value = ''; input.style.height = 'auto';
-  document.getElementById('sendBtn').disabled = true;
-  document.getElementById('imagePreviewBar').style.display = 'none';
-  document.getElementById('docPreviewBar').style.display = 'none';
+
+  // Nettoyer immédiatement le champ pour qu'aucun texte ne reste coincé dans l'UI
+  if (input) {
+    input.value = '';
+    input.style.height = 'auto';
+  }
+  var sendBtn = document.getElementById('sendBtn');
+  if (sendBtn) sendBtn.disabled = true;
+  var imgBar = document.getElementById('imagePreviewBar');
+  if (imgBar) imgBar.style.display = 'none';
+  var docBar = document.getElementById('docPreviewBar');
+  if (docBar) docBar.style.display = 'none';
   S.image = null; S.images = [];
   S.document = null; S.documents = [];
 
   var displayText = text || (allImages.length > 1 ? '📷 ' + allImages.length + ' photos jointes' : allImages.length === 1 ? '📷 Photo jointe' : allDocs.length > 1 ? '' : allDocs.length === 1 ? '' : '');
-  if (window._cwPreRenderedUserText && window._cwPreRenderedUserText === displayText) {
-    window._cwPreRenderedUserText = null;
-  } else {
-    window._cwPreRenderedUserText = null;
-    appendMsg('user', displayText, allImages, allDocs);
-  }
+  if (window._cwPreRenderedUserText && window._cwPreRenderedUserText === displayText) { window._cwPreRenderedUserText = null; } else { window._cwPreRenderedUserText = null; appendMsg('user', displayText, allImages, allDocs); }
   showTyping(text); /* Passe le message pour l'analyse contextuelle des pensées */
   window.setThinkingPhase(_SVG_THINK_BRAIN, 'Réfléchis...', 'Je lis votre message...');
+
+  if (typeof window.evaResetWakeWordState === 'function') {
+    window.evaResetWakeWordState();
+  }
+
+  if (!window.EVAChatHandler) {
+    if (window.EVAProviders && typeof window.EVAProviders.createProvider === 'function') {
+      try {
+        if (typeof initChatSession === 'function') initChatSession();
+      } catch(e) {}
+    }
+  }
+  if (!window.EVAChatHandler) {
+    toast('Système non initialisé','error');
+    if (window._isJarvisActive) {
+      var notInitMsg = "Le système d'intelligence artificielle est en cours d'initialisation. Veuillez patienter.";
+      if (window.eva && window.eva.overlay) window.eva.overlay.setState('speaking', notInitMsg);
+      if (window.EVATTS && typeof window.EVATTS.speakTextStreaming === 'function') window.EVATTS.speakTextStreaming(notInitMsg, S.config);
+    }
+    return;
+  }
+  if (S.documents && S.documents.some(function(d) { return d._loading; })) { toast('Lecture du document en cours...','warning'); return; }
 
   var toneInstruction = '';
   var _hasActiveTone = TONES[S.tone] && S.tone !== 'normal';
@@ -629,10 +682,11 @@ async function handleSend(customText) {
   // Injection date/heure courante et capacités actives dynamiques
   var deviceId = window._cwDeviceId || localStorage.getItem('cw_device_id') || 'PC-inconnu';
   if (S.cwDevices && S.cwDevices.length > 0) {
-    userCtx += '\n\nAPPAREILS CLOUDWORKS CONNECTÉS :\n';
+    userCtx += '\n\nÉTAT CLOUDWORKS (Vos Appareils Connectés) :\n';
     S.cwDevices.forEach(function(d) {
         userCtx += '- ' + (d.deviceName || d.id) + ' (' + (d.online ? 'En Ligne' : 'Hors Ligne') + ')\n';
     });
+    userCtx += 'Si l\'utilisateur te demande d\'exécuter une tâche sur son PC, tu utiliseras l\'outil Tâche PC [ACTION:{"type":"agentic_task","prompt":"..."}]. S\'il y a des PC en ligne, la commande y sera envoyée.\n';
   }
 
   if (window.eva) {
@@ -731,16 +785,13 @@ async function handleSend(customText) {
       '```stats\nMétrique: Valeur``` (chiffres clés), ```timeline\n2024 → Événement``` (chronologie)\n' +
       '\nDate : ' + _dateStr + ' — Heure : ' + _timeStr + '.';
   } else {
-    /* Prompt complet pour les providers cloud (Puter, OpenAI, Claude, etc.) */
     if (_hasActiveTone) {
-      /* Le mode actif passe EN PREMIER pour garantir la priorité */
-      sysPrompt = '⚠️ MODE ACTIF — PRIORITÉ ABSOLUE (applique à CHAQUE réponse) :\n' + toneInstruction + '\n\n---\n\n' +
+      sysPrompt = 'MODE ACTIF - PRIORITE ABSOLUE :\n' + toneInstruction + '\n\n---\n\n' +
         SYS + (userCtx ? '\n\n' + userCtx.trim() : '') + _dateCtx;
     } else {
       sysPrompt = SYS + (userCtx ? '\n\n' + userCtx.trim() : '') + _dateCtx + toneInstruction;
     }
   }
-
   // Handle media intent cleanly (D2: disabled by default until enabled in Settings)
   var _isMediaAsk = /(?:^|\b)(?:g[eé]n[eè]re|cr[eé]e|dessine|fais|imagine|produis)(?:-moi|\s+moi)?\s+(?:une?|des?|l['’]|un)?\s*(?:image|photo|illustration|dessin|logo|avatar|tableau|affiche|fond d['’]écran|audio|musique|vid[eé]o)\b/i.test(text || '');
   if (_isMediaAsk && (!window.EVAProviders?.EVAMedia || !window.EVAProviders.EVAMedia.isEnabled(S.config))) {
@@ -824,6 +875,7 @@ async function handleSend(customText) {
         var _docItem = allDocs[_di];
         if (!_docItem) continue;
         var _docTxt = (_docItem.text || '').trim();
+        // PDF scanné (peu/pas de texte) + Gemini actif : lecture PDF native directe par Gemini
         if (_docTxt.length < 40 && _docItem.pdfBase64 && _sendProv === 'gemini' && S.config && S.config.geminiApiKey) {
           try {
             window.setThinkingPhase(_SVG_THINK_SEARCH, 'Lecture PDF...', 'Analyse visuelle du PDF "' + _docItem.name + '" via Gemini...');
@@ -868,14 +920,18 @@ async function handleSend(customText) {
     }
     setEvaStatus('EVA RÉFLÉCHIT...', 'thinking');
   }
+  if (typeof window.setThinkingPhase === 'function') {
+    window.setThinkingPhase(_SVG_THINK_BRAIN, 'Analyse...', 'Analyse et r\u00e9daction de la r\u00e9ponse...');
+  }
 
   // Override system prompt so chat-handler uses ours
   var origSys = window.EVA_SYSTEM_PROMPT;
   window.EVA_SYSTEM_PROMPT = sysPrompt;
 
+  // Timeout adapté : 120s en local (hors téléchargement initial), 40s sur le cloud
   var _aiTimeoutMs = _isLocalProv ? 120000 : 40000;
-  var _aiPromise = window.EVAChatHandler.sendMessage(msgContent, { tone: S.tone });
-  var _timeoutPromise = new Promise(function(_, reject) {
+  var aiPromise = window.EVAChatHandler.sendMessage(msgContent, { tone: S.tone });
+  var timeoutPromise = new Promise(function(_, reject) {
     var elapsed = 0;
     var iv = setInterval(function() {
       if (window._evaDownloadingLocalModel) return;
@@ -885,27 +941,19 @@ async function handleSend(customText) {
         reject(new Error("Le modèle d'intelligence artificielle met trop de temps à répondre."));
       }
     }, 1000);
-    _aiPromise.then(function(){ clearInterval(iv); }, function(){ clearInterval(iv); });
+    aiPromise.then(function(){ clearInterval(iv); }, function(){ clearInterval(iv); });
   });
-  var result = await Promise.race([_aiPromise, _timeoutPromise]).catch(function(err) {
+  var result = await Promise.race([aiPromise, timeoutPromise]).catch(function(err) {
+    console.error('[handleSend] Erreur ou timeout sendMessage:', err);
     return { success: false, error: (err && err.message) ? err.message : String(err) };
   });
 
   window.EVA_SYSTEM_PROMPT = origSys;
+  if (typeof window._clearJarvisThinkingWatchdog === 'function') window._clearJarvisThinkingWatchdog();
 
   var hasCW = result.content && /\[ACTION:\s*\{[^}]*"(agentic_task|screenshot|sysinfo|run_script|lock|sleep|shutdown|open_ide_file)"/i.test(result.content);
-
   if (hasCW) {
     S.cwRunning = true;
-  // FIX v5.6: Safety timer
-  if (S.cwRunning) {
-    setTimeout(function() {
-      if (S.cwRunning) {
-        S.cwRunning = false;
-        console.warn('[EVA-CW] Safety timer: cwRunning reset apres 60s');
-      }
-    }, 60000);
-  }
     S.busy = true;
   }
   hideTyping();
@@ -936,15 +984,16 @@ async function handleSend(customText) {
     if (hasCW && (!cleanContent || cleanContent.trim().length < 5)) {
       cleanContent = "Je m'en occupe tout de suite ! Je lance l'exécution sur votre PC via CloudWorks.";
     }
-    if (cleanContent && cleanContent.trim()) {
-      streamEvaMsg(cleanContent);
+    if (!cleanContent || !cleanContent.trim()) {
+      cleanContent = (result.content && result.content.trim()) ? result.content.trim() : "C'est fait.";
     }
+    streamEvaMsg(cleanContent);
     if (Array.isArray(window._evaPendingConfirmCards) && window._evaPendingConfirmCards.length && window.EVAConnectors && window.EVAConnectors.renderConfirmationCard) {
       window._evaPendingConfirmCards.splice(0).forEach(function(cfgCard) {
         try { window.EVAConnectors.renderConfirmationCard(cfgCard); } catch(_) {}
       });
     }
-    await saveConvMsg(text || '[Image]', cleanContent || result.content.slice(0, 200));
+    await saveConvMsg(text || '[Image]', cleanContent || (result.content && result.content.slice(0, 200)) || 'Réponse');
     
     /* ── Mise à jour des statistiques Firebase ── */
     if (window.updateUsageStats) {
@@ -958,6 +1007,20 @@ async function handleSend(customText) {
 
     /* ── Erreur Puter : session expirée ── */
     if (_errMsg === 'SESSION_PUTER_EXPIRED') {
+      if (window._isJarvisActive) {
+        var puterVoice = "Votre session Puter a expiré. J'ai ouvert l'application pour que vous puissiez vous reconnecter.";
+        if (window.eva && window.eva.overlay) {
+          window.eva.overlay.setState('speaking', puterVoice);
+        }
+        if (window.eva && window.eva.window && typeof window.eva.window.show === 'function') {
+          window.eva.window.show();
+        }
+        window._jarvisState = 'answering';
+        if (window.EVATTS && typeof window.EVATTS.speakTextStreaming === 'function') {
+          window.EVATTS.speakTextStreaming(puterVoice, S.config);
+        }
+        if (typeof saveConvMsg === 'function') await saveConvMsg(text || '[Vocal]', puterVoice);
+      }
       appendMsg('eva', '');
       var _bubbles2 = document.querySelectorAll('.message.eva .msg-bubble');
       var _lb2 = _bubbles2[_bubbles2.length - 1];
@@ -983,39 +1046,65 @@ async function handleSend(customText) {
       }
       toast('Session Puter expirée — reconnexion requise', 'warning');
 
-    /* ── Erreur Puter : quota dépassé / solde insuffisant ── */
+    /* -- Erreur Puter : quota depasse / solde insuffisant -- */
     } else if (_errMsg === 'PUTER_QUOTA_EXCEEDED') {
+      var quotaVoice = "Vous n'avez plus de quota d'utilisation sur votre compte Puter. Veuillez changer votre compte Puter ou choisir un autre fournisseur IA dans les param\u00e8tres.";
+      if (window._isJarvisActive) {
+        window._jarvisState = 'answering';
+        if (window.eva && window.eva.overlay) {
+          window.eva.overlay.setState('speaking', quotaVoice);
+        }
+        if (window.EVATTS && typeof window.EVATTS.speakTextStreaming === 'function') {
+          window.EVATTS.speakTextStreaming(quotaVoice, window.S ? window.S.config : {});
+        }
+        if (typeof saveConvMsg === 'function') await saveConvMsg(text || '[Vocal]', quotaVoice);
+      }
       appendMsg('eva', '');
       var _bubblesQuota = document.querySelectorAll('.message.eva .msg-bubble');
       var _lbQuota = _bubblesQuota[_bubblesQuota.length - 1];
       if (_lbQuota) {
         _lbQuota.innerHTML =
-          '<div style="font-size:0.84em;font-weight:700;margin-bottom:8px;color:#f59e0b;">⚠️ Quota Puter épuisé</div>' +
+          '<div style="font-size:0.84em;font-weight:700;margin-bottom:8px;color:#f59e0b;">\u26a0\ufe0f Quota Puter \u00e9puis\u00e9</div>' +
           '<div style="font-size:0.78em;color:var(--text-muted);line-height:1.55;margin-bottom:10px;">' +
           'Vous n\'avez plus de quota d\'utilisation sur ce compte Puter. Changez de compte Puter ou passez sur un autre fournisseur IA.' +
           '</div>' +
           '<div style="display:flex;gap:8px;flex-wrap:wrap;">' +
-          '<button id="puterSwitchBtn" style="display:inline-flex;align-items:center;gap:6px;padding:7px 14px;border:1.5px solid var(--cyan);border-radius:10px;background:rgba(0,212,255,0.08);color:var(--cyan);font-size:0.78em;font-weight:700;cursor:pointer;font-family:inherit;">☁️ Changer de compte Puter</button>' +
-          '<button onclick="openSettings(\'ai\')" style="display:inline-flex;align-items:center;gap:6px;padding:7px 14px;border:1px solid rgba(245,158,11,0.45);border-radius:10px;background:rgba(245,158,11,0.08);color:#f59e0b;font-size:0.78em;font-weight:600;cursor:pointer;font-family:inherit;">⚙️ Changer de provider IA</button>' +
+          '<button id="puterUsePollinationsBtn" style="display:inline-flex;align-items:center;gap:6px;padding:7px 14px;border:1.5px solid #10b981;border-radius:10px;background:rgba(16,185,129,0.12);color:#34d399;font-size:0.78em;font-weight:700;cursor:pointer;font-family:inherit;">\u26a1 Passer sur Pollinations (Gratuit)</button>' +
+          '<button id="puterSwitchBtn" style="display:inline-flex;align-items:center;gap:6px;padding:7px 14px;border:1.5px solid var(--cyan);border-radius:10px;background:rgba(0,212,255,0.08);color:var(--cyan);font-size:0.78em;font-weight:700;cursor:pointer;font-family:inherit;">\u2601\ufe0f Changer de compte Puter</button>' +
+          '<button onclick="openSettings(\'ai\')" style="display:inline-flex;align-items:center;gap:6px;padding:7px 14px;border:1px solid rgba(245,158,11,0.45);border-radius:10px;background:rgba(245,158,11,0.08);color:#f59e0b;font-size:0.78em;font-weight:600;cursor:pointer;font-family:inherit;">\u2699\ufe0f Changer de provider IA</button>' +
           '</div>';
+        var _polBtn = document.getElementById('puterUsePollinationsBtn');
+        if (_polBtn) {
+          _polBtn.addEventListener('click', async function() {
+            if (S && S.config) {
+              S.config.aiProvider = 'pollinations';
+              if (typeof saveCfg === 'function') try { saveCfg(); } catch(_) {}
+              if (typeof saveConfig === 'function') try { await saveConfig(); } catch(_) {}
+              if (window.EVAChatHandler && typeof window.EVAChatHandler.switchProvider === 'function') {
+                try { await window.EVAChatHandler.switchProvider('pollinations', S.config); } catch(_) {}
+              }
+              _lbQuota.innerHTML = '\u2705 Fournisseur bascul\u00e9 sur Pollinations (gratuit, sans quota Puter). Renvoyez votre message.';
+            }
+          });
+        }
         document.getElementById('puterSwitchBtn').addEventListener('click', async function() {
           this.disabled = true;
-          this.textContent = '⏳ Connexion...';
+          this.textContent = 'Connexion...';
           try { if (window.puter && window.puter.auth && typeof window.puter.auth.signOut === 'function') await window.puter.auth.signOut(); } catch(_) {}
           if (window._puterReconnectAction) {
             var ok = await window._puterReconnectAction();
             if (ok) {
-              _lbQuota.innerHTML = '✅ Nouveau compte Puter connecté ! Renvoyez votre message.';
+              _lbQuota.innerHTML = '\u2705 Nouveau compte Puter connect\u00e9 ! Renvoyez votre message.';
             } else {
               this.disabled = false;
-              this.textContent = '☁️ Réessayer';
+              this.textContent = 'R\u00e9essayer';
             }
           }
         });
       }
-      toast('Quota Puter épuisé — changez de compte ou de provider IA', 'warning');
+      toast('Quota Puter \u00e9puis\u00e9 \u2014 changez de compte ou de provider IA', 'warning');
 
-    /* ── Erreur Puter sur Edge : cookies tiers/popups bloqués ── */
+    /* -- Erreur Puter sur Edge : cookies tiers/popups bloques -- */
     } else if (_errMsg === 'EDGE_PUTER_BLOCKED') {
       appendMsg('eva', '');
       var _bubblesEdge = document.querySelectorAll('.message.eva .msg-bubble');
@@ -1053,27 +1142,78 @@ async function handleSend(customText) {
           _errMsg.toLowerCase().indexOf('timeout') !== -1
         )));
       if (_isNetworkErr && _netBanner) {
-        document.getElementById('networkErrorMsg').textContent = 'Connexion perdue — vérifie ta connexion internet et réessaie.';
+        document.getElementById('networkErrorMsg').textContent = 'Connexion perdue \u2014 v\u00e9rifie ta connexion internet et r\u00e9essaie.';
         _netBanner.style.display = 'flex';
+        if (window._isJarvisActive) {
+          var netVoiceErr = "Le mod\u00e8le met trop de temps \u00e0 r\u00e9pondre ou la connexion est perdue. V\u00e9rifiez votre connexion ou changez de fournisseur IA.";
+          window._jarvisState = 'answering';
+          if (window.eva && window.eva.overlay) {
+            window.eva.overlay.setState('speaking', netVoiceErr);
+          }
+          if (window.EVATTS && typeof window.EVATTS.speakTextStreaming === 'function') {
+            window.EVATTS.speakTextStreaming(netVoiceErr, window.S ? window.S.config : {});
+          }
+          if (typeof saveConvMsg === 'function') await saveConvMsg(text || '[Vocal]', netVoiceErr);
+        }
       } else {
         var _errText = _isLocalProv
-          ? ("Modèle local : " + (typeof _errMsg === 'string' ? _errMsg : "indisponible"))
-          : ("Désolée, une erreur est survenue : " + (typeof _errMsg === 'string' ? _errMsg : "Erreur inconnue"));
+          ? ("Mod\u00e8le local : " + (typeof _errMsg === 'string' ? _errMsg : "indisponible"))
+          : ("D\u00e9sol\u00e9e, une erreur est survenue : " + (typeof _errMsg === 'string' ? _errMsg : "Erreur inconnue"));
+        if (window._isJarvisActive) {
+          var voiceErr = _isLocalProv
+            ? "Le mod\u00e8le local n'a pas pu r\u00e9pondre. V\u00e9rifiez sa configuration dans les param\u00e8tres."
+            : "D\u00e9sol\u00e9e, je n'ai pas pu obtenir de r\u00e9ponse. V\u00e9rifiez les param\u00e8tres de votre fournisseur IA.";
+          window._jarvisState = 'answering';
+          if (window.eva && window.eva.overlay) {
+            window.eva.overlay.setState('speaking', voiceErr);
+          }
+          if (window.EVATTS && typeof window.EVATTS.speakTextStreaming === 'function') {
+            window.EVATTS.speakTextStreaming(voiceErr, window.S ? window.S.config : {});
+          }
+          if (typeof saveConvMsg === 'function') await saveConvMsg(text || '[Vocal]', voiceErr);
+        }
         appendMsg('eva', _errText);
-        console.error("Erreur IA détaillée :", _errMsg);
+        console.error("Erreur IA d\u00e9taill\u00e9e :", _errMsg);
         var _bubbles = document.querySelectorAll('.message.eva .msg-bubble');
         var _lastBubble = _bubbles[_bubbles.length - 1];
         if (_lastBubble) {
           var _reportBtn = document.createElement('button');
           _reportBtn.onclick = function() { openReportModal(); };
           _reportBtn.style.cssText = 'display:inline-flex;align-items:center;gap:6px;margin-top:8px;padding:5px 12px;border:1px solid rgba(248,113,113,0.5);border-radius:8px;background:rgba(248,113,113,0.08);color:#f87171;font-size:0.78em;cursor:pointer;font-family:inherit;';
-          _reportBtn.innerHTML = '<svg viewBox="0 0 24 24" width="12" height="12" stroke="currentColor" fill="none" stroke-width="2"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></svg> Signaler ce problème';
+          _reportBtn.innerHTML = '<svg viewBox="0 0 24 24" width="12" height="12" stroke="currentColor" fill="none" stroke-width="2"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></svg> Signaler ce probl\u00e8me';
           _lastBubble.appendChild(_reportBtn);
         }
-        toast(_isLocalProv ? 'Modèle local indisponible' : 'Erreur IA — vérifiez les paramètres', 'error');
+        toast(_isLocalProv ? 'Mod\u00e8le local indisponible' : 'Erreur IA \u2014 v\u00e9rifiez les param\u00e8tres', 'error');
       }
     }
+    if (window.S) {
+      window.S.busy = false;
+      window.S.cwRunning = false;
     }
+    if (typeof window.evaResetWakeWordState === 'function') {
+      window.evaResetWakeWordState();
+    }
+  }
+  } catch(err) {
+    console.error("[handleSend] Exception inattendue:", err);
+    if (typeof window._clearJarvisThinkingWatchdog === "function") window._clearJarvisThinkingWatchdog();
+    if (typeof hideTyping === "function") hideTyping();
+    if (window.S) {
+      window.S.busy = false;
+      window.S.cwRunning = false;
+    }
+    if (window._isJarvisActive) {
+      var catchVoice = "Une difficult\u00e9 technique est survenue. Pouvez-vous r\u00e9p\u00e9ter votre question ?";
+      if (window.eva && window.eva.overlay) {
+        window.eva.overlay.setState("speaking", catchVoice);
+      }
+      window._jarvisState = "answering";
+      if (window.EVATTS && typeof window.EVATTS.speakTextStreaming === "function") {
+        window.EVATTS.speakTextStreaming(catchVoice, window.S ? window.S.config : {});
+      }
+      if (typeof saveConvMsg === "function") await saveConvMsg(text || "[Vocal]", catchVoice);
+    }
+  }
 }
 
 /* Bannière réseau auto via browser offline event (ignorée en mode local) */
@@ -1181,10 +1321,28 @@ function streamEvaMsg(content) {
   scrollDown();
 
   var plain = extractTtsText(content);
+  if (window._lastHasFileAction && window._isJarvisActive) {
+    window._lastHasFileAction = false;
+    var fileNote = "J'ai ouvert l'application sur votre écran pour que vous puissiez visualiser et télécharger votre document.";
+    plain = plain ? (plain.trim() + " " + fileNote) : fileNote;
+  }
 
-  // TTS
-  if (S.ttsOn && window.EVATTS && plain && plain.trim().length > 0) {
+  // TTS (Forcé en Mode Jarvis pour que l'utilisateur entende EVA en arrière-plan)
+  var isSystemAbortMsg = content && content.includes('Génération interrompue');
+  if (!isSystemAbortMsg && (S.ttsOn || window._isJarvisActive) && window.EVATTS && plain && plain.trim().length > 0) {
     setEvaStatus('EVA PARLE...', 'speaking');
+    if (window._isJarvisActive) {
+      if (/\b(me mets en veille|passe en veille|repasse en veille|mets en veille|\u00e0 plus tard|bonne (?:journ\u00e9e|soir\u00e9e)|au revoir)\b/i.test(plain)) {
+        window._jarvisCloseAfterSpeak = true;
+      }
+      window._jarvisState = 'answering';
+      var preview = plain.substring(0, 100) + (plain.length > 100 ? '...' : '');
+      if (window.eva && window.eva.overlay) {
+        window.eva.overlay.setState('speaking', preview);
+      } else if (window.eva && window.eva.jarvis) {
+        window.eva.jarvis.setState('speaking', preview, true);
+      }
+    }
     window.EVATTS.speakTextStreaming(plain, S.config);
   } else {
     setEvaStatus('EVA ÉCRIT...', 'writing');
@@ -1193,6 +1351,24 @@ function streamEvaMsg(content) {
     // on s'assure d'arrêter tout TTS en cours
     if (S.ttsOn && window.EVATTS && (!plain || plain.trim().length === 0)) {
       window.EVATTS.stopTTS();
+    }
+    if (window._isJarvisActive) {
+      if (window.eva && window.eva.overlay) {
+        window.eva.overlay.setState('speaking', content ? content.substring(0, 100) : 'Réponse générée.');
+        setTimeout(function() {
+          if (window._isJarvisActive && window.eva && window.eva.overlay) {
+            window.eva.overlay.hide();
+            window._isJarvisActive = false;
+          }
+        }, 3500);
+      } else if (window.eva && window.eva.jarvis) {
+        setTimeout(function() {
+          if (window._isJarvisActive) {
+            window.eva.jarvis.setState('hidden', '', false);
+            window._isJarvisActive = false;
+          }
+        }, 3500);
+      }
     }
   }
 
@@ -1600,6 +1776,7 @@ function handleFileSelect(e) {
         var entry = S.documents.find(function(d){ return d.name === f.name && d._loading; });
         if (entry) {
           entry.text = text;
+          // Si PDF scanné (peu/pas de texte) et <= 8 Mo : préparer pdfBase64 pour lecture visuelle Gemini
           if (ext2 === 'pdf' && (!text || text.trim().length < 40) && f.size <= 8 * 1024 * 1024) {
             try {
               var ab = await f.arrayBuffer();
@@ -1671,6 +1848,11 @@ function _refreshFilePreviewBars() {
   }
 }
 window._refreshFilePreviewBars = _refreshFilePreviewBars;
+
+function _docIconExt(ext) {
+  var icons = { pdf:'📄', doc:'📝', docx:'📝', xls:'📊', xlsx:'📊', ppt:'📋', pptx:'📋', txt:'📃', csv:'📊' };
+  return icons[ext] || '📎';
+}
 
 function clearImageAttachment() {
   S.image = null; S.images = [];

@@ -224,7 +224,10 @@ async function setup(uid){
    if(d.exists && d.data()?.forceLogout===true){
     device.update({forceLogout:false,online:false}).catch(()=>{});
     try{ if(w.S?.sessionId) w.db.collection('users').doc(uid).collection('sessions').doc(w.S.sessionId).update({revoke:true}).catch(()=>{}); }catch(_){}
-    if(w.firebase?.auth) w.firebase.auth().signOut().then(()=>{ localStorage.removeItem('eva_session_id'); w.location.href='/app-login.html'; });
+    if(w.firebase?.auth) {
+      if(typeof w.evaSignOut==='function') w.evaSignOut('/app-login.html');
+      else w.firebase.auth().signOut().then(()=>{ localStorage.removeItem('eva_session_id'); w.location.href='/app-login.html'; });
+    }
    }
   },console.error);
   const oldUnsub=unsubscribe;

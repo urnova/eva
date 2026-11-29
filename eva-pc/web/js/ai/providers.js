@@ -937,16 +937,41 @@ function _todayKey() {
 }
 
 const EVAQuotas = {
+  _memCache: null,
+  _uid() {
+    return (typeof window !== 'undefined' && window.S && window.S.user && window.S.user.uid) || 'anon';
+  },
+  _resetMemory() {
+    this._memCache = null;
+  },
   _load() {
+    const today = _todayKey();
+    const uid = this._uid();
     try {
-      const raw = JSON.parse(localStorage.getItem('eva_quotas_v2') || '{}');
-      if (raw.date !== _todayKey()) return { date: _todayKey(), counts: {} };
-      return { date: raw.date, counts: raw.counts || {} };
-    } catch (_) { return { date: _todayKey(), counts: {} }; }
+      const pQuotas = typeof window !== 'undefined' && window.S && window.S.profile && window.S.profile.quotas;
+      if (pQuotas && pQuotas.date === today) {
+        const clone = { date: today, counts: Object.assign({}, pQuotas.counts || {}) };
+        this._memCache = { uid, date: today, counts: clone.counts };
+        return clone;
+      }
+      if (this._memCache && this._memCache.uid === uid && this._memCache.date === today) {
+        return { date: today, counts: Object.assign({}, this._memCache.counts || {}) };
+      }
+    } catch (_) {}
+    return { date: today, counts: {} };
   },
   reset() {
     const empty = { date: _todayKey(), counts: {} };
-    try { localStorage.setItem('eva_quotas_v2', JSON.stringify(empty)); } catch (_) {}
+    this._memCache = { uid: this._uid(), date: empty.date, counts: {} };
+    if (typeof window !== 'undefined' && window.S && window.S.profile) {
+      window.S.profile.quotas = empty;
+    }
+    if (typeof window !== 'undefined' && window.S?.user?.uid && window.db) {
+      try {
+        window.db.collection('users').doc(window.S.user.uid)
+          .set({ quotas: empty }, { merge: true }).catch(() => {});
+      } catch (_) {}
+    }
     return empty;
   },
   record(provider, model) {
@@ -957,8 +982,11 @@ const EVAQuotas = {
       const mk = p + ':' + model;
       store.counts[mk] = (store.counts[mk] || 0) + 1;
     }
-    try { localStorage.setItem('eva_quotas_v2', JSON.stringify(store)); } catch (_) {}
-    if (window.S?.user?.uid && window.db) {
+    this._memCache = { uid: this._uid(), date: store.date, counts: Object.assign({}, store.counts) };
+    if (typeof window !== 'undefined' && window.S && window.S.profile) {
+      window.S.profile.quotas = { date: store.date, counts: Object.assign({}, store.counts) };
+    }
+    if (typeof window !== 'undefined' && window.S?.user?.uid && window.db) {
       try {
         window.db.collection('users').doc(window.S.user.uid)
           .set({ quotas: { date: store.date, counts: store.counts } }, { merge: true }).catch(() => {});
@@ -1048,14 +1076,15 @@ class GeminiProvider {
 // ═══ MEDIA GENERATION (IMAGE / AUDIO / VIDEO — DISABLED BY DEFAULT) ═══
 const EVAMedia = {
   POLLINATIONS_COOLDOWN_MS: 45000,
-  _COOLDOWN_KEY: 'eva_media_pollinations_last',
+  _cooldownByUid: {},
   isEnabled(cfg) {
     const c = cfg || (window.S && window.S.config) || {};
     return c.mediaEnabled === true;
   },
   getPollinationsRemainingSec() {
     try {
-      const last = parseInt(localStorage.getItem(this._COOLDOWN_KEY) || '0', 10) || 0;
+      const uid = (window.S && window.S.user && window.S.user.uid) || 'anon';
+      const last = this._cooldownByUid[uid] || 0;
       const diff = Date.now() - last;
       if (diff >= 0 && diff < this.POLLINATIONS_COOLDOWN_MS) {
         return Math.ceil((this.POLLINATIONS_COOLDOWN_MS - diff) / 1000);
@@ -1064,7 +1093,10 @@ const EVAMedia = {
     return 0;
   },
   _markPollinationsUsed() {
-    try { localStorage.setItem(this._COOLDOWN_KEY, String(Date.now())); } catch (_) {}
+    try {
+      const uid = (window.S && window.S.user && window.S.user.uid) || 'anon';
+      this._cooldownByUid[uid] = Date.now();
+    } catch (_) {}
   },
   async compressImageForFirestore(url) {
     if (!url || typeof document === 'undefined') return url;

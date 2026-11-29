@@ -142,7 +142,6 @@ function _speakFallback(text, config, onStart, onEnd) {
 function _getEngine(config) {
   var prov = (config && config.voiceProvider) ||
              (window.S && window.S.config && window.S.config.voiceProvider) ||
-             (typeof localStorage !== 'undefined' ? localStorage.getItem('eva_voice_provider') : null) ||
              'edge-neural';
 
   if (prov === 'edge-neural') {
@@ -426,10 +425,9 @@ function _getEngine(config) {
       speak: function(text, cfg, onStart, onEnd) {
         var key = (cfg && cfg.elevenLabsApiKey) ||
                   (window.S && window.S.config && window.S.config.elevenLabsApiKey) ||
-                  (typeof localStorage !== 'undefined' ? localStorage.getItem('eva_elevenlabs_key') : null);
+                  null;
         var voiceId = (cfg && cfg.elevenLabsVoiceId) ||
                       (window.S && window.S.config && window.S.config.elevenLabsVoiceId) ||
-                      (typeof localStorage !== 'undefined' ? localStorage.getItem('eva_elevenlabs_voice') : null) ||
                       '21m00Tcm4TlvDq8ikWAM'; /* Rachel par défaut */
 
         if (!key) {

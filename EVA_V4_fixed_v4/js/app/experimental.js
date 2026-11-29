@@ -5,40 +5,28 @@
 (function() {
   'use strict';
 
-  /* ── Clé localStorage ── */
-  var EXP_KEY = 'eva_experimental';
-
-  /* ── Lire l'état expérimental ── */
-  /* Priorité : S.config.experimentalFeatures (Firestore) > localStorage */
+  /* ── Lire l'état expérimental (strictement par compte Firestore, zéro localStorage) ── */
   function isExperimentalEnabled() {
     try {
-      /* Si le profil Firestore est chargé, il fait foi (sync multi-appareils) */
       if (window.S && window.S.config && typeof window.S.config.experimentalFeatures === 'boolean') {
         return window.S.config.experimentalFeatures;
       }
-      return localStorage.getItem(EXP_KEY) === '1';
+      return false;
     } catch(e) { return false; }
   }
   window.isExperimentalEnabled = isExperimentalEnabled;
 
   /* ── Sauvegarder l'état ── */
   function setExperimental(enabled) {
-    try {
-      if (enabled) localStorage.setItem(EXP_KEY, '1');
-      else localStorage.removeItem(EXP_KEY);
-    } catch(e) {}
-
     if (window.S && window.S.config) {
       window.S.config.experimentalFeatures = !!enabled;
     }
 
     applyExperimental(enabled);
 
-    /* Aussi sauver dans cfg() si disponible */
-    if (window.cfg && window.saveCfg) {
+    /* Sauvegarder dans le profil Firebase utilisateur via saveCfg() */
+    if (window.saveCfg) {
       try {
-        var c = window.cfg();
-        c.experimentalFeatures = !!enabled;
         window.saveCfg();
       } catch(e) {}
     }
@@ -187,16 +175,6 @@
 
   /* ── Aussi appliquer à l'init de l'auth (pour les navigations directes) ── */
   document.addEventListener('eva:authReady', function() {
-    /* Synchroniser Firestore → localStorage pour cohérence multi-appareils */
-    if (window.S && window.S.config && typeof window.S.config.experimentalFeatures === 'boolean') {
-      try {
-        if (window.S.config.experimentalFeatures) {
-          localStorage.setItem(EXP_KEY, '1');
-        } else {
-          localStorage.removeItem(EXP_KEY);
-        }
-      } catch(e) {}
-    }
     applyExperimental(isExperimentalEnabled());
   });
 

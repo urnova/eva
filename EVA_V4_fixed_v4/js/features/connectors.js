@@ -8,9 +8,7 @@
 (function(w) {
   'use strict';
 
-  var STORAGE_KEY = 'eva_connectors_v1';
-  var GWS_TOKEN_KEY = 'eva_gws_oauth';
-  var ONBOARDING_DISMISSED_KEY = 'eva_gws_onboarding_dismissed';
+  var _lastSyncUid = null;
 
   var DEFAULT_STATE = {
     calendar:          { mode: 'native', mcpUrl: '', mcpAuth: '', mcpTool: '', codemodEndpoint: '', codemodCode: '' },
@@ -23,6 +21,7 @@
     linear:            { mode: 'off',    token: '', mcpUrl: '', mcpAuth: '', mcpTool: '', codemodEndpoint: '', codemodCode: '' },
     spotify:           { mode: 'off',    mcpUrl: '', mcpAuth: '', mcpTool: '', codemodEndpoint: '', codemodCode: '' },
     userDisabledGdrive: false,
+    onboardingDismissed: false,
     googleAccounts:    [], // [{ email, isPrimary, accessToken, expiresAt, scopes }]
     enabledAccounts:   { calendar: {}, gmail: {}, gdrive: {} },
     activeGoogleEmail: '',
@@ -53,30 +52,29 @@
   }
 
   function loadState() {
-    var local = {};
-    try { local = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}'); } catch(_) {}
-    var prof = (w.S && w.S.profile && w.S.profile.connectors) || {};
+    var prof = (w.S && w.S.user && w.S.profile && w.S.profile.connectors) || {};
     var out = {};
     Object.keys(DEFAULT_STATE).forEach(function(k) {
       if (k === 'customMcps') {
-        var rawCustom = Array.isArray(local.customMcps) && local.customMcps.length ? local.customMcps : (Array.isArray(prof.customMcps) ? prof.customMcps : []);
+        var rawCustom = Array.isArray(prof.customMcps) ? prof.customMcps : [];
         out.customMcps = rawCustom.map(function(m) {
           return Object.assign({ type: 'mcp', enabled: true, auth: '', tool: '', code: '' }, m || {});
         });
       } else if (k === 'googleAccounts') {
-        out.googleAccounts = _mergeAccounts(local.googleAccounts, prof.googleAccounts);
+        out.googleAccounts = _mergeAccounts([], prof.googleAccounts);
       } else if (k === 'enabledAccounts') {
-        var le = local.enabledAccounts || {};
         var pe = prof.enabledAccounts || {};
         out.enabledAccounts = {
-          calendar: Object.assign({}, pe.calendar || {}, le.calendar || {}),
-          gmail: Object.assign({}, pe.gmail || {}, le.gmail || {}),
-          gdrive: Object.assign({}, pe.gdrive || {}, le.gdrive || {})
+          calendar: Object.assign({}, pe.calendar || {}),
+          gmail: Object.assign({}, pe.gmail || {}),
+          gdrive: Object.assign({}, pe.gdrive || {})
         };
       } else if (k === 'activeGoogleEmail') {
-        out.activeGoogleEmail = local.activeGoogleEmail || prof.activeGoogleEmail || '';
+        out.activeGoogleEmail = prof.activeGoogleEmail || '';
+      } else if (typeof DEFAULT_STATE[k] === 'boolean') {
+        out[k] = (typeof prof[k] === 'boolean') ? prof[k] : DEFAULT_STATE[k];
       } else {
-        out[k] = Object.assign({}, DEFAULT_STATE[k], prof[k] || {}, local[k] || {});
+        out[k] = Object.assign({}, DEFAULT_STATE[k], prof[k] || {});
       }
     });
     if (!out.activeGoogleEmail && out.googleAccounts.length) {
@@ -87,12 +85,14 @@
   }
 
   async function saveState(st) {
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(st)); } catch(_) {}
-    if (w.S && w.S.profile) w.S.profile.connectors = st;
-    if (w.S && w.S.user && w.db) {
-      try {
-        await w.db.collection('users').doc(w.S.user.uid).set({ connectors: st }, { merge: true });
-      } catch(e) { console.warn('[Connectors] Firestore save:', e.message); }
+    if (w.S && w.S.user) {
+      if (!w.S.profile) w.S.profile = {};
+      w.S.profile.connectors = st;
+      if (w.db) {
+        try {
+          await w.db.collection('users').doc(w.S.user.uid).set({ connectors: st }, { merge: true });
+        } catch(e) { console.warn('[Connectors] Firestore save:', e.message); }
+      }
     }
   }
 
@@ -122,13 +122,7 @@
       var pri = validAccs.find(function(a) { return a.isPrimary; }) || validAccs[0];
       if (pri) return pri;
     }
-    try {
-      var raw = JSON.parse(localStorage.getItem(GWS_TOKEN_KEY) || 'null');
-      if (!raw || !raw.accessToken) return null;
-      if (raw.expiresAt && Date.now() > raw.expiresAt) return null;
-      if (email && raw.email && raw.email !== email) return null;
-      return raw;
-    } catch(_) { return null; }
+    return null;
   }
 
   async function connectGoogleWorkspace(opts) {
@@ -171,7 +165,6 @@
         expiresAt: Date.now() + 55 * 60 * 1000,
         connectedAt: Date.now()
       };
-      try { localStorage.setItem(GWS_TOKEN_KEY, JSON.stringify(payload)); } catch(_) {}
 
       var st = loadState();
       st.googleAccounts = _mergeAccounts([payload], st.googleAccounts || []);
@@ -200,17 +193,12 @@
       if (st.activeGoogleEmail === email) {
         st.activeGoogleEmail = st.googleAccounts[0] ? st.googleAccounts[0].email : '';
       }
-      try {
-        var curRaw = JSON.parse(localStorage.getItem(GWS_TOKEN_KEY) || 'null');
-        if (curRaw && curRaw.email === email) localStorage.removeItem(GWS_TOKEN_KEY);
-      } catch(_) {}
     } else {
       st.googleAccounts = [];
       st.activeGoogleEmail = '';
       st.calendar.mode = 'off';
       st.gmail.mode = 'off';
       st.gdrive.mode = 'off';
-      localStorage.removeItem(GWS_TOKEN_KEY);
     }
     await saveState(st);
     if (w.toast) w.toast(email ? ('Compte retiré : ' + email) : 'Google Workspace déconnecté', 'info');
@@ -228,14 +216,6 @@
       }
     });
     if (touched) {
-      try {
-        var curRaw = JSON.parse(localStorage.getItem(GWS_TOKEN_KEY) || 'null');
-        if (curRaw && String(curRaw.email || '').toLowerCase() === String(email).toLowerCase()) {
-          curRaw.expired = true;
-          curRaw.expiresAt = Date.now() - 1000;
-          localStorage.setItem(GWS_TOKEN_KEY, JSON.stringify(curRaw));
-        }
-      } catch(_) {}
       await saveState(st);
     }
   }
@@ -324,14 +304,22 @@
     '</div>';
   }
 
+  function resetMemoryCache() {
+    _mailItems = [];
+    _mailSelected = null;
+    _mailLastError = null;
+    _driveFiles = [];
+    _driveError = null;
+    _lastSyncUid = null;
+  }
+
   function syncViewsAfterProfile() {
     try {
-      var st = loadState();
-      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(st)); } catch(_) {}
-      var tok = getGoogleToken();
-      if (tok) {
-        try { localStorage.setItem(GWS_TOKEN_KEY, JSON.stringify(tok)); } catch(_) {}
+      var curUid = (w.S && w.S.user && w.S.user.uid) || null;
+      if (_lastSyncUid && _lastSyncUid !== curUid) {
+        resetMemoryCache();
       }
+      _lastSyncUid = curUid;
       syncNavVisibility();
       if (typeof w._updateCalGoogleBtn === 'function') w._updateCalGoogleBtn();
       if (document.getElementById('viewCalendar')?.classList.contains('active') && typeof w.loadEvents === 'function') {
@@ -354,10 +342,6 @@
   async function setActiveGoogleAccount(email) {
     var st = loadState();
     st.activeGoogleEmail = email || '';
-    var acc = (st.googleAccounts || []).find(function(a) { return a.email === email; });
-    if (acc && acc.accessToken) {
-      try { localStorage.setItem(GWS_TOKEN_KEY, JSON.stringify(acc)); } catch(_) {}
-    }
     await saveState(st);
   }
 
@@ -1098,7 +1082,9 @@
       wrap.remove();
     };
     wrap.querySelector('#gwsOnbLater').onclick = function() {
-      localStorage.setItem(ONBOARDING_DISMISSED_KEY, '1');
+      var st = loadState();
+      st.onboardingDismissed = true;
+      saveState(st);
       wrap.remove();
     };
   }
@@ -1370,7 +1356,7 @@
       try {
         if (!w.S || !w.S.user) return;
         if (getGoogleToken()) return;
-        if (localStorage.getItem(ONBOARDING_DISMISSED_KEY) === '1') return;
+        if (loadState().onboardingDismissed) return;
         var created = w.S.profile && w.S.profile.createdAt && w.S.profile.createdAt.toMillis ? w.S.profile.createdAt.toMillis() : 0;
         if (created && (Date.now() - created) < 10 * 60 * 1000) {
           showOnboardingModal();
@@ -1387,6 +1373,7 @@
     connectGoogleWorkspace: connectGoogleWorkspace,
     disconnectGoogleWorkspace: disconnectGoogleWorkspace,
     markGoogleAccountExpired: markGoogleAccountExpired,
+    resetMemoryCache: resetMemoryCache,
     syncViewsAfterProfile: syncViewsAfterProfile,
     syncNavVisibility: syncNavVisibility,
     getAllAccountsForSection: getAllAccountsForSection,

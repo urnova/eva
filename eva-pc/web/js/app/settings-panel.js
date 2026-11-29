@@ -627,9 +627,32 @@ function renderSettings(section) {
       '<div id="usageCloudStatsBody"><div class="settings-section" style="text-align:center;padding:24px;"><div class="loader" style="margin:0 auto;"></div><div style="margin-top:10px;font-size:0.78em;color:var(--text-muted);">Chargement des statistiques CloudWorks...</div></div></div>';
     c.innerHTML = _regHtml;
 
-    // Provider actuel
+    // Provider actuel + résolution stricte du modèle associé à ce provider
     var _curProv = (S.config && S.config.aiProvider) || '?';
-    var _curModel = (S.config && (S.config.pollinationsModel || S.config.puterModel || S.config.openaiModel || S.config.geminiModel)) || '—';
+    var _modelKeyByProv = {
+      eva: 'evaModel',
+      puter: 'puterModel',
+      pollinations: 'pollinationsModel',
+      gemini: 'geminiModel',
+      openai: 'openaiModel',
+      claude: 'claudeModel',
+      qwen: 'qwenModel',
+      lmstudio: 'customModel',
+      ollama: 'ollamaModel'
+    };
+    var _defaultModelByProv = {
+      eva: 'EVA-Expert',
+      puter: 'gpt-4o-mini',
+      pollinations: 'openai',
+      gemini: 'gemini-2.5-flash',
+      openai: 'gpt-4o-mini',
+      claude: 'claude-3-5-haiku-20241022',
+      qwen: 'Qwen2.5-1.5B-Instruct-q4f16_1-MLC',
+      lmstudio: 'Serveur local',
+      ollama: 'llama3'
+    };
+    var _mkCur = _modelKeyByProv[_curProv];
+    var _curModel = (_mkCur && S.config && S.config[_mkCur]) || _defaultModelByProv[_curProv] || '—';
     var _provLabel = { pollinations:'Pollinations', gemini:'Google Gemini', puter:'Puter Cloud', openai:'OpenAI', claude:'Claude', qwen:'Local Privé', eva:'E.V.A Local', lmstudio:'LM Studio', ollama:'Ollama' }[_curProv] || _curProv;
 
     // Date d'inscription
@@ -981,7 +1004,7 @@ function renderSettings(section) {
         '<div class="settings-section">' +
         '<div class="settings-section-title">Danger zone</div>' +
       '<div style="display:flex;flex-direction:column;gap:8px">' +
-      '<button class="btn btn-secondary" onclick="auth.signOut().then(function(){window.location.href=\'/\';})">🚪 Se déconnecter</button>' +
+      '<button class="btn btn-secondary" onclick="if(window.evaSignOut){window.evaSignOut(\'/\');}else{auth.signOut().then(function(){window.location.href=\'/\';});}">🚪 Se déconnecter</button>' +
       '<button class="btn btn-danger" onclick="if(confirm(\'Supprimer toutes les conversations ? Cette action est irréversible.\'))clearAllConvs()">🗑️ Effacer toutes les conversations</button>' +
       '<button class="btn btn-danger" onclick="deleteMyAccount()" style="margin-top:4px">⛔ Supprimer mon compte</button>' +
       '</div>' +

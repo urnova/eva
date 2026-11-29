@@ -1,4 +1,4 @@
-﻿/* ═══════════════════════════════════════════════════
+/* ═══════════════════════════════════════════════════
    SETTINGS
 ═══════════════════════════════════════════════════ */
 function openSettings(section) {
@@ -98,7 +98,7 @@ function renderSettings(section) {
       eva:      { label:'E.V.A', icon:'', tag:'LOCAL', tagColor:'#a855f7', desc:'Modèles officiels E.V.A par Astral Technologie. 100% local, 100% privé. Propulsé par WebLLM — téléchargement automatique et mise en cache navigateur.', models:[{id:'EVA-Expert',label:'EVA Expert — 3B · Meilleure qualité'},{id:'EVA-Rapide',label:'EVA Rapide — 1B · Ultra-rapide'}], modelKey:'evaModel' },
       puter:    { label:'Puter Cloud', icon:'☁️', tag:'GRATUIT', tagColor:'#06b6d4', desc:'Accès gratuit via Puter.com. Modèles GPT-4o disponibles. Quota : ~50 à 100 messages par jour et par compte.', models:[{id:'gpt-4o-mini',label:'GPT-4o Mini — Rapide'},{id:'gpt-4o',label:'GPT-4o — Expert'}], modelKey:'puterModel' },
       gemini:       { label:'Google Gemini', icon:'💎', tag:'GRATUIT', tagColor:'#38bdf8', desc:'API officielle Google Gemini (Flash 2.5, Pro 2.5). Nécessite une clé gratuite Google AI Studio (aistudio.google.com).', models:[{id:'gemini-2.5-flash',label:'Gemini 2.5 Flash — Rapide & Gratuit'},{id:'gemini-2.5-pro',label:'Gemini 2.5 Pro — Raisonnement'},{id:'gemini-2.0-flash',label:'Gemini 2.0 Flash'}], modelKey:'geminiModel' },
-      pollinations: { label:'Pollinations', icon:'🌸', tag:'GRATUIT', tagColor:'#06b6d4', desc:'100% gratuit, sans compte ni clé API. Propulsé par GPT-OSS 20B (OVH). Quota : 1 message toutes les 10 secondes environ.', models:[{id:'openai-fast',label:'GPT-OSS 20B — Gratuit · Rapide'}], modelKey:'pollinationsModel' },
+      pollinations: { label:'Pollinations', icon:'🌸', tag:'GRATUIT', tagColor:'#06b6d4', desc:'100% gratuit, sans compte ni clé API. Accès à GPT-4o, Gemini, DeepSeek, Llama. Quota : 1 message toutes les 10 secondes environ.', models:[{id:'openai',label:'GPT-4o Mini — Rapide'},{id:'openai-fast',label:'GPT-4o — Expert'},{id:'mistral',label:'Mistral Nemo — Puissant'},{id:'llama',label:'Llama 3.3 70B — Open Source'},{id:'deepseek',label:'DeepSeek-V3 — Très performant'},{id:'gemini',label:'Gemini Flash 2.0 — Google'},{id:'gemini-thinking',label:'Gemini 2.0 Thinking — Raisonnement'}], modelKey:'pollinationsModel' },
       openai:   { label:'OpenAI',      icon:'🤖', tag:'PAYANT',  tagColor:'#10b981', desc:'GPT-4o, GPT-4 Turbo. Nécessite une clé API OpenAI. Supporte la vision (analyse d\'images).', models:[{id:'gpt-4o-mini',label:'GPT-4o Mini — Rapide'},{id:'gpt-4o',label:'GPT-4o — Expert'},{id:'gpt-4-turbo',label:'GPT-4 Turbo — Puissant'},{id:'gpt-3.5-turbo',label:'GPT-3.5 Turbo — Économique'}], modelKey:'openaiModel' },
       claude:   { label:'Claude',      icon:'🧠', tag:'PAYANT',  tagColor:'#10b981', desc:'Claude Haiku et Opus d\'Anthropic. Excellent pour le raisonnement et l\'analyse. Supporte la vision.', models:[{id:'claude-3-5-haiku-20241022',label:'Haiku — Rapide'},{id:'claude-3-opus-20240229',label:'Opus — Ultra'}], modelKey:'claudeModel' },
       qwen:     { label:'Local Privé', icon:'🖥️', tag:'LOCAL',   tagColor:'#f59e0b', desc:'Modèle IA local, 100% privé. Fonctionne sans internet. Analyse d\'images via Puter (connexion requise pour la vision). ⚠️ Performances limitées selon le modèle choisi.', models:[{id:'Qwen2.5-1.5B-Instruct-q4f16_1-MLC',label:'Qwen2.5 1.5B — Léger (~900 MB)'},{id:'Qwen2.5-3B-Instruct-q4f16_1-MLC',label:'Qwen2.5 3B — Équilibré (~1.8 GB)'},{id:'Llama-3.2-3B-Instruct-q4f16_1-MLC',label:'Llama 3.2 3B — Recommandé (~1.8 GB)'},{id:'Phi-3.5-mini-instruct-q4f16_1-MLC',label:'Phi 3.5 Mini — Meilleur (~2.2 GB)'},{id:'Qwen2.5-7B-Instruct-q4f16_1-MLC',label:'Qwen2.5 7B — Puissant (~4 GB)'}], modelKey:'qwenModel' },
@@ -252,7 +252,7 @@ function renderSettings(section) {
         '<div style="background:rgba(56,189,248,0.07);border:1px solid rgba(56,189,248,0.28);border-radius:12px;padding:12px 14px;margin-bottom:10px;">' +
           '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:8px;">' +
             '<div style="font-size:0.78em;font-weight:700;color:#7dd3fc;">💎 Configuration rapide &amp; gratuite (1 clic)</div>' +
-            '<button type="button" class="btn btn-primary" style="padding:6px 12px;font-size:0.74em;" onclick="window.open(\'https://aistudio.google.com/apikey\',\'_blank\',\'noopener\')">🔑 Obtenir ma clé gratuite</button>' +
+            '<button type="button" class="btn btn-primary" style="padding:6px 12px;font-size:0.74em;" onclick="var u=\'https://aistudio.google.com/apikey\';if(window.eva&&window.eva.shell&&window.eva.shell.openExternal){window.eva.shell.openExternal(u);}else{window.open(u,\'_blank\',\'noopener\');}">🔑 Obtenir ma clé gratuite</button>' +
           '</div>' +
           '<div style="font-size:0.69em;color:var(--text-muted);line-height:1.55;">' +
             '<strong>1.</strong> Cliquez sur <em>Obtenir ma clé gratuite</em> (Google AI Studio, sans carte bancaire)<br>' +
@@ -627,9 +627,32 @@ function renderSettings(section) {
       '<div id="usageCloudStatsBody"><div class="settings-section" style="text-align:center;padding:24px;"><div class="loader" style="margin:0 auto;"></div><div style="margin-top:10px;font-size:0.78em;color:var(--text-muted);">Chargement des statistiques CloudWorks...</div></div></div>';
     c.innerHTML = _regHtml;
 
-    // Provider actuel
+    // Provider actuel + résolution stricte du modèle associé à ce provider
     var _curProv = (S.config && S.config.aiProvider) || '?';
-    var _curModel = (S.config && (S.config.pollinationsModel || S.config.puterModel || S.config.openaiModel || S.config.geminiModel)) || '—';
+    var _modelKeyByProv = {
+      eva: 'evaModel',
+      puter: 'puterModel',
+      pollinations: 'pollinationsModel',
+      gemini: 'geminiModel',
+      openai: 'openaiModel',
+      claude: 'claudeModel',
+      qwen: 'qwenModel',
+      lmstudio: 'customModel',
+      ollama: 'ollamaModel'
+    };
+    var _defaultModelByProv = {
+      eva: 'EVA-Expert',
+      puter: 'gpt-4o-mini',
+      pollinations: 'openai',
+      gemini: 'gemini-2.5-flash',
+      openai: 'gpt-4o-mini',
+      claude: 'claude-3-5-haiku-20241022',
+      qwen: 'Qwen2.5-1.5B-Instruct-q4f16_1-MLC',
+      lmstudio: 'Serveur local',
+      ollama: 'llama3'
+    };
+    var _mkCur = _modelKeyByProv[_curProv];
+    var _curModel = (_mkCur && S.config && S.config[_mkCur]) || _defaultModelByProv[_curProv] || '—';
     var _provLabel = { pollinations:'Pollinations', gemini:'Google Gemini', puter:'Puter Cloud', openai:'OpenAI', claude:'Claude', qwen:'Local Privé', eva:'E.V.A Local', lmstudio:'LM Studio', ollama:'Ollama' }[_curProv] || _curProv;
 
     // Date d'inscription
@@ -858,7 +881,7 @@ function renderSettings(section) {
       if (_statsTarget) _statsTarget.innerHTML = '<div class="settings-section" style="color:var(--text-muted);text-align:center;padding:30px;">Erreur lors de la récupération des statistiques :<br><code style="font-size:0.8em;color:#ef4444;">' + e.message + '</code></div>';
     });
 
-  } else if (section === 'brain') {
+} else if (section === 'brain') {
     var _bNodes = (S.evaMemory && Array.isArray(S.evaMemory.nodes)) ? S.evaMemory.nodes : [];
     var _bLinks = (S.evaMemory && Array.isArray(S.evaMemory.links)) ? S.evaMemory.links : [];
     var _bListHtml = _bNodes.length
@@ -981,7 +1004,7 @@ function renderSettings(section) {
         '<div class="settings-section">' +
         '<div class="settings-section-title">Danger zone</div>' +
       '<div style="display:flex;flex-direction:column;gap:8px">' +
-      '<button class="btn btn-secondary" onclick="auth.signOut().then(function(){window.location.href=\'/\';})">🚪 Se déconnecter</button>' +
+      '<button class="btn btn-secondary" onclick="if(window.evaSignOut){window.evaSignOut(\'/\');}else{auth.signOut().then(function(){window.location.href=\'/\';});}">🚪 Se déconnecter</button>' +
       '<button class="btn btn-danger" onclick="if(confirm(\'Supprimer toutes les conversations ? Cette action est irréversible.\'))clearAllConvs()">🗑️ Effacer toutes les conversations</button>' +
       '<button class="btn btn-danger" onclick="deleteMyAccount()" style="margin-top:4px">⛔ Supprimer mon compte</button>' +
       '</div>' +
@@ -991,13 +1014,14 @@ function renderSettings(section) {
     setTimeout(loadSessions, 100);
       setTimeout(renderAccountDevices, 100);
   } else if (section === 'notifications') {
-    var notifPerm = ('Notification' in window) ? Notification.permission : 'unavailable';
+    var isPcApp = !!(window.eva && window.eva.app);
+    var notifPerm = isPcApp ? 'granted' : (('Notification' in window) ? Notification.permission : 'unavailable');
     var _svgCheck   = '<svg viewBox="0 0 24 24" width="13" height="13" style="display:inline-block;vertical-align:middle;margin-right:3px;stroke:#4ade80;fill:none;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round"><polyline points="20 6 9 17 4 12"/></svg>';
     var _svgCross   = '<svg viewBox="0 0 24 24" width="13" height="13" style="display:inline-block;vertical-align:middle;margin-right:3px;stroke:#f87171;fill:none;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>';
     var _svgClock   = '<svg viewBox="0 0 24 24" width="13" height="13" style="display:inline-block;vertical-align:middle;margin-right:3px;stroke:var(--text-muted);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>';
     var _svgWarn    = '<svg viewBox="0 0 24 24" width="13" height="13" style="display:inline-block;vertical-align:middle;margin-right:3px;stroke:var(--text-dim);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>';
-    var permLabel = {granted:_svgCheck+'Autorisées', denied:_svgCross+'Bloquées', default:_svgClock+'Non configurées', unavailable:_svgWarn+'Non supporté'}[notifPerm] || notifPerm;
-    var permColor = {granted:'var(--cyan)', denied:'#ff4d6d', default:'var(--text-muted)', unavailable:'var(--text-dim)'}[notifPerm] || 'var(--text-muted)';
+    var permLabel = isPcApp ? (_svgCheck+'Natives (Windows)') : ({granted:_svgCheck+'Autorisées', denied:_svgCross+'Bloquées', default:_svgClock+'Non configurées', unavailable:_svgWarn+'Non supporté'}[notifPerm] || notifPerm);
+    var permColor = isPcApp ? 'var(--cyan)' : ({granted:'var(--cyan)', denied:'#ff4d6d', default:'var(--text-muted)', unavailable:'var(--text-dim)'}[notifPerm] || 'var(--text-muted)');
     var hasFcmToken = !!_fcmToken;
     /* Construire la liste unifiée : fcmDevices (objets) + orphelins dans fcmTokens */
     var _knownDevices = (S.profile && Array.isArray(S.profile.fcmDevices)) ? S.profile.fcmDevices.filter(function(d){ return d && d.token; }) : [];
@@ -1014,36 +1038,57 @@ function renderSettings(section) {
     c.innerHTML =
       '<div class="settings-section">' +
       '<div class="settings-section-title">Notifications</div>' +
-      '<div style="background:rgba(123,139,245,0.08);border:1px solid rgba(123,139,245,0.25);border-radius:10px;padding:10px 14px;margin-bottom:12px;font-size:0.72em;color:var(--text-muted);line-height:1.5;">' +
-        '<svg viewBox="0 0 24 24" width="13" height="13" style="display:inline-block;vertical-align:middle;margin-right:5px;stroke:#7b8bf5;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>' +
-        '<strong style="color:#7b8bf5">Nouveau :</strong> Grâce à la technologie Vercel Serverless, vous recevez vos alertes push en temps réel, <strong>même si l’application est fermée</strong> !' +
-      '</div>' +
-      '<div class="settings-row">' +
-        '<div><div class="settings-row-label">Permission navigateur</div><div class="settings-row-sub">Chrome, Edge, Firefox, Opera</div></div>' +
-        '<div style="color:'+permColor+';font-size:0.82em;font-weight:600">'+permLabel+'</div>' +
-      '</div>' +
-      '<div class="settings-row">' +
-        '<div><div class="settings-row-label">Statut Serverless</div><div class="settings-row-sub">Actives en arrière-plan (Cloud Push)</div></div>' +
-        '<div style="color:'+fcmColor+';font-size:0.80em;font-weight:600">'+fcmStatus+'</div>' +
-      '</div>' +
-      (notifPerm !== 'granted' && notifPerm !== 'denied' && notifPerm !== 'unavailable' ?
-        '<button class="btn btn-primary" onclick="activateNotifications()" style="margin-top:10px;width:100%;display:flex;align-items:center;justify-content:center;gap:6px"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>Activer les notifications</button>' +
-        '<div style="font-size:0.71em;color:var(--text-muted);margin-top:8px">Recevez vos alarmes et rappels <strong>en toutes circonstances</strong> — fonctionne nativement sur PC et Android.</div>'
-      : notifPerm === 'granted' ?
-        '<div style="display:flex;gap:8px;margin-top:10px">' +
-        '<button class="btn btn-secondary" onclick="deactivateNotifications()" style="flex:1;display:flex;align-items:center;justify-content:center;gap:6px"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13.73 21a2 2 0 0 1-3.46 0"/><path d="M18.63 13A17.89 17.89 0 0 1 18 8"/><path d="M6.26 6.26A5.86 5.86 0 0 0 6 8c0 7-3 9-3 9h14"/><path d="M18 8a6 6 0 0 0-9.33-5"/><line x1="2" y1="2" x2="22" y2="22"/></svg>Désactiver</button>' +
-        (hasFcmToken ? '' : '<button class="btn btn-primary" onclick="activateNotifications()" style="flex:1;display:flex;align-items:center;justify-content:center;gap:6px"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>Re-enregistrer</button>') +
+      (isPcApp ?
+        '<div style="background:rgba(0,212,255,0.08);border:1px solid rgba(0,212,255,0.25);border-radius:10px;padding:12px 14px;margin-bottom:12px;font-size:0.75em;color:var(--text);line-height:1.5;">' +
+          '<div style="display:flex;align-items:center;gap:8px;margin-bottom:5px;font-weight:700;color:var(--cyan);">' +
+            '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>' +
+            'Notifications Windows natives' +
+          '</div>' +
+          'E.V.A est intégrée au <strong>Centre de notifications de Windows</strong>. Vos rappels, alarmes, événements et notifications de mises à jour s\'affichent nativement, même lorsqu\'E.V.A est en arrière-plan dans la barre des tâches.' +
         '</div>' +
-        '<button class="btn btn-primary" onclick="testNotification()" style="margin-top:8px;width:100%;background:rgba(123,139,245,0.12);border-color:var(--cyan);display:flex;align-items:center;justify-content:center;gap:6px"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg>Tester une notification</button>' +
-        '<div style="font-size:0.71em;color:var(--text-muted);margin-top:8px;display:flex;align-items:center;gap:5px">' +
-        (hasFcmToken ? '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="var(--cyan)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>Push Serverless actif — Vous recevrez des alertes même site fermé.' : '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="var(--text-muted)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>Notifications non enregistrées. Cliquez sur Re-enregistrer.') +
-        '</div>'
-      : notifPerm === 'denied' ?
-        '<div style="background:rgba(255,77,109,0.1);border:1px solid rgba(255,77,109,0.3);border-radius:10px;padding:12px;margin-top:10px;font-size:0.78em;color:var(--text-muted);display:flex;gap:8px;align-items:flex-start">' +
-        '<svg viewBox="0 0 24 24" width="14" height="14" flex-shrink:0;margin-top:1px fill="none" stroke="#f87171" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;margin-top:1px"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>' +
-        '<span>Les notifications ont été bloquées par votre navigateur. Pour les réactiver, cliquez sur l\'icône de cadenas dans la barre d\'adresse et autorisez les notifications pour E.V.A.</span>' +
-        '</div>'
-      : '') +
+        '<div class="settings-row">' +
+          '<div><div class="settings-row-label">Système de notifications</div><div class="settings-row-sub">Centre de notifications Windows 10 & 11</div></div>' +
+          '<div style="color:var(--cyan);font-size:0.82em;font-weight:600">' + _svgCheck + 'Natives actives</div>' +
+        '</div>' +
+        '<div class="settings-row">' +
+          '<div><div class="settings-row-label">Arrière-plan PC</div><div class="settings-row-sub">Actif dans la zone des icônes cachées (Systray)</div></div>' +
+          '<div style="color:var(--cyan);font-size:0.80em;font-weight:600">' + _svgCheck + 'Toujours actif</div>' +
+        '</div>' +
+        '<button class="btn btn-primary" onclick="testNotification()" style="margin-top:12px;width:100%;background:rgba(0,212,255,0.15);border-color:var(--cyan);display:flex;align-items:center;justify-content:center;gap:6px">' +
+          '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg>Tester une notification Windows' +
+        '</button>'
+      :
+        '<div style="background:rgba(123,139,245,0.08);border:1px solid rgba(123,139,245,0.25);border-radius:10px;padding:10px 14px;margin-bottom:12px;font-size:0.72em;color:var(--text-muted);line-height:1.5;">' +
+          '<svg viewBox="0 0 24 24" width="13" height="13" style="display:inline-block;vertical-align:middle;margin-right:5px;stroke:#7b8bf5;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>' +
+          '<strong style="color:#7b8bf5">Nouveau :</strong> Grâce à la technologie Vercel Serverless, vous recevez vos alertes push en temps réel, <strong>même si l’application est fermée</strong> !' +
+        '</div>' +
+        '<div class="settings-row">' +
+          '<div><div class="settings-row-label">Permission navigateur</div><div class="settings-row-sub">Chrome, Edge, Firefox, Opera</div></div>' +
+          '<div style="color:'+permColor+';font-size:0.82em;font-weight:600">'+permLabel+'</div>' +
+        '</div>' +
+        '<div class="settings-row">' +
+          '<div><div class="settings-row-label">Statut Serverless</div><div class="settings-row-sub">Actives en arrière-plan (Cloud Push)</div></div>' +
+          '<div style="color:'+fcmColor+';font-size:0.80em;font-weight:600">'+fcmStatus+'</div>' +
+        '</div>' +
+        (notifPerm !== 'granted' && notifPerm !== 'denied' && notifPerm !== 'unavailable' ?
+          '<button class="btn btn-primary" onclick="activateNotifications()" style="margin-top:10px;width:100%;display:flex;align-items:center;justify-content:center;gap:6px"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>Activer les notifications</button>' +
+          '<div style="font-size:0.71em;color:var(--text-muted);margin-top:8px">Recevez vos alarmes et rappels <strong>en toutes circonstances</strong> — fonctionne nativement sur PC et Android.</div>'
+        : notifPerm === 'granted' ?
+          '<div style="display:flex;gap:8px;margin-top:10px">' +
+          '<button class="btn btn-secondary" onclick="deactivateNotifications()" style="flex:1;display:flex;align-items:center;justify-content:center;gap:6px"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13.73 21a2 2 0 0 1-3.46 0"/><path d="M18.63 13A17.89 17.89 0 0 1 18 8"/><path d="M6.26 6.26A5.86 5.86 0 0 0 6 8c0 7-3 9-3 9h14"/><path d="M18 8a6 6 0 0 0-9.33-5"/><line x1="2" y1="2" x2="22" y2="22"/></svg>Désactiver</button>' +
+          (hasFcmToken ? '' : '<button class="btn btn-primary" onclick="activateNotifications()" style="flex:1;display:flex;align-items:center;justify-content:center;gap:6px"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>Re-enregistrer</button>') +
+          '</div>' +
+          '<button class="btn btn-primary" onclick="testNotification()" style="margin-top:8px;width:100%;background:rgba(123,139,245,0.12);border-color:var(--cyan);display:flex;align-items:center;justify-content:center;gap:6px"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg>Tester une notification</button>' +
+          '<div style="font-size:0.71em;color:var(--text-muted);margin-top:8px;display:flex;align-items:center;gap:5px">' +
+          (hasFcmToken ? '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="var(--cyan)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>Push Serverless actif — Vous recevrez des alertes même site fermé.' : '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="var(--text-muted)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>Notifications non enregistrées. Cliquez sur Re-enregistrer.') +
+          '</div>'
+        : notifPerm === 'denied' ?
+          '<div style="background:rgba(255,77,109,0.1);border:1px solid rgba(255,77,109,0.3);border-radius:10px;padding:12px;margin-top:10px;font-size:0.78em;color:var(--text-muted);display:flex;gap:8px;align-items:flex-start">' +
+          '<svg viewBox="0 0 24 24" width="14" height="14" flex-shrink:0;margin-top:1px fill="none" stroke="#f87171" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;margin-top:1px"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>' +
+          '<span>Les notifications ont été bloquées par votre navigateur. Pour les réactiver, cliquez sur l\'icône de cadenas dans la barre d\'adresse et autorisez les notifications pour E.V.A.</span>' +
+          '</div>'
+        : '')
+      ) +
       '</div>' +
       '<div class="settings-section">' +
       '<div class="settings-section-title">Types de notifications</div>' +
@@ -2673,6 +2718,13 @@ window.saveAISettings = saveAISettings;
 window.saveVoiceSettings = saveVoiceSettings;
 
 
+
+
+/* ═══════════════════════════════════════════════════
+   UNIFIED SESSIONS & CLOUDWORKS BIDIRECTIONAL SYNC (D2)
+   ═══════════════════════════════════════════════════ */
+var _sessionsUnsub = null;
+var _cwDevicesSessUnsub = null;
 
 
 /* ═══════════════════════════════════════════════════

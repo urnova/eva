@@ -1,7 +1,77 @@
-﻿/* ═══ AUTH ═══ */
+/* ═══ PURGE LOCAL STORAGE PAR COMPTE + ISOLATION MÉMOIRE ═══ */
+var _LEGACY_USER_LS_KEYS = [
+  'eva_config', 'eva_theme', 'eva_quotas_v2',
+  'eva_connectors_v1', 'eva_gws_oauth', 'eva_gws_onboarding_dismissed',
+  'eva_user_city', 'eva_experimental',
+  'eva_voice_provider', 'eva_elevenlabs_key', 'eva_elevenlabs_voice',
+  'eva_welcome_last_idx', 'eva_media_pollinations_last',
+  'eva_tutorial_done_v1', 'cw_target_device'
+];
+function evaPurgeLegacyLocalData() {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      _LEGACY_USER_LS_KEYS.forEach(function(k) {
+        try { localStorage.removeItem(k); } catch(_) {}
+      });
+    }
+  } catch(_) {}
+}
+window.evaPurgeLegacyLocalData = evaPurgeLegacyLocalData;
+
+function evaResetAccountMemory() {
+  if (typeof S !== 'undefined' && S) {
+    S.profile = null;
+    S.config = {};
+    S.keyPersonality = null;
+    S.adaptationEnabled = true;
+    S.evaMemory = null;
+    S.convs = [];
+    S.messages = [];
+    S.convId = null;
+    S.conv = {};
+    S.events = [];
+    S.notes = [];
+    S.ttsOn = true;
+    S.wakeWordOn = false;
+  }
+  if (window.EVAConnectors && typeof window.EVAConnectors.resetMemoryCache === 'function') {
+    try { window.EVAConnectors.resetMemoryCache(); } catch(_) {}
+  }
+  if (window.EVAProviders && window.EVAProviders.EVAQuotas && typeof window.EVAProviders.EVAQuotas._resetMemory === 'function') {
+    try { window.EVAProviders.EVAQuotas._resetMemory(); } catch(_) {}
+  }
+  if (window.EVAWakeWord && typeof window.EVAWakeWord.stop === 'function') {
+    try { window.EVAWakeWord.stop(); } catch(_) {}
+  }
+}
+window.evaResetAccountMemory = evaResetAccountMemory;
+
+window.evaSignOut = function(redirectUrl) {
+  evaPurgeLegacyLocalData();
+  evaResetAccountMemory();
+  window._evaLastAuthUid = null;
+  try { localStorage.removeItem('eva_session_id'); } catch(_) {}
+  var target = redirectUrl || (window.eva ? '/app-login.html' : '/login');
+  return auth.signOut().then(function() {
+    window.location.href = target;
+  });
+};
+
+/* ═══ AUTH ═══ */
 function initAuth() {
+  evaPurgeLegacyLocalData();
   auth.onAuthStateChanged(function(user) {
-    if (!user) { window.location.href = window.eva ? '/app-login.html' : '/login'; return; }
+    evaPurgeLegacyLocalData();
+    if (!user) {
+      evaResetAccountMemory();
+      window._evaLastAuthUid = null;
+      window.location.href = window.eva ? '/app-login.html' : '/login';
+      return;
+    }
+    if (window._evaLastAuthUid && window._evaLastAuthUid !== user.uid) {
+      evaResetAccountMemory();
+    }
+    window._evaLastAuthUid = user.uid;
     S.user = user;
 
     
@@ -28,25 +98,64 @@ function initAuth() {
       if (!window.eva && ua.os.name) osName = ua.os.name;
     }
     
-    db.collection('users').doc(user.uid).collection('sessions').doc(S.sessionId).set({
-      device: devType,
-      browser: browserName,
-      os: osName,
-      revoke: false,
-      lastSeen: window.timestamp ? window.timestamp() : new Date(),
-      connectedAt: window.timestamp ? window.timestamp() : new Date(),
-      online: true
-    }, { merge: true }).then(function() {
-      // Écouter uniquement une révocation explicite (jamais sur un snapshot !doc.exists transitoire)
-      db.collection('users').doc(user.uid).collection('sessions').doc(S.sessionId).onSnapshot(function(doc) {
-        if (doc.exists && doc.data() && doc.data().revoke === true) {
-          auth.signOut().then(function() {
-            localStorage.removeItem('eva_session_id');
-            window.location.href = '/login';
-          });
-        }
-      });
-    }).catch(function() {});
+    // Vérifier uniquement si le compte est désactivé ou supprimé (ne jamais déconnecter sur erreur réseau/horloge transitoire)
+    user.getIdToken().catch(function(err) {
+      if (err && (err.code === 'auth/user-disabled' || err.code === 'auth/user-not-found')) {
+        console.warn('[AUTH] Compte désactivé ou supprimé :', err);
+        window.evaSignOut('/login');
+      }
+    });
+
+    var sessionRef = db.collection('users').doc(user.uid).collection('sessions').doc(S.sessionId);
+    sessionRef.get().then(function(docSnap) {
+      if (docSnap.exists && docSnap.data().revoke === true) {
+        console.warn('[AUTH] Session marquée comme révoquée, déconnexion immédiate...');
+        window.evaSignOut('/login');
+        return;
+      }
+
+      sessionRef.set({
+        device: devType,
+        browser: browserName,
+        os: osName,
+        appMode: appMode,
+        fingerprint: fp,
+        linkedDeviceId: window._cwDeviceId || localStorage.getItem('cw_device_id') || null,
+        revoke: false,
+        lastSeen: window.timestamp ? window.timestamp() : new Date(),
+        connectedAt: window.timestamp ? window.timestamp() : new Date(),
+        online: true
+      }, { merge: true });
+    }).catch(function(e) {
+      console.warn('[AUTH] Erreur lecture session locale :', e);
+    });
+    
+    // Keep alive every 5 minutes
+    setInterval(function() {
+      if (S.user) {
+        sessionRef.update({
+          lastSeen: window.timestamp ? window.timestamp() : new Date(),
+          online: true
+        }).catch(function(){});
+      }
+    }, 300000);
+    
+    window.addEventListener('beforeunload', function() {
+      if (S.user && S.sessionId) {
+        sessionRef.update({
+          online: false,
+          lastSeen: window.timestamp ? window.timestamp() : new Date()
+        }).catch(function(){});
+      }
+    });
+
+    // Écouter si la session a été révoquée en direct
+    sessionRef.onSnapshot(function(doc) {
+      if (doc.exists && doc.data().revoke === true) {
+        console.warn('[AUTH] Session révoquée en temps réel');
+        window.evaSignOut('/login');
+      }
+    });
 
     var _chatInitStarted = false;
     var _startChatOnce = function() {
@@ -58,19 +167,10 @@ function initAuth() {
     loadConvs();
     setTimeout(function(){ initFCM(); }, 3000);
     // Init wake word (stays off until user activates)
+    // wake-word.js PC gere le dispatch en premier plan via window.sendVoiceCommand
     if (window.EVAWakeWord) {
       window.EVAWakeWord.init({
-        wakeWords: ['eva', 'éva', 'hey eva', 'e.v.a'],
-        onCommand: function(cmd) {
-          // La wake word force l'envoi : on arrête le micro s'il est actif
-          if (window.EVASTS && window.EVASTS.getIsListening()) {
-            window.EVASTS.stopListening();
-          }
-          sendVoiceCommand(cmd);
-          setTimeout(function() {
-            if (S.wakeWordOn && window.EVAWakeWord && !S.busy) window.EVAWakeWord.start();
-          }, 5000);
-        }
+        wakeWords: ['eva', 'u00e9va', 'hey eva', 'e.v.a', 'eh va', 'eva,', 'u00e9va,']
       });
     }
   });
@@ -93,64 +193,57 @@ async function loadProfile(uid) {
       S._lastExtractTime = 0;
 
       // Nettoyage des liens corrompus (self-loops) et des doublons exacts
-      if (S.evaMemory && S.evaMemory.links) {
-          var initialLinkCount = S.evaMemory.links.length;
-          // 1. Enlever les self-loops
-          var cleanedLinks = S.evaMemory.links.filter(function(l) { return l.source !== l.target; });
-          
-          // 2. Supprimer les doublons stricts (même label, insensible à la casse)
-          var uniqueLinks = [];
-          cleanedLinks.forEach(function(l) {
-             var existing = uniqueLinks.find(function(ex) {
-                 var sameNodes = (ex.source === l.source && ex.target === l.target) || 
-                                 (ex.source === l.target && ex.target === l.source);
-                 var sameLabel = (ex.label || '').toLowerCase().trim() === (l.label || '').toLowerCase().trim();
-                 return sameNodes && sameLabel;
-             });
-             if (!existing) {
-                 uniqueLinks.push(l);
-             }
-          });
-          
-          S.evaMemory.links = uniqueLinks;
-          
-          if (S.evaMemory.links.length !== initialLinkCount) {
-              try { db.collection('users').doc(S.user.uid).set({ evaMemory: S.evaMemory }, { merge: true }); } catch(e){}
-          }
-      }
+      try {
+        if (S.evaMemory && Array.isArray(S.evaMemory.links)) {
+            var initialLinkCount = S.evaMemory.links.length;
+            var cleanedLinks = S.evaMemory.links.filter(function(l) { return l.source !== l.target; });
+            var uniqueLinks = [];
+            cleanedLinks.forEach(function(l) {
+               var existing = uniqueLinks.find(function(ex) {
+                   var sameNodes = (ex.source === l.source && ex.target === l.target) || 
+                                   (ex.source === l.target && ex.target === l.source);
+                   var sameLabel = (ex.label || '').toLowerCase().trim() === (l.label || '').toLowerCase().trim();
+                   return sameNodes && sameLabel;
+               });
+               if (!existing) { uniqueLinks.push(l); }
+            });
+            S.evaMemory.links = uniqueLinks;
+            if (S.evaMemory.links.length !== initialLinkCount) {
+                try { db.collection('users').doc(S.user.uid).set({ evaMemory: S.evaMemory }, { merge: true }); } catch(e){}
+            }
+        }
+      } catch(e) { console.error("Erreur nettoyage memoire:", e); }
 
       console.log('[loadProfile] Appel de renderUserUI...');
       renderUserUI(S.profile);
+      /* Préférences strictement isolées par compte Firestore (jamais fusionnées avec d'anciens caches) */
+      S.config = Object.assign({}, S.profile.preferences || {});
       if (S.profile.preferences) {
-        /* Firebase gagne sur le cache localStorage — sync multi-appareils */
-        S.config = Object.assign({}, S.config, S.profile.preferences);
-      // Migration automatique : openai-large est devenu payant sur Pollinations (nov 2026)
-      if (S.config && S.config.pollinationsModel === 'openai-large') {
-        S.config.pollinationsModel = 'openai-fast';
-        try { localStorage.setItem('eva_config', JSON.stringify(S.config)); } catch(e){}
-        // Persister aussi dans Firestore pour sync multi-appareils
-        try {
-          if (typeof db !== 'undefined' && S.user) {
-            db.collection('users').doc(S.user.uid).set(
-              { preferences: { pollinationsModel: 'openai-fast' } }, { merge: true }
-            ).catch(function(){});
-          }
-        } catch(e){}
-      }
-      // Fin migration
+        // Migration automatique : openai-large est devenu payant sur Pollinations (nov 2026)
+        if (S.config && S.config.pollinationsModel === 'openai-large') {
+          S.config.pollinationsModel = 'openai-fast';
+          // Persister dans Firestore pour sync multi-appareils
+          try {
+            if (typeof db !== 'undefined' && S.user) {
+              db.collection('users').doc(S.user.uid).set(
+                { preferences: { pollinationsModel: 'openai-fast' } }, { merge: true }
+              ).catch(function(){});
+            }
+          } catch(e){}
+        }
 
         /* Migration : si l'ancien provider par défaut 'native' est stocké, passer à 'eva-custom' */
         if (!S.config.voiceProvider || S.config.voiceProvider === 'native') {
           S.config.voiceProvider = 'eva-custom';
         }
-        /* Sync runtime state from merged config */
+        /* Sync runtime state from Firebase config */
         if (S.config.ttsOn !== undefined) S.ttsOn = S.config.ttsOn !== false;
         if (S.config.wakeWordOn !== undefined) S.wakeWordOn = !!S.config.wakeWordOn;
         if (window.updateTtsBtn) window.updateTtsBtn();
         if (window.updateProviderBadge) window.updateProviderBadge();
         var wwBtn = document.getElementById('wakeWordBtn');
         if (wwBtn) wwBtn.classList.toggle('active', S.wakeWordOn);
-        /* Appliquer l'etat reel de la wake word APRES chargement Firestore (source de verite) */
+        /* Appliquer l'etat reel de la wake word APRES chargement Firestore */
         if (window.EVAWakeWord) {
           if (S.wakeWordOn && !S.busy) {
             window.EVAWakeWord.start();
@@ -158,12 +251,8 @@ async function loadProfile(uid) {
             window.EVAWakeWord.stop();
           }
         }
-        /* Re-apply panel pref now that Firebase config is loaded */
-        
-        /* Persist merged config back to localStorage as cache */
-        try { localStorage.setItem('eva_config', JSON.stringify(S.config)); } catch(e){}
-        /* Synchroniser le chat handler et les labels avec le provider Firestore */
-        var _prov = S.config.aiProvider || 'puter';
+        /* Synchroniser le chat handler et les labels si déjà initialisés */
+        var _prov = S.config.aiProvider || 'gemini';
         if (window.EVAChatHandler) {
           window.EVAChatHandler.initChatHandler(Object.assign({aiProvider:_prov}, S.config));
         }
@@ -187,7 +276,7 @@ async function loadProfile(uid) {
             var pu = await puter.auth.getUser();
             if (pu && pu.username) {
               S.config.puterUsername = pu.username;
-              try { localStorage.setItem('eva_config', JSON.stringify(S.config)); } catch(e){}
+              if (window.saveCfg) window.saveCfg();
             } else if (S.profile.puterUsername && S.config.aiProvider === 'puter') {
               /* Bannière reconnexion uniquement si l'utilisateur a choisi Puter comme provider actif */
               showPuterReconnectBanner(S.profile.puterUsername);
@@ -206,13 +295,12 @@ async function loadProfile(uid) {
     }
   } catch(e) { 
     console.error('[loadProfile] Erreur critique:', e); 
-    // Fallback UI si Firestore échoue (offline ou panne)
     var el = document.getElementById('userNameText');
-    if (el && el.textContent === 'Chargement...') {
-      el.textContent = (S.user && S.user.email) ? S.user.email.split('@')[0] : 'Hors-ligne';
-      el.style.color = '#f59e0b';
+    if (el) {
+      el.textContent = 'Err: ' + e.message.substring(0,20);
+      el.title = e.message;
+      el.style.color = '#ef4444';
     }
-    // Débloquer l'UI malgré l'erreur
     document.dispatchEvent(new CustomEvent('eva:authReady'));
     if (window._initPathRouter) window._initPathRouter();
   }
@@ -351,11 +439,10 @@ function renderUserUI(p) {
       'Que préparons-nous ?',
       'Session prête'
     ];
-    var lastIdx = -1;
-    try { lastIdx = parseInt(localStorage.getItem('eva_welcome_last_idx') || '-1', 10); } catch(_) {}
+    var lastIdx = (typeof window._evaWelcomeLastIdx === 'number') ? window._evaWelcomeLastIdx : -1;
     var idx = Math.floor(Math.random() * variants.length);
     if (variants.length > 1 && idx === lastIdx) idx = (idx + 1) % variants.length;
-    try { localStorage.setItem('eva_welcome_last_idx', String(idx)); } catch(_) {}
+    window._evaWelcomeLastIdx = idx;
     var wEl = document.getElementById('welcomeGreeting');
     if (wEl) wEl.textContent = variants[idx];
 

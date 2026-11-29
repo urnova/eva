@@ -548,7 +548,13 @@ async function handleSend(customText) {
   var text = (typeof customText === 'string' && customText.trim()) ? customText.trim() : ((input && input.value) || '').trim();
   try {
     var _cityStmt = text.match(/\b(?:je suis|j[']habite|ma ville est|j suis)\s+(?:\u00e0|a|en)\s+([A-Za-z\u00c0-\u00ff'\-]{2,30})/i);
-    if (_cityStmt && _cityStmt[1]) { localStorage.setItem('eva_user_city', _cityStmt[1].trim()); }
+    if (_cityStmt && _cityStmt[1]) {
+      var _cleanCity = _cityStmt[1].trim();
+      if (window.S && window.S.profile) window.S.profile.city = _cleanCity;
+      if (window.S && window.S.user && typeof db !== 'undefined') {
+        db.collection('users').doc(window.S.user.uid).set({ city: _cleanCity }, { merge: true }).catch(function(){});
+      }
+    }
   } catch(_) {}
   if (input && !customText) { input.value = ''; input.style.height = 'auto'; }
   /* CW_UNIFIED_V2 */
@@ -1072,7 +1078,7 @@ async function handleSend(customText) {
           _polBtn.addEventListener('click', async function() {
             if (S && S.config) {
               S.config.aiProvider = 'pollinations';
-              try { localStorage.setItem('eva_config', JSON.stringify(S.config)); } catch(_) {}
+              if (typeof saveCfg === 'function') try { saveCfg(); } catch(_) {}
               if (typeof saveConfig === 'function') try { await saveConfig(); } catch(_) {}
               if (window.EVAChatHandler && typeof window.EVAChatHandler.switchProvider === 'function') {
                 try { await window.EVAChatHandler.switchProvider('pollinations', S.config); } catch(_) {}
