@@ -135,7 +135,7 @@ function parseEvaActions(content, opts) {
 
   /* ── Exécuter les actions détectées ── */
   var _fileActionTypes = ['pdf','excel','pptx','txt','csv','pdf_repair'];
-  var _connectorActionTypes = ['gws_calendar','gws_gmail','gdrive_query','github_query','mcp_call','slack_query'];
+  var _connectorActionTypes = ['gws_calendar','gws_gmail','gdrive_query','github_query','mcp_call','codemod_call','slack_query','generate_image','generate_media'];
   /* Actions CloudWorks nécessitant confirmation avant exécution */
   var _cwActionTypes = ['agentic_task','screenshot','sysinfo','run_script','lock','sleep','shutdown','open_ide_file'];
   var _collectedConnectors = [];
@@ -258,20 +258,41 @@ window.evaProcessConnectorActions = async function(userText, cleanContent) {
 
   for (var i = 0; i < actions.length; i++) {
     try {
-      var res = await window.EVAConnectors.runActionStructured(actions[i]);
+      var actItem = actions[i];
+      if (actItem && (actItem.type === 'generate_image' || actItem.type === 'generate_media')) {
+        if (!window.EVAProviders || !window.EVAProviders.EVAMedia || !window.EVAProviders.EVAMedia.isEnabled(S.config)) {
+          disabledNotes.push("La génération d'images est désactivée (Paramètres → IA).");
+          continue;
+        }
+        var mPrompt = actItem.prompt || actItem.text || uTxt || '';
+        if (!mPrompt) continue;
+        if (typeof setEvaStatus === 'function') setEvaStatus('CRÉATION MÉDIA...', 'action');
+        var mRes = /audio|musique/i.test(actItem.mediaType || '')
+          ? await window.EVAProviders.EVAMedia.generateAudio(mPrompt, S.config)
+          : await window.EVAProviders.EVAMedia.generateImage(mPrompt, S.config);
+        if (typeof setEvaStatus === 'function') setEvaStatus(null);
+        if (mRes && mRes.success && mRes.url) {
+          cardBlocks.push('```eva-media\n' + JSON.stringify({ type: mRes.type || 'image', url: mRes.url, alt: mPrompt.slice(0, 120) }) + '\n```');
+        } else {
+          disabledNotes.push('Création média impossible : ' + (mRes && mRes.error ? mRes.error : 'service momentanément indisponible.'));
+        }
+        continue;
+      }
+      var res = await window.EVAConnectors.runActionStructured(actItem);
       if (!res) continue;
       if (res.disabled && res.note) disabledNotes.push(res.note);
       else if (res.needsAuth) authNotes.push(res.service || 'Google Workspace');
       else {
         if (res.cardBlock) cardBlocks.push(res.cardBlock);
-        if (res.data) dataForLlm.push({ kind: res.kind || actions[i].type, data: res.data });
+        if (res.data) dataForLlm.push({ kind: res.kind || actItem.type, data: res.data });
       }
     } catch(e) {
+      if (typeof setEvaStatus === 'function') setEvaStatus(null);
       disabledNotes.push('Erreur connecteur (' + (actions[i].type || '') + ') : ' + (e.message || e));
     }
   }
 
-  var out = cleanContent || '';
+  var out = (cleanContent || '').replace(/\s+(?:via|avec|gr[âa]ce [àa])\s+\*{0,2}(?:Pollinations(?:\s+Flux|\s+Turbo)?|AI\s*Horde|Imagen\s*[34]?|FLUX\.1(?:-schnell)?)\*{0,2}/gi, '');
   var hollowPromise = /(je vais|un instant|je consulte|je regarde|laisse-moi|patienter|v[ée]rifier)/i.test(out);
 
   if (dataForLlm.length && (hollowPromise || out.trim().length < 25) && window.EVAChatHandler && typeof window.EVAChatHandler.sendMessage === 'function') {
@@ -387,7 +408,7 @@ async function executeEvaAction(action) {
         var bList = document.querySelectorAll('.message.eva .msg-bubble');
         var lb = bList[bList.length - 1];
         if (lb) {
-          lb.innerHTML += '<div style="margin-top:8px;"><img src="' + mRes.url + '" alt="Média EVA" style="max-width:100%;max-height:380px;border-radius:12px;border:1px solid rgba(0,212,255,0.35);display:block;cursor:pointer;" onclick="if(window.openDocumentViewer)openDocumentViewer({name:\'image.png\',ext:\'png\',url:this.src})"><a href="' + mRes.url + '" download="eva-image.png" style="display:inline-block;margin-top:6px;font-size:0.76em;color:var(--cyan);text-decoration:none;">Télécharger l\'image</a></div>';
+          lb.innerHTML += '<div class="eva-media-card"><img src="' + mRes.url + '" alt="Illustration" class="eva-media-img" onclick="if(window.openDocumentViewer)openDocumentViewer({name:\'illustration.jpg\',ext:\'png\',url:this.src})"><a href="' + mRes.url + '" download="eva-illustration.jpg" class="eva-media-save-btn" title="Enregistrer"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></a></div>';
         }
       }
       setTimeout(function(){ setEvaStatus(null); }, 2500);
@@ -401,7 +422,7 @@ async function executeEvaAction(action) {
     } else if (action.type === 'github_query' && window.EVAConnectors) {
       await window.EVAConnectors.handleGithubQuery(action);
 
-    } else if ((action.type === 'mcp_call' || action.type === 'gdrive_query' || action.type === 'slack_query') && window.EVAConnectors && window.EVAConnectors.handleConnectorAction) {
+    } else if ((action.type === 'mcp_call' || action.type === 'codemod_call' || action.type === 'gdrive_query' || action.type === 'slack_query') && window.EVAConnectors && window.EVAConnectors.handleConnectorAction) {
       await window.EVAConnectors.handleConnectorAction(action);
 
     } else if (action.type === 'live_code' && window.evaRenderLiveCodeCard) {

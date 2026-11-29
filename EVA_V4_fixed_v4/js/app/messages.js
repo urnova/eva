@@ -333,8 +333,36 @@ window.addFinalThinkingStep = function(label, detail) {
   }
 };
 
-/* Stoppe la génération en cours */
+/* Synchronise le bouton carre Stop avec la synthese vocale en cours */
+window._evaSyncTtsStopUI = function(isTtsSpeaking) {
+  var sendBtn = document.getElementById('sendBtn');
+  var stopBtn = document.getElementById('stopBtn');
+  if (!sendBtn || !stopBtn) return;
+  if (isTtsSpeaking) {
+    stopBtn.dataset.ttsActive = '1';
+    stopBtn.style.display = 'inline-flex';
+    sendBtn.style.display = 'none';
+  } else {
+    delete stopBtn.dataset.ttsActive;
+    if (!S.busy && !document.getElementById('typingInd')) {
+      stopBtn.style.display = 'none';
+      sendBtn.style.display = 'inline-flex';
+      sendBtn.disabled = false;
+    }
+  }
+};
+
+/* Stoppe la génération en cours et/ou la voix d'E.V.A */
 window.stopGeneration = function() {
+  var wasSpeakingOnly = !S.busy && !document.getElementById('typingInd') && !S.cwRunning;
+  if (window.EVATTS && typeof window.EVATTS.stopTTS === 'function') {
+    window.EVATTS.stopTTS();
+  }
+  if (wasSpeakingOnly) {
+    setEvaStatus(null);
+    if (window._evaSyncTtsStopUI) window._evaSyncTtsStopUI(false);
+    return;
+  }
   if (S.cwRunning && typeof window.cancelCloudWorksTask === 'function') {
     if (window._cwActiveTrackers) {
       Object.keys(window._cwActiveTrackers).forEach(window.cancelCloudWorksTask);
@@ -354,16 +382,23 @@ function hideTyping() {
   }
   if (_thinkTimer) { clearInterval(_thinkTimer); _thinkTimer = null; }
   document.querySelectorAll('#typingInd, .typing-bubble').forEach(function(el) { el.remove(); });
-  setEvaStatus(null);
-  /* FIX v5.6.11 : sendBtn restaure TOUJOURS meme si cwRunning=true */
+  var isSpeakingNow = !!(window.EVATTS && typeof window.EVATTS.isSpeaking === 'function' && window.EVATTS.isSpeaking());
+  if (!isSpeakingNow) setEvaStatus(null);
+  /* FIX v5.6.11 : sendBtn restaure TOUJOURS sauf si EVA est en train de parler */
   S.busy = false;
   var sendBtn = document.getElementById('sendBtn');
   var stopBtn = document.getElementById('stopBtn');
   if (sendBtn && stopBtn) {
-    stopBtn.style.display = 'none';
-    sendBtn.style.display = 'inline-flex';
-    var input = document.getElementById('msgInput');
-    sendBtn.disabled = false; /* FIX v5.6.14 : toujours enable sendBtn apres reponse */
+    if (isSpeakingNow) {
+      stopBtn.dataset.ttsActive = '1';
+      stopBtn.style.display = 'inline-flex';
+      sendBtn.style.display = 'none';
+    } else {
+      delete stopBtn.dataset.ttsActive;
+      stopBtn.style.display = 'none';
+      sendBtn.style.display = 'inline-flex';
+      sendBtn.disabled = false;
+    }
   }
 }
 
@@ -511,6 +546,9 @@ async function handleSend(customText) {
   if (!text && !img && !docPending) return;
   // Vider l'input immédiatement pour éviter qu'il reste bloqué visuellement
   if (input) { input.value = ''; input.style.height = 'auto'; }
+  if (window.EVATTS && typeof window.EVATTS.stopTTS === 'function') {
+    window.EVATTS.stopTTS();
+  }
   if (S.busy) { toast('Eva réfléchit...','info'); return; }
   if (!window.EVAChatHandler) { toast('Système non initialisé','error'); return; }
     if (S.documents && S.documents.some(function(d) { return d._loading; })) { toast('Lecture du document en cours...','warning'); return; }
@@ -669,7 +707,7 @@ async function handleSend(customText) {
       '\nACTIONS DISPONIBLES — utilise-les dès que l\'utilisateur le demande :\n' +
       '- Note → [ACTION:{"type":"note","title":"Titre","body":"Contenu"}]\n' +
       '- Agenda interne → [ACTION:{"type":"event","title":"Titre","date":"YYYY-MM-DD","time":"HH:MM"}]\n' +
-      (_mediaOn ? '- Image → [ACTION:{"type":"generate_image","prompt":"detailed English image prompt"}]\n' : '') +
+      (_mediaOn ? '- Image → écris une phrase courte sans citer le moteur technique, puis [ACTION:{"type":"generate_image","prompt":"detailed English image prompt"}]\n' : '') +
       '- Tâche PC (créer fichier, dossier, renommer, rechercher, exécuter) → [ACTION:{"type":"agentic_task","prompt":"Instructions complètes et précises..."}]\n' +
       '- Excel → [ACTION:{"type":"excel","filename":"data.xlsx","headers":["Col1","Col2"],"rows":[["val1","val2"]]}]\n' +
       '- R\u00C8GLE IMPORTANTE : Toujours \u00E9crire une r\u00E9ponse textuelle amicale avant le bloc ACTION (ex: Voici le document)\n' +
@@ -717,26 +755,23 @@ async function handleSend(customText) {
   if (_isMediaAsk && window.EVAProviders?.EVAMedia?.isEnabled(S.config)) {
     window._lastAgentMeta = { key: 'media', label: 'Studio Média', icon: '🎨' };
     showTyping(text);
-    window.setThinkingPhase(_SVG_THINK_SPARK, 'Création média...', 'Génération via ' + (S.config.mediaImageProvider || 'Pollinations Flux'));
+    window.setThinkingPhase(_SVG_THINK_SPARK, 'Création en cours...', 'Réalisation de votre demande...');
     var mRes = /audio|musique/i.test(text)
       ? await window.EVAProviders.EVAMedia.generateAudio(text, S.config)
       : await window.EVAProviders.EVAMedia.generateImage(text, S.config);
     hideTyping();
-    if (mRes && mRes.success) {
-      var replyTxt = mRes.type === 'audio' ? ('Audio généré via **' + mRes.provider + '** :') : ('Image générée via **' + mRes.provider + '** :');
-      appendMsg('eva', replyTxt);
-      var _bs = document.querySelectorAll('.message.eva .msg-bubble');
-      var _lb = _bs[_bs.length - 1];
-      if (_lb) {
-        if (mRes.type === 'image') {
-          _lb.innerHTML += '<div style="margin-top:8px;"><img src="' + mRes.url + '" alt="Média EVA" style="max-width:100%;max-height:380px;border-radius:12px;border:1px solid rgba(0,212,255,0.35);display:block;cursor:pointer;" onclick="if(window.openDocumentViewer)openDocumentViewer({name:\'image.png\',ext:\'png\',url:this.src})"><a href="' + mRes.url + '" download="eva-image.png" style="display:inline-block;margin-top:6px;font-size:0.76em;color:var(--cyan);text-decoration:none;">⬇ Télécharger l\'image</a></div>';
-        } else {
-          _lb.innerHTML += '<div style="margin-top:8px;"><audio controls src="' + mRes.url + '" style="width:100%;max-width:340px;"></audio></div>';
-        }
-      }
-      if (typeof saveConvMsg === 'function') await saveConvMsg(text, replyTxt + '\n' + mRes.url);
+    if (mRes && mRes.success && mRes.url) {
+      var _nickM = (S.profile && (S.profile.nickname || S.profile.displayName))
+        ? ' ' + (S.profile.nickname || S.profile.displayName).split(' ')[0] : '';
+      var _introM = mRes.type === 'audio'
+        ? ('Voici l\'audio que j\'ai préparé pour toi' + _nickM + ' :')
+        : ('Voici l\'image que j\'ai créée pour toi' + _nickM + ' :');
+      var _mediaBlock = '\n\n```eva-media\n' + JSON.stringify({ type: mRes.type || 'image', url: mRes.url, alt: String(text || 'Illustration').slice(0, 120) }) + '\n```';
+      var _fullMediaMsg = _introM + _mediaBlock;
+      appendMsg('eva', _fullMediaMsg);
+      if (typeof saveConvMsg === 'function') await saveConvMsg(text, _fullMediaMsg);
     } else {
-      appendMsg('eva', '⚠️ Impossible de générer le média : ' + (mRes?.error || 'erreur'));
+      appendMsg('eva', '⚠️ Impossible de générer le média pour le moment : ' + (mRes?.error || 'erreur'));
     }
     return;
   }

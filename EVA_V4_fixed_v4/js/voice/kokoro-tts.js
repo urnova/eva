@@ -26,11 +26,12 @@
  */
 
 var KOKORO_CDN     = 'https://cdn.jsdelivr.net/npm/kokoro-js@1.2.1/+esm';
-var KOKORO_FB      = 'https://esm.sh/kokoro-js@1.2.1';
-var G2P_FR_CDN     = 'https://cdn.jsdelivr.net/npm/@piper-plus/g2p@0.2.0/src/fr/index.js';
-var G2P_FR_FB      = 'https://esm.sh/@piper-plus/g2p@0.2.0/fr';
+var KOKORO_FB      = 'https://esm.sh/kokoro-js@1.2.1?bundle';
+var G2P_FR_CDN     = 'https://cdn.jsdelivr.net/npm/@piper-plus/g2p@0.2.0/+esm';
+var G2P_FR_FB      = 'https://esm.sh/@piper-plus/g2p@0.2.0?bundle';
 var MODEL_ID       = 'onnx-community/Kokoro-82M-v1.0-ONNX';
 var VOICE          = 'ff_siwis';
+var _generating    = false;
 
 /* PUA piper-plus → IPA standard (compatible tokenizer Kokoro) */
 var PUA_REMAP = {
@@ -85,33 +86,67 @@ async function _importWithFallback(primary, fallback, label) {
   }
 }
 
-/* ── Phonémisation française ── */
+/* ── Phonémisation française (CDN + fallback IPA pur JS intégré) ── */
 function _remapPUA(s) {
   return s.replace(/[\uE056\uE057\uE058\uE01E]/g, function(c) {
     return PUA_REMAP[c] || '';
   });
 }
 
+function _builtinFrenchIpa(text) {
+  var s = String(text || '').toLowerCase()
+    .replace(/['’]/g, ' ')
+    .replace(/\b(est|es)\b/g, 'ɛ')
+    .replace(/\b(et)\b/g, 'e')
+    .replace(/\b(un|une)\b/g, 'œ̃')
+    .replace(/\b(les|des|mes|tes|ses|ces)\b/g, function(m) { return m[0] + 'e'; });
+  s = s
+    .replace(/eau/g, 'o').replace(/au/g, 'o')
+    .replace(/ou/g, 'u').replace(/oi/g, 'wa')
+    .replace(/ch/g, 'ʃ').replace(/gn/g, 'ɲ')
+    .replace(/qu/g, 'k').replace(/ph/g, 'f')
+    .replace(/(ain|ein|aim|in|im|yn|ym)(?![aeiouyàéèêëîïôùûüœ])/g, 'ɛ̃')
+    .replace(/(an|am|en|em)(?![aeiouyàéèêëîïôùûüœ])/g, 'ɑ̃')
+    .replace(/(on|om)(?![aeiouyàéèêëîïôùûüœ])/g, 'ɔ̃')
+    .replace(/e?s\b/g, '').replace(/[tdpxz]\b/g, '')
+    .replace(/é/g, 'e').replace(/[èêë]/g, 'ɛ').replace(/[àâ]/g, 'a')
+    .replace(/[îï]/g, 'i').replace(/[ô]/g, 'o').replace(/[ùû]/g, 'u')
+    .replace(/ç/g, 's').replace(/c([eiy])/g, 's$1').replace(/c/g, 'k')
+    .replace(/g([eiy])/g, 'ʒ$1').replace(/j/g, 'ʒ')
+    .replace(/r+/g, 'ʁ').replace(/u/g, 'y').replace(/e\b/g, 'ə');
+  return s;
+}
+
 async function _initG2P() {
   if (_g2p) return _g2p;
   _log('Chargement G2P français (@piper-plus/g2p)…');
-  var mod = await _importWithFallback(G2P_FR_CDN, G2P_FR_FB, 'G2P');
-  var FrenchG2P = mod.FrenchG2P || (mod.default && mod.default.FrenchG2P) || mod.default;
-  if (typeof FrenchG2P !== 'function') {
-    throw new Error('FrenchG2P introuvable — exports : ' + Object.keys(mod).join(', '));
+  try {
+    var mod = await _importWithFallback(G2P_FR_CDN, G2P_FR_FB, 'G2P');
+    var FrenchG2P = mod.FrenchG2P || (mod.default && mod.default.FrenchG2P) || mod.default;
+    if (typeof FrenchG2P === 'function') {
+      var g = new FrenchG2P();
+      if (typeof g.initialize === 'function') await g.initialize();
+      _g2p = g;
+      _log('✓ G2P français prêt');
+      return _g2p;
+    }
+  } catch (e) {
+    _warn('G2P CDN indisponible, utilisation du phonémiseur FR intégré :', e && e.message);
   }
-  var g = new FrenchG2P();
-  if (typeof g.initialize === 'function') await g.initialize();
-  _g2p = g;
-  _log('✓ G2P français prêt');
+  _g2p = {
+    phonemize: function(t) { return [_builtinFrenchIpa(t)]; }
+  };
   return _g2p;
 }
 
 function _phonemizeFr(text) {
-  var out = _g2p.phonemize(text);
-  /* L'API renvoie soit { tokens, prosody }, soit Array<string> */
-  var tokens = (out && out.tokens) ? out.tokens : (Array.isArray(out) ? out : []);
-  return _remapPUA(tokens.join(''));
+  try {
+    var out = _g2p.phonemize(text);
+    var tokens = (out && out.tokens) ? out.tokens : (Array.isArray(out) ? out : []);
+    var res = _remapPUA(tokens.join(''));
+    if (res && res.trim()) return res;
+  } catch(_) {}
+  return _builtinFrenchIpa(text);
 }
 
 /* ── Chargement Kokoro-82M ── */
@@ -129,13 +164,19 @@ async function _initEngine() {
       throw new Error('KokoroTTS introuvable — exports : ' + Object.keys(mod).join(', '));
     }
 
+    if (env) {
+      try {
+        env.allowLocalModels = false;
+        env.allowRemoteModels = true;
+        env.useBrowserCache = true;
+        if (!window.crossOriginIsolated && env.backends && env.backends.onnx && env.backends.onnx.wasm) {
+          env.backends.onnx.wasm.numThreads = 1;
+        }
+      } catch(_) {}
+    }
+
     /* G2P en parallèle (gain de temps au 1er chargement) */
     var g2pPromise = _initG2P();
-
-    /* Mono-thread si COOP/COEP absents (évite warning wasm-factory) */
-    if (env && env.wasmPaths === undefined) {
-      /* env est un proxy {wasmPaths get/set} ; on ne touche pas */
-    }
 
     _log('Chargement Kokoro-82M v1.0 (q8, ~80 Mo au 1er usage)…');
     _tts = await KokoroTTS.from_pretrained(MODEL_ID, {
@@ -188,7 +229,9 @@ function _playPcm(audioData, sampleRate) {
    ═══════════════════════════════════════════════ */
 async function speakKokoro(text, config, onStart, onEnd) {
   _cancelled = false;
+  _generating = true;
   _unlockCtx();   /* avant tout await — geste utilisateur encore actif */
+  if (onStart) try { onStart(); } catch(e) {}
 
   if (_firstUse && window.showEvaToast) {
     window.showEvaToast('⏳ Chargement Kokoro Neural (~80 Mo, 1er usage)…', 'info');
@@ -197,21 +240,15 @@ async function speakKokoro(text, config, onStart, onEnd) {
   var tts;
   try {
     tts = await _initEngine();
-  } catch(e) {
-    throw new Error('Kokoro Neural indisponible : ' + (e && e.message));
-  }
-
-  if (_firstUse) {
-    _firstUse = false;
-    if (window.showEvaToast) {
-      window.showEvaToast('✓ Kokoro Neural prêt (voix ff_siwis française)', 'success');
+    if (_firstUse) {
+      _firstUse = false;
+      if (window.showEvaToast) {
+        window.showEvaToast('✓ Kokoro Neural prêt (voix ff_siwis française)', 'success');
+      }
     }
-  }
-  if (_cancelled) { if (onEnd) onEnd(); return; }
-  if (onStart) try { onStart(); } catch(e) {}
+    if (_cancelled) return;
 
-  try {
-    /* 1) Phonémisation française (rule-based, pure JS) */
+    /* 1) Phonémisation française (CDN ou fallback intégré) */
     var phonemes = _phonemizeFr(text);
     if (!phonemes || !phonemes.trim()) {
       throw new Error('Phonémisation vide pour : ' + text.slice(0, 40));
@@ -220,29 +257,30 @@ async function speakKokoro(text, config, onStart, onEnd) {
     /* 2) Tokenisation Kokoro — un caractère = un token */
     var enc = tts.tokenizer(phonemes, { truncation: true });
 
-    /* 3) Génération directe (saute le phonemizer anglais cassé de kokoro-js) */
+    /* 3) Génération directe */
     var audio = await tts.generate_from_ids(enc.input_ids, {
       voice: VOICE,
       speed: 1.0,
     });
-    if (_cancelled) { if (onEnd) onEnd(); return; }
+    if (_cancelled) return;
 
-    /* audio = RawAudio { audio: Float32Array, sampling_rate: 24000 } */
     var pcm = audio.audio || audio.data || audio;
     var sr  = audio.sampling_rate || 24000;
     await _playPcm(pcm, sr);
   } finally {
+    _generating = false;
     if (onEnd) try { onEnd(); } catch(e) {}
   }
 }
 
 function stopKokoro() {
   _cancelled = true;
+  _generating = false;
   _stopAll();
 }
 
 function isKokoroPlaying() {
-  return _currentSrc !== null;
+  return _generating || _currentSrc !== null;
 }
 
 function diagnose() {

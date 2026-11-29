@@ -1055,6 +1055,16 @@ function _updateCalGoogleBtn() {
     btn.textContent = 'Synchroniser Google';
     btn.className = 'btn btn-secondary cal-gws-btn connected';
     btn.onclick = function() { loadEvents(); if (window.toast) toast('Agenda synchronisé', 'success'); };
+  } else if (accs.length > 0) {
+    btn.textContent = 'Actualiser Google';
+    btn.className = 'btn btn-secondary cal-gws-btn';
+    btn.onclick = async function() {
+      if (window.EVAConnectors && window.EVAConnectors.connectGoogleWorkspace) {
+        var pref = accs.find(function(a) { return a.email === (st && st.activeGoogleEmail); }) || accs[0];
+        var ok = await window.EVAConnectors.connectGoogleWorkspace({ loginHint: pref.email, isPrimary: !!pref.isPrimary, secondary: !pref.isPrimary });
+        if (ok) loadEvents();
+      }
+    };
   } else {
     btn.textContent = 'Connecter Google Agenda';
     btn.className = 'btn btn-secondary cal-gws-btn';
@@ -1097,8 +1107,8 @@ async function loadEvents() {
         encodeURIComponent(monthStart) + '&timeMax=' + encodeURIComponent(monthEnd),
         { headers: { 'Authorization': 'Bearer ' + tok.accessToken } }
       );
-      if (r.status === 401 && window.EVAConnectors && window.EVAConnectors.disconnectGoogleWorkspace) {
-        await window.EVAConnectors.disconnectGoogleWorkspace(tok.email);
+      if (r.status === 401 && window.EVAConnectors && window.EVAConnectors.markGoogleAccountExpired) {
+        await window.EVAConnectors.markGoogleAccountExpired(tok.email);
         _updateCalGoogleBtn();
       } else if (!r.ok) {
         var ej = await r.json().catch(function() { return {}; });

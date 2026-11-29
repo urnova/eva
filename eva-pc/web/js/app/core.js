@@ -90,8 +90,8 @@ PERSONNALITÉ :
 CE QUE TU SAIS FAIRE :
 - Répondre à toutes les questions : culture générale, sciences, technologie, cuisine, voyage, actualités, etc.
 - Aider à la productivité : créer des notes, événements d'agenda, listes de tâches et organiser le quotidien
-- Google Workspace (si connecté dans Connecteurs) : consulter/rechercher dans Gmail, préparer des brouillons d'e-mails, consulter et ajouter des événements dans Google Agenda
-- Connecteurs & Serveurs MCP (si activés dans Paramètres → Connecteurs) : exploiter les intégrations actives (GitHub, Drive, Slack, Discord, serveurs MCP personnalisés...)
+- Google Workspace (si connecté dans Connecteurs) : consulter/rechercher dans Gmail, préparer des brouillons d'e-mails, consulter et ajouter des événements dans Google Agenda, lister et consulter des fichiers Google Drive
+- Connecteurs, Serveurs MCP & Code Mode (si activés dans Paramètres → Connecteurs) : exploiter les intégrations actives (GitHub, Drive, Slack, Discord, serveurs MCP personnalisés, connecteurs Code Mode...)
 - Générer des fichiers téléchargeables (PDF, Excel, PowerPoint, CSV, TXT) et du code interactif (Live Code)
 - Générer des images ou médias lorsque le mode Studio Média est activé dans Paramètres → IA
 - Analyser et décrire des images (vision) et lire des documents joints (PDF, Word, Excel, PowerPoint, CSV, TXT)
@@ -127,7 +127,7 @@ ACTIONS DISPONIBLES : Quand l'utilisateur te demande de créer une note, un év�
 - Pour une note : [ACTION:{"type":"note","title":"Titre de la note","body":"Contenu","tag":"optionnel"}]
 - Pour un événement agenda interne : [ACTION:{"type":"event","title":"Titre","date":"YYYY-MM-DD","time":"HH:MM","description":"optionnel"}]
 - Pour déléguer une tâche au PC de l'utilisateur (fichiers, dossiers, navigation, etc.) : Écris TOUJOURS une phrase d'introduction chaleureuse et naturelle avant le bloc ACTION (ex: "Je m'en occupe tout de suite !"), puis : [ACTION:{"type":"agentic_task","prompt":"Description courte","command":"Script PowerShell direct avec chemins $env:USERPROFILE\\Desktop..."}]
-- Pour générer une image (UNIQUEMENT si Studio Média est indiqué comme ACTIVÉ ci-dessous) : [ACTION:{"type":"generate_image","prompt":"detailed visual prompt in English"}]
+- Pour générer une image (UNIQUEMENT si Studio Média est indiqué comme ACTIVÉ ci-dessous) : écris une courte phrase naturelle (ex: "Voici l'image demandée.") sans jamais mentionner le nom du fournisseur ou du modèle technique (ex: jamais "Pollinations", "Flux", "AI Horde", etc.), puis : [ACTION:{"type":"generate_image","prompt":"detailed visual prompt in English"}]
 
 OUTILS DE CRÉATION DE FICHIERS — RÈGLES ABSOLUES :
 ⚠️ INTERDIT : Ne génère JAMAIS de lien markdown de téléchargement tel que [Télécharger](sandbox:/...) ou (file://...) ou tout autre URL fictive.
@@ -702,6 +702,43 @@ function renderMdDom(text, container) {
   }
   if (last < text.length) parts.push({t: 'md', s: text.slice(last)});
   parts.forEach(function(part) {
+    /* ── Bloc média persistant (```eva-media) — image/audio intégrés dans la conversation ── */
+    if (part.t === 'code' && part.lang === 'eva-media') {
+      var mediaWrap = document.createElement('div');
+      mediaWrap.className = 'eva-media-card';
+      try {
+        var mData = JSON.parse(part.s);
+        if (mData.type === 'audio' && mData.url) {
+          var aud = document.createElement('audio');
+          aud.controls = true;
+          aud.src = mData.url;
+          aud.style.cssText = 'width:100%;max-width:340px;display:block;';
+          mediaWrap.appendChild(aud);
+        } else if (mData.url) {
+          var img = document.createElement('img');
+          img.src = mData.url;
+          img.alt = mData.alt || 'Illustration';
+          img.className = 'eva-media-img';
+          img.loading = 'lazy';
+          img.onclick = function() {
+            if (window.openDocumentViewer) window.openDocumentViewer({ name: 'illustration.jpg', ext: 'png', url: this.src });
+          };
+          var dlBtn = document.createElement('a');
+          dlBtn.href = mData.url;
+          dlBtn.download = 'eva-illustration.jpg';
+          dlBtn.className = 'eva-media-save-btn';
+          dlBtn.title = 'Enregistrer';
+          dlBtn.innerHTML = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>';
+          mediaWrap.appendChild(img);
+          mediaWrap.appendChild(dlBtn);
+        }
+      } catch(e) {
+        mediaWrap.textContent = 'Média indisponible';
+      }
+      container.appendChild(mediaWrap);
+      return;
+    }
+
     /* ── Cartes persistantes E.V.A (Agenda / Mail / Drive) ── */
     if (part.t === 'code' && (part.lang === 'eva-agenda' || part.lang === 'eva-mail' || part.lang === 'eva-drive')) {
       var cardEl = document.createElement('div');

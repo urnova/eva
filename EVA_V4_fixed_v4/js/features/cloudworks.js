@@ -177,43 +177,36 @@ function renderDevices(snap) {
     var c = document.createElement('div');
     c.className = 'cw-card' + (online ? ' cw-card-online' : ' cw-card-offline');
 
-    var actionsHtml = '<div class="cw-card-divider"></div><div class="cw-card-actions">';
-    if (online) {
-      actionsHtml +=
+    var quickBtns = online ? (
+      '<div class="cw-card-actions">' +
         '<button class="cw-action-btn" onclick="cwCmd(\'' + did + '\',\'screenshot\')" title="Capture d\'écran">Capture</button>' +
-        '<button class="cw-action-btn" onclick="cwCmd(\'' + did + '\',\'sysinfo\')" title="RAM, CPU, OS">Infos Système</button>' +
+        '<button class="cw-action-btn" onclick="cwCmd(\'' + did + '\',\'sysinfo\')" title="RAM, CPU, OS">Infos</button>' +
         '<button class="cw-action-btn" onclick="cwCmd(\'' + did + '\',\'open_explorer\')" title="Ouvrir Explorateur">Explorateur</button>' +
         '<button class="cw-action-btn" onclick="cwCmd(\'' + did + '\',\'lock\')">Verrouiller</button>' +
         '<button class="cw-action-btn" onclick="cwCmd(\'' + did + '\',\'sleep\')">Veille</button>' +
-        '<button class="cw-action-btn cw-danger" onclick="cwCmd(\'' + did + '\',\'shutdown\')">Éteindre</button>';
-    }
-    actionsHtml +=
-      '<button class="cw-action-btn cw-remove' + (online ? ' cw-remove-inline' : '') + '" onclick="cwRemoveDevice(\'' + did + '\',\'' + dname + '\')">' +
-        (online ? 'Retirer' : 'Retirer l\'appareil') +
-      '</button></div>';
+        '<button class="cw-action-btn cw-danger" onclick="cwCmd(\'' + did + '\',\'shutdown\')">Éteindre</button>' +
+      '</div>'
+    ) : '';
 
     c.innerHTML =
-      '<div class="cw-card-inner">' +
-        '<div class="cw-card-top">' +
-          '<div class="cw-card-left">' +
-            '<div class="cw-card-iconwrap cw-svg-icon">' + icon + '</div>' +
-            '<div class="cw-card-info">' +
+      '<div class="cw-card-row">' +
+        '<div class="cw-card-left">' +
+          '<div class="cw-card-iconwrap cw-svg-icon">' + icon + '</div>' +
+          '<div class="cw-card-info">' +
+            '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">' +
               '<div class="cw-card-name">' + dname + '</div>' +
-              '<div class="cw-card-sub">' + typeLabel + ' · ' + esc(d.deviceId || d.id) + (d.llmModelInstalled ? ' · IA locale prête' : '') + '</div>' +
+              '<span class="cw-badge ' + (online ? 'cw-badge-on' : 'cw-badge-off') + '">' +
+                (online ? 'En ligne' : 'Hors ligne') +
+              '</span>' +
             '</div>' +
-          '</div>' +
-          '<div class="cw-card-right">' +
-            '<span class="cw-badge ' + (online ? 'cw-badge-on' : 'cw-badge-off') + '">' +
-              (online ? 'EN LIGNE' : 'HORS LIGNE') +
-            '</span>' +
+            '<div class="cw-card-sub">' + typeLabel + ' · ' + esc(d.deviceId || d.id) + (d.llmModelInstalled ? ' · IA locale prête' : '') + ' · ' + esc(seen) + '</div>' +
           '</div>' +
         '</div>' +
-      '</div>' +
-      '<div class="cw-card-divider"></div>' +
-      '<div class="cw-card-meta">' +
-        '<span class="cw-meta-item">Dernière activité : ' + esc(seen) + '</span>' +
-      '</div>' +
-      actionsHtml;
+        '<div class="cw-card-right-group">' +
+          quickBtns +
+          '<button class="cw-action-btn cw-remove" onclick="cwRemoveDevice(\'' + did + '\',\'' + dname + '\')">Retirer</button>' +
+        '</div>' +
+      '</div>';
 
     list.appendChild(c);
   });
@@ -315,13 +308,14 @@ function _renderActivityLog(snap) {
   snap.forEach(function(doc) {
     var d = doc.data();
     var time = toMs(d.updatedAt);
-    var tStr = time ? new Date(time).toLocaleString('fr-FR') : '';
-    var badge = d.status === 'done' ? 'OK' : d.status === 'error' ? 'ERR' : d.status === 'cancelled' ? 'STOP' : 'RUN';
-    var badgeCol = d.status === 'done' ? '#34d399' : d.status === 'error' ? '#f87171' : '#94a3b8';
+    var tStr = time ? new Date(time).toLocaleString('fr-FR', { day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit' }) : '';
+    var badge = d.status === 'done' ? 'Terminé' : d.status === 'error' ? 'Erreur' : d.status === 'cancelled' ? 'Annulé' : 'En cours';
+    var pillCls = d.status === 'done' ? 'ok' : d.status === 'error' ? 'err' : 'run';
     var label = (d.payload && d.payload.prompt) ? d.payload.prompt : (d.type || 'commande');
-    html += '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid rgba(255,255,255,0.06);font-size:12px;">' +
-      '<span style="display:flex;align-items:center;gap:8px;min-width:0;"><span style="font-size:10px;font-weight:700;color:' + badgeCol + ';min-width:34px;">' + badge + '</span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + esc(String(label).slice(0, 65)) + '</span></span>' +
-      '<span style="color:#64748b;white-space:nowrap;">' + esc(tStr) + '</span>' +
+    html += '<div class="cw-log-row">' +
+      '<span class="cw-log-pill ' + pillCls + '">' + badge + '</span>' +
+      '<span class="cw-log-label">' + esc(String(label).slice(0, 90)) + '</span>' +
+      '<span class="cw-log-time">' + esc(tStr) + '</span>' +
     '</div>';
   });
   el.innerHTML = html;

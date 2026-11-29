@@ -1640,3 +1640,97 @@ body[data-view="cloudworks"] .eva-panel {
   .mail-reader { padding: 14px; }
   .mail-grid { grid-template-columns: 1fr; }
 }
+
+/* ═══ PC CLOUDWORKS EXECUTIVE PRO ═══ */
+#viewCloudworks .cw-page-header {
+  padding: 16px 24px !important;
+  background: #121216 !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
+}
+#viewCloudworks .cw-page-title {
+  font-family: Inter, system-ui, sans-serif !important;
+  font-weight: 700 !important;
+  font-size: 1.08em !important;
+  letter-spacing: -0.015em !important;
+  background: none !important;
+  -webkit-text-fill-color: #f4f4f8 !important;
+  color: #f4f4f8 !important;
+}
+#viewCloudworks .cw-page-badge {
+  font-family: Inter, system-ui, sans-serif !important;
+  font-size: 0.68em !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.01em !important;
+  text-transform: none !important;
+  padding: 2px 9px !important;
+  border-radius: 999px !important;
+  background: rgba(56, 189, 248, 0.1) !important;
+  border: 1px solid rgba(56, 189, 248, 0.25) !important;
+  color: #38bdf8 !important;
+}
+#viewCloudworks .cw-wrap {
+  max-width: 1120px !important;
+  margin: 0 auto !important;
+  padding: 20px 24px 48px !important;
+}
+.cw-pc-grid,
+.cw-pc-bottom {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin-bottom: 14px;
+  align-items: stretch;
+}
+.cw-pc-grid > .cw-section,
+.cw-pc-bottom > .cw-section {
+  margin-bottom: 0 !important;
+  height: 100%;
+}
+.cw-section-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 13px 16px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+}
+.cw-section-body {
+  padding: 16px;
+}
+.cw-svg-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #cbd5e1;
+}
+.cw-quick-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.cw-quick-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 12px 10px;
+  background: #131317 !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  border-radius: 11px !important;
+  color: #e4e4ec;
+  font-size: 0.78em;
+  font-weight: 600;
+  cursor: pointer;
+}
+.cw-quick-btn:hover {
+  border-color: rgba(0, 212, 255, 0.35) !important;
+  background: rgba(0, 212, 255, 0.06) !important;
+}
+.cw-quick-icon { display: inline-flex; color: #38bdf8; }
+@media (max-width: 860px) {
+  .cw-pc-grid,
+  .cw-pc-bottom {
+    grid-template-columns: 1fr;
+  }
+}

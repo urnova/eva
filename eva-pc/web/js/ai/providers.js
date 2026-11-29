@@ -1047,36 +1047,192 @@ class GeminiProvider {
 
 // ═══ MEDIA GENERATION (IMAGE / AUDIO / VIDEO — DISABLED BY DEFAULT) ═══
 const EVAMedia = {
+  POLLINATIONS_COOLDOWN_MS: 45000,
+  _COOLDOWN_KEY: 'eva_media_pollinations_last',
   isEnabled(cfg) {
     const c = cfg || (window.S && window.S.config) || {};
     return c.mediaEnabled === true;
   },
+  getPollinationsRemainingSec() {
+    try {
+      const last = parseInt(localStorage.getItem(this._COOLDOWN_KEY) || '0', 10) || 0;
+      const diff = Date.now() - last;
+      if (diff >= 0 && diff < this.POLLINATIONS_COOLDOWN_MS) {
+        return Math.ceil((this.POLLINATIONS_COOLDOWN_MS - diff) / 1000);
+      }
+    } catch (_) {}
+    return 0;
+  },
+  _markPollinationsUsed() {
+    try { localStorage.setItem(this._COOLDOWN_KEY, String(Date.now())); } catch (_) {}
+  },
+  async compressImageForFirestore(url) {
+    if (!url || typeof document === 'undefined') return url;
+    try {
+      let src = url;
+      if (!String(url).startsWith('data:')) {
+        const res = await fetch(url);
+        if (!res.ok) return url;
+        const blob = await res.blob();
+        src = await new Promise((resolve, reject) => {
+          const fr = new FileReader();
+          fr.onload = () => resolve(fr.result);
+          fr.onerror = reject;
+          fr.readAsDataURL(blob);
+        });
+      }
+      if (String(src).length <= 320000) return src;
+      const img = await new Promise((resolve, reject) => {
+        const im = new Image();
+        im.crossOrigin = 'anonymous';
+        im.onload = () => resolve(im);
+        im.onerror = reject;
+        im.src = src;
+      });
+      const maxDim = 896;
+      const scale = Math.min(1, maxDim / Math.max(img.width || maxDim, img.height || maxDim));
+      const w = Math.max(64, Math.round((img.width || maxDim) * scale));
+      const h = Math.max(64, Math.round((img.height || maxDim) * scale));
+      const canvas = document.createElement('canvas');
+      canvas.width = w;
+      canvas.height = h;
+      const ctx2d = canvas.getContext('2d');
+      ctx2d.drawImage(img, 0, 0, w, h);
+      const out = canvas.toDataURL('image/jpeg', 0.84);
+      return (out && out.length < src.length) ? out : src;
+    } catch (_) {
+      return url;
+    }
+  },
   async generateImage(prompt, cfg) {
     const c = cfg || (window.S && window.S.config) || {};
     if (!this.isEnabled(c)) {
-      return { success: false, disabled: true, error: 'Génération média désactivée par défaut. Activez-la dans Paramètres → IA & Quotas.' };
+      return { success: false, disabled: true, error: 'Génération média désactivée par défaut. Activez-la dans Paramètres → IA.' };
     }
     const prov = c.mediaImageProvider || 'pollinations-flux';
-    if (prov === 'gemini-imagen' && c.geminiApiKey) {
+    if (prov === 'gemini-imagen') {
+      const gKey = (c.geminiApiKey || '').trim();
+      if (!gKey) return { success: false, error: 'Clé Google Gemini manquante dans Paramètres → IA.' };
+      const imagenModels = ['imagen-4.0-generate-001', 'imagen-3.0-generate-002'];
+      let lastErr = '';
+      for (const mdl of imagenModels) {
+        try {
+          const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + mdl + ':predict?key=' + encodeURIComponent(gKey), {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ instances: [{ prompt }], parameters: { sampleCount: 1 } })
+          });
+          const j = await r.json();
+          const b64 = j?.predictions?.[0]?.bytesBase64Encoded;
+          if (b64) {
+            const compressed = await this.compressImageForFirestore('data:image/png;base64,' + b64);
+            return { success: true, type: 'image', url: compressed, provider: 'Google Imagen' };
+          }
+          lastErr = j?.error?.message || ('Imagen HTTP ' + r.status);
+        } catch (e) { lastErr = e.message; }
+      }
+      return { success: false, error: lastErr || 'Google Imagen nécessite un compte avec facturation activée.' };
+    }
+    if (prov === 'openai-image') {
+      const oKey = (c.openaiApiKey || '').trim();
+      if (!oKey) return { success: false, error: 'Clé API OpenAI manquante dans Paramètres → IA.' };
       try {
-        const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/imagen-3.0-generate-002:predict?key=' + encodeURIComponent(c.geminiApiKey), {
+        const r = await fetch('https://api.openai.com/v1/images/generations', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ instances: [{ prompt }], parameters: { sampleCount: 1 } })
+          headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + oKey },
+          body: JSON.stringify({ model: 'gpt-image-1', prompt, size: '1024x1024' })
         });
         const j = await r.json();
-        const b64 = j?.predictions?.[0]?.bytesBase64Encoded;
-        if (b64) return { success: true, type: 'image', url: 'data:image/png;base64,' + b64, provider: 'Gemini Imagen' };
+        const b64 = j?.data?.[0]?.b64_json;
+        const imgUrl = j?.data?.[0]?.url;
+        if (b64) {
+          const compressed = await this.compressImageForFirestore('data:image/png;base64,' + b64);
+          return { success: true, type: 'image', url: compressed, provider: 'OpenAI Image' };
+        }
+        if (imgUrl) {
+          const compressed = await this.compressImageForFirestore(imgUrl);
+          return { success: true, type: 'image', url: compressed, provider: 'OpenAI Image' };
+        }
+        return { success: false, error: j?.error?.message || ('OpenAI HTTP ' + r.status) };
       } catch (e) { return { success: false, error: e.message }; }
     }
-    const url = 'https://image.pollinations.ai/prompt/' + encodeURIComponent(prompt) + '?width=1024&height=1024&nologo=true&seed=' + (Date.now() % 999999);
-    return { success: true, type: 'image', url, provider: 'Pollinations Flux' };
+    if (prov === 'huggingface-flux') {
+      const hfKey = (c.hfApiKey || '').trim();
+      if (!hfKey) return { success: false, error: 'Clé Hugging Face (hf_...) manquante dans Paramètres → IA.' };
+      try {
+        const r = await fetch('https://router.huggingface.co/hf-inference/models/black-forest-labs/FLUX.1-schnell', {
+          method: 'POST',
+          headers: { 'Authorization': 'Bearer ' + hfKey, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ inputs: prompt })
+        });
+        if (!r.ok) return { success: false, error: 'Hugging Face HTTP ' + r.status };
+        const blob = await r.blob();
+        const dataUrl = await new Promise((resolve, reject) => {
+          const fr = new FileReader();
+          fr.onload = () => resolve(fr.result);
+          fr.onerror = reject;
+          fr.readAsDataURL(blob);
+        });
+        const compressed = await this.compressImageForFirestore(dataUrl);
+        return { success: true, type: 'image', url: compressed, provider: 'Hugging Face FLUX' };
+      } catch (e) { return { success: false, error: e.message }; }
+    }
+    if (prov === 'ai-horde') {
+      try {
+        const sub = await fetch('https://aihorde.net/api/v2/generate/async', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'apikey': '0000000000', 'Client-Agent': 'EVA:4.6:astral' },
+          body: JSON.stringify({ prompt, params: { width: 512, height: 512, steps: 20, n: 1 }, r2: true, nsfw: false })
+        });
+        const sj = await sub.json();
+        if (!sub.ok || !sj.id) return { success: false, error: sj.message || ('AI Horde HTTP ' + sub.status) };
+        for (let i = 0; i < 25; i++) {
+          await new Promise(r => setTimeout(r, 2400));
+          const chk = await fetch('https://aihorde.net/api/v2/generate/check/' + sj.id);
+          const cj = await chk.json();
+          if (cj.done) {
+            const st = await fetch('https://aihorde.net/api/v2/generate/status/' + sj.id);
+            const stj = await st.json();
+            const gen = stj?.generations?.[0];
+            if (gen && gen.img) {
+              const out = await this.compressImageForFirestore(gen.img);
+              return { success: true, type: 'image', url: out, provider: 'AI Horde' };
+            }
+          }
+          if (cj.faulted) break;
+        }
+        return { success: false, error: 'Délai AI Horde dépassé — réessayez.' };
+      } catch (e) { return { success: false, error: e.message }; }
+    }
+    /* Pollinations Flux / Turbo — régulation stricte 1 image / 45s */
+    const remSec = this.getPollinationsRemainingSec();
+    if (remSec > 0) {
+      return {
+        success: false,
+        cooldownSec: remSec,
+        error: 'Régulation Pollinations (1 image gratuite / 45s) : patientez encore ' + remSec + ' seconde' + (remSec > 1 ? 's' : '') + ' ou sélectionnez AI Horde dans Paramètres → IA.'
+      };
+    }
+    this._markPollinationsUsed();
+    const pModel = prov === 'pollinations-turbo' ? 'turbo' : 'flux';
+    const rawUrl = 'https://image.pollinations.ai/prompt/' + encodeURIComponent(prompt) + '?model=' + pModel + '&width=1024&height=1024&nologo=true&seed=' + (Date.now() % 999999);
+    const savedUrl = await this.compressImageForFirestore(rawUrl);
+    return { success: true, type: 'image', url: savedUrl, provider: prov === 'pollinations-turbo' ? 'Pollinations Turbo' : 'Pollinations Flux' };
   },
   async generateAudio(prompt, cfg) {
     const c = cfg || (window.S && window.S.config) || {};
     if (!this.isEnabled(c)) {
-      return { success: false, disabled: true, error: 'Génération audio désactivée par défaut. Activez-la dans Paramètres → IA & Quotas.' };
+      return { success: false, disabled: true, error: 'Génération audio désactivée par défaut. Activez-la dans Paramètres → IA.' };
     }
+    const remSec = this.getPollinationsRemainingSec();
+    if (remSec > 0) {
+      return {
+        success: false,
+        cooldownSec: remSec,
+        error: 'Régulation Pollinations : patientez encore ' + remSec + ' seconde' + (remSec > 1 ? 's' : '') + '.'
+      };
+    }
+    this._markPollinationsUsed();
     const voice = c.mediaAudioVoice || 'nova';
     const url = 'https://text.pollinations.ai/' + encodeURIComponent(prompt) + '?model=openai-audio&voice=' + encodeURIComponent(voice);
     return { success: true, type: 'audio', url, provider: 'Pollinations Audio' };

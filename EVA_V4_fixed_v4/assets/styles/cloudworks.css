@@ -1328,3 +1328,195 @@ body[data-view="cloudworks"] .eva-panel {
   .mail-reader { padding: 14px; }
   .mail-grid { grid-template-columns: 1fr; }
 }
+
+/* ═══════════════════════════════════════════════════════════════
+   CLOUDWORKS EXECUTIVE PRO (WEB & MOBILE)
+   ═══════════════════════════════════════════════════════════════ */
+#viewCloudworks .cw-page-header {
+  padding: 16px 24px !important;
+  background: #121216 !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
+}
+#viewCloudworks .cw-page-title {
+  font-size: 1.08em !important;
+  letter-spacing: -0.015em !important;
+}
+#viewCloudworks .cw-page-badge {
+  font-family: Inter, system-ui, sans-serif !important;
+  font-size: 0.68em !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.01em !important;
+  text-transform: none !important;
+  padding: 2px 9px !important;
+  border-radius: 999px !important;
+  background: rgba(56, 189, 248, 0.1) !important;
+  border: 1px solid rgba(56, 189, 248, 0.25) !important;
+  color: #38bdf8 !important;
+}
+#viewCloudworks .cw-wrap {
+  max-width: 1120px !important;
+  margin: 0 auto !important;
+  padding: 20px 24px 48px !important;
+}
+#viewCloudworks .cw-stats-bar {
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  gap: 12px !important;
+  margin-bottom: 16px !important;
+}
+#viewCloudworks .cw-stat-card {
+  padding: 14px 16px !important;
+  border-radius: 14px !important;
+  gap: 12px !important;
+}
+#viewCloudworks .cw-stat-icon {
+  width: 40px !important;
+  height: 40px !important;
+  border-radius: 10px !important;
+}
+#viewCloudworks .cw-stat-val {
+  font-size: 1.45em !important;
+  font-weight: 700 !important;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1 !important;
+}
+#viewCloudworks .cw-stat-lbl {
+  font-size: 0.74em !important;
+  color: #9a9aa8 !important;
+  margin-top: 2px !important;
+}
+.cw-web-bento {
+  align-items: stretch !important;
+  margin-bottom: 18px !important;
+}
+.cw-web-card-col {
+  display: flex !important;
+  flex-direction: column !important;
+  height: 100%;
+  margin-bottom: 0 !important;
+}
+.cw-web-card-body {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px !important;
+}
+.cw-web-prompt {
+  width: 100% !important;
+  min-height: 92px !important;
+  resize: vertical;
+  box-sizing: border-box !important;
+}
+.cw-web-card-footer {
+  margin-top: auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.cw-deploy-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.cw-deploy-step {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 11px;
+  background: #121216;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 9px;
+  font-size: 0.78em;
+  color: #e2e8f0;
+}
+.cw-deploy-tag {
+  font-size: 0.85em;
+  font-weight: 600;
+}
+.cw-deploy-tag.cyan { color: #38bdf8; }
+.cw-deploy-tag.green { color: #34d399; }
+.cw-block-label {
+  font-size: 0.76em;
+  font-weight: 700;
+  color: #94a3b8;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  margin: 18px 0 10px;
+}
+#viewCloudworks .cw-card {
+  padding: 14px 16px !important;
+  border-radius: 14px !important;
+}
+.cw-card-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.cw-card-right-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+#viewCloudworks .cw-card-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: none !important;
+}
+.cw-activity-box {
+  padding: 8px 14px !important;
+}
+.cw-log-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 2px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  font-size: 0.8em;
+}
+.cw-log-row:last-child { border-bottom: none; }
+.cw-log-pill {
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.76em;
+  font-weight: 600;
+  flex-shrink: 0;
+}
+.cw-log-pill.ok { background: rgba(52, 211, 153, 0.14); color: #34d399; }
+.cw-log-pill.err { background: rgba(248, 113, 113, 0.14); color: #f87171; }
+.cw-log-pill.run { background: rgba(56, 189, 248, 0.14); color: #38bdf8; }
+.cw-log-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #e4e4ec;
+}
+.cw-log-time {
+  color: #71717a;
+  font-size: 0.84em;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+@media (max-width: 640px) {
+  #viewCloudworks .cw-page-header { padding: 12px 14px !important; }
+  #viewCloudworks .cw-wrap { padding: 14px 12px 36px !important; }
+  #viewCloudworks .cw-stats-bar { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; gap: 8px !important; }
+  #viewCloudworks .cw-stat-card { padding: 10px 10px !important; flex-direction: column; align-items: flex-start !important; gap: 6px !important; }
+  #viewCloudworks .cw-stat-icon { width: 32px !important; height: 32px !important; }
+  #viewCloudworks .cw-stat-val { font-size: 1.2em !important; }
+  .cw-card-right-group { width: 100%; justify-content: flex-end; }
+  .cw-log-row { flex-wrap: wrap; gap: 6px; }
+  .cw-log-time { margin-left: auto; }
+}

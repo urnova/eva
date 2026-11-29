@@ -58,7 +58,10 @@
     var out = {};
     Object.keys(DEFAULT_STATE).forEach(function(k) {
       if (k === 'customMcps') {
-        out.customMcps = Array.isArray(local.customMcps) && local.customMcps.length ? local.customMcps : (Array.isArray(prof.customMcps) ? prof.customMcps : []);
+        var rawCustom = Array.isArray(local.customMcps) && local.customMcps.length ? local.customMcps : (Array.isArray(prof.customMcps) ? prof.customMcps : []);
+        out.customMcps = rawCustom.map(function(m) {
+          return Object.assign({ type: 'mcp', enabled: true, auth: '', tool: '', code: '' }, m || {});
+        });
       } else if (k === 'googleAccounts') {
         out.googleAccounts = _mergeAccounts(local.googleAccounts, prof.googleAccounts);
       } else if (k === 'activeGoogleEmail') {
@@ -196,6 +199,56 @@
     if (w.toast) w.toast(email ? ('Compte retiré : ' + email) : 'Google Workspace déconnecté', 'info');
   }
 
+  async function markGoogleAccountExpired(email) {
+    if (!email) return;
+    var st = loadState();
+    var touched = false;
+    (st.googleAccounts || []).forEach(function(acc) {
+      if (String(acc.email || '').toLowerCase() === String(email).toLowerCase()) {
+        acc.expired = true;
+        acc.expiresAt = Math.min(acc.expiresAt || 0, Date.now() - 1000);
+        touched = true;
+      }
+    });
+    if (touched) {
+      try {
+        var curRaw = JSON.parse(localStorage.getItem(GWS_TOKEN_KEY) || 'null');
+        if (curRaw && String(curRaw.email || '').toLowerCase() === String(email).toLowerCase()) {
+          curRaw.expired = true;
+          curRaw.expiresAt = Date.now() - 1000;
+          localStorage.setItem(GWS_TOKEN_KEY, JSON.stringify(curRaw));
+        }
+      } catch(_) {}
+      await saveState(st);
+    }
+  }
+
+  function syncViewsAfterProfile() {
+    try {
+      var st = loadState();
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(st)); } catch(_) {}
+      var tok = getGoogleToken();
+      if (tok) {
+        try { localStorage.setItem(GWS_TOKEN_KEY, JSON.stringify(tok)); } catch(_) {}
+      }
+      if (typeof w._updateCalGoogleBtn === 'function') w._updateCalGoogleBtn();
+      if (document.getElementById('viewCalendar')?.classList.contains('active') && typeof w.loadEvents === 'function') {
+        w.loadEvents();
+      }
+      if (document.getElementById('viewMail')?.classList.contains('active') && w.EVAMail && w.EVAMail.load) {
+        w.EVAMail.load();
+      }
+      if (document.getElementById('viewDrive')?.classList.contains('active') && w.EVADrive && w.EVADrive.load) {
+        w.EVADrive.load();
+      }
+      var sc = document.getElementById('settingsContent');
+      var connTab = document.querySelector('#settingsModal [data-tab="connectors"].active');
+      if (sc && connTab) renderSettingsSection(sc);
+    } catch(e) {
+      console.warn('[Connectors] syncViewsAfterProfile:', e);
+    }
+  }
+
   async function setActiveGoogleAccount(email) {
     var st = loadState();
     st.activeGoogleEmail = email || '';
@@ -258,22 +311,45 @@
     return item;
   }
 
-  async function addCustomMcp(name, url) {
+  async function addCustomMcp(nameOrOpts, urlArg) {
     var st = loadState();
+    var opts = (nameOrOpts && typeof nameOrOpts === 'object')
+      ? nameOrOpts
+      : { type: 'mcp', name: nameOrOpts, url: urlArg };
+    var cType = opts.type === 'codemod' ? 'codemod' : 'mcp';
     var item = {
-      id: 'mcp_' + Date.now().toString(36),
-      name: String(name || '').trim() || 'Serveur MCP',
-      url: String(url || '').trim(),
+      id: (cType === 'codemod' ? 'cm_' : 'mcp_') + Date.now().toString(36),
+      type: cType,
+      enabled: opts.enabled !== false,
+      name: String(opts.name || '').trim() || (cType === 'codemod' ? 'Codemod perso' : 'Serveur MCP'),
+      url: String(opts.url || '').trim(),
+      auth: String(opts.auth || '').trim(),
+      tool: String(opts.tool || '').trim(),
+      code: String(opts.code || '').trim(),
       tools: [],
       status: 'pending'
     };
-    if (!item.url) throw new Error('URL du serveur MCP requise');
-    try {
-      var res = await mcpRpcCall(item.url, 'tools/list', {});
-      item.tools = (res && Array.isArray(res.tools)) ? res.tools.map(function(t) { return { name: t.name, description: t.description || '' }; }) : [];
-      item.status = 'ok';
-    } catch(e) {
-      item.status = 'unreachable';
+    if (cType === 'mcp') {
+      if (!item.url) throw new Error('URL du serveur MCP requise');
+      try {
+        var res = await mcpRpcCall(item.url, 'tools/list', {}, item.auth);
+        item.tools = (res && Array.isArray(res.tools)) ? res.tools.map(function(t) { return { name: t.name, description: t.description || '' }; }) : [];
+        item.status = 'ok';
+      } catch(e) {
+        item.status = 'unreachable';
+      }
+    } else {
+      if (!item.url && !item.code) throw new Error('Indiquez une URL endpoint ou un script Code Mode');
+      if (item.code) {
+        try {
+          new Function('args', 'return (async function(){ ' + item.code + ' })()');
+          item.status = 'ok';
+        } catch(syntaxErr) {
+          throw new Error('Erreur syntaxe Code Mode : ' + syntaxErr.message);
+        }
+      } else {
+        item.status = 'ok';
+      }
     }
     st.customMcps.push(item);
     await saveState(st);
@@ -284,15 +360,56 @@
     var st = loadState();
     var m = st.customMcps.find(function(x) { return x.id === id; });
     if (!m) return null;
-    try {
-      var res = await mcpRpcCall(m.url, 'tools/list', {});
-      m.tools = (res && Array.isArray(res.tools)) ? res.tools.map(function(t) { return { name: t.name, description: t.description || '' }; }) : [];
-      m.status = 'ok';
-    } catch(e) {
-      m.status = 'unreachable';
+    if (m.type === 'codemod') {
+      try {
+        if (m.code) {
+          new Function('args', 'return (async function(){ ' + m.code + ' })()');
+        }
+        if (m.url) {
+          var h = { 'Accept': 'application/json' };
+          if (m.auth) h['Authorization'] = /^(Bearer|Basic|ApiKey|Token)\s+/i.test(m.auth) ? m.auth : ('Bearer ' + m.auth);
+          var r = await fetch(m.url, { method: 'GET', headers: h }).catch(function() { return null; });
+          m.status = (r && r.status < 500) ? 'ok' : (m.code ? 'ok' : 'unreachable');
+        } else {
+          m.status = m.code ? 'ok' : 'unreachable';
+        }
+      } catch(_) {
+        m.status = 'unreachable';
+      }
+    } else {
+      try {
+        var res = await mcpRpcCall(m.url, 'tools/list', {}, m.auth);
+        m.tools = (res && Array.isArray(res.tools)) ? res.tools.map(function(t) { return { name: t.name, description: t.description || '' }; }) : [];
+        m.status = 'ok';
+      } catch(e) {
+        m.status = 'unreachable';
+      }
     }
     await saveState(st);
     return m;
+  }
+
+  async function toggleCustomMcp(id, enabled) {
+    var st = loadState();
+    var m = st.customMcps.find(function(x) { return x.id === id; });
+    if (!m) return null;
+    m.enabled = !!enabled;
+    await saveState(st);
+    return m;
+  }
+
+  async function updateCustomMcp(id, fields) {
+    var st = loadState();
+    var idx = st.customMcps.findIndex(function(x) { return x.id === id; });
+    if (idx === -1) return null;
+    var cur = st.customMcps[idx];
+    var next = Object.assign({}, cur, fields || {});
+    if (next.type === 'codemod' && next.code) {
+      new Function('args', 'return (async function(){ ' + next.code + ' })()');
+    }
+    st.customMcps[idx] = next;
+    await saveState(st);
+    return next;
   }
 
   async function removeCustomMcp(id) {
@@ -341,8 +458,16 @@
     }
     if (st.customMcps && st.customMcps.length) {
       st.customMcps.forEach(function(m) {
-        var tList = (m.tools || []).map(function(t) { return t.name; }).slice(0, 8).join(', ');
-        parts.push('• MCP « ' + m.name + ' » : appelle un outil via [ACTION:{"type":"mcp_call","server":"' + m.name + '","tool":"<nom>","args":{...}}]' + (tList ? (' (outils: ' + tList + ')') : ''));
+        if (m.enabled === false) {
+          disabled.push(m.name);
+          return;
+        }
+        if (m.type === 'codemod') {
+          parts.push('• Code Mode « ' + m.name + ' » : exécute via [ACTION:{"type":"codemod_call","connector":"' + m.name + '","args":{...}}]' + (m.tool ? (' (action: ' + m.tool + ')') : ''));
+        } else {
+          var tList = (m.tools || []).map(function(t) { return t.name; }).slice(0, 8).join(', ');
+          parts.push('• MCP « ' + m.name + ' » : appelle un outil via [ACTION:{"type":"mcp_call","server":"' + m.name + '","tool":"<nom>","args":{...}}]' + (tList ? (' (outils: ' + tList + ')') : ''));
+        }
       });
     }
     var out = '';
@@ -610,6 +735,10 @@
       var r = await fetch('https://www.googleapis.com/drive/v3/files?pageSize=10&orderBy=modifiedTime%20desc&fields=files(id,name,mimeType,modifiedTime,size,webViewLink)&q=' + encodeURIComponent(driveQ), {
         headers: { 'Authorization': 'Bearer ' + tok.accessToken }
       });
+      if (r.status === 401) {
+        await markGoogleAccountExpired(tok.email);
+        return { needsAuth: true, service: 'Google Drive' };
+      }
       if (!r.ok) throw new Error('Drive HTTP ' + r.status);
       var dj = await r.json();
       if (!action._structured && w.appendMsg) {
@@ -640,24 +769,52 @@
       });
       return { pendingConfirmation: true };
     }
+    if (action.type === 'codemod_call') {
+      var cmName = String(action.connector || action.server || action.name || '').toLowerCase();
+      var cm = (st.customMcps || []).find(function(m) {
+        return m.type === 'codemod' && (m.name.toLowerCase() === cmName || m.id === action.connector || m.id === action.id);
+      });
+      if (!cm) cm = (st.customMcps || []).find(function(m) { return m.type === 'codemod'; });
+      if (!cm) throw new Error('Connecteur Code Mode introuvable : ' + (action.connector || ''));
+      if (cm.enabled === false) return { disabled: true, service: cm.name, note: cm.name + ' est désactivé dans Paramètres → Connecteurs.' };
+      var cmOut = null;
+      if (cm.code) {
+        var fn = new Function('args', 'return (async function(){ ' + cm.code + ' })()');
+        cmOut = await fn(action.args || {});
+      } else if (cm.url) {
+        var cmHeaders = { 'Content-Type': 'application/json', 'Accept': 'application/json' };
+        if (cm.auth) cmHeaders['Authorization'] = /^(Bearer|Basic|ApiKey|Token)\s+/i.test(cm.auth) ? cm.auth : ('Bearer ' + cm.auth);
+        var cmRes = await fetch(cm.url, {
+          method: 'POST',
+          headers: cmHeaders,
+          body: JSON.stringify({ connector: cm.name, tool: cm.tool || action.tool || '', args: action.args || {} })
+        });
+        if (!cmRes.ok) throw new Error('Codemod HTTP ' + cmRes.status);
+        cmOut = await cmRes.json().catch(function() { return cmRes.text(); });
+      }
+      return { connector: cm.name, type: 'codemod', output: cmOut };
+    }
     if (action.type === 'mcp_call') {
       var targetName = String(action.server || '').toLowerCase();
       var srv = (st.customMcps || []).find(function(m) {
-        return m.name.toLowerCase() === targetName || m.id === action.server;
+        return m.type !== 'codemod' && (m.name.toLowerCase() === targetName || m.id === action.server);
       });
       var svcMatch = null;
       if (!srv) {
         ['calendar','gmail','gdrive','spotify','github','notion','slack','discord','linear'].some(function(k) {
           if (st[k] && st[k].mode === 'mcp' && st[k].mcpUrl && (!targetName || targetName === k)) {
-            svcMatch = { name: k, url: st[k].mcpUrl, auth: st[k].mcpAuth || '', tool: st[k].mcpTool || '' };
+            svcMatch = { name: k, url: st[k].mcpUrl, auth: st[k].mcpAuth || '', tool: st[k].mcpTool || '', enabled: true };
             return true;
           }
           return false;
         });
       }
-      if (!srv && !svcMatch && st.customMcps && st.customMcps.length) srv = st.customMcps[0];
+      if (!srv && !svcMatch && st.customMcps && st.customMcps.length) {
+        srv = st.customMcps.find(function(m) { return m.type !== 'codemod' && m.enabled !== false; }) || st.customMcps[0];
+      }
       var targetSrv = srv || svcMatch;
       if (!targetSrv) throw new Error('Serveur MCP introuvable : ' + (action.server || ''));
+      if (targetSrv.enabled === false) return { disabled: true, service: targetSrv.name, note: targetSrv.name + ' est désactivé dans Paramètres → Connecteurs.' };
       var out = await mcpRpcCall(targetSrv.url, 'tools/call', { name: action.tool || targetSrv.tool, arguments: action.args || {} }, targetSrv.auth);
       if (!action._structured && w.appendMsg) w.appendMsg('eva', '**MCP (' + targetSrv.name + ' → ' + (action.tool || targetSrv.tool) + ')** :\n```json\n' + JSON.stringify(out, null, 2).slice(0, 2000) + '\n```');
       return { server: targetSrv.name, tool: action.tool || targetSrv.tool, output: out };
@@ -720,8 +877,9 @@
       var gRes = await handleGithubQuery(act);
       return { kind: 'github', data: gRes };
     }
-    if (act.type === 'mcp_call' || act.type === 'slack_query') {
+    if (act.type === 'mcp_call' || act.type === 'codemod_call' || act.type === 'slack_query') {
       var xRes = await handleConnectorAction(act);
+      if (xRes && xRes.disabled) return xRes;
       return { kind: act.type, data: xRes };
     }
     return null;
@@ -939,21 +1097,61 @@
       '</div>';
     }).join('');
 
+    var editingId = w._evaEditingCustomConnId || '';
     var mcpsHtml = (st.customMcps || []).map(function(m) {
+      var isCm = m.type === 'codemod';
+      var enabled = m.enabled !== false;
       var ok = m.status === 'ok';
-      return '<div style="padding:10px 14px;border-bottom:1px solid rgba(255,255,255,0.06);display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">' +
-        '<div style="min-width:0;flex:1;">' +
-          '<div style="display:flex;align-items:center;gap:7px;font-weight:600;font-size:0.82em;color:#f3f4f8;">' +
-            '<span style="width:7px;height:7px;border-radius:50%;background:' + (ok ? '#4ade80' : '#f59e0b') + ';flex-shrink:0;"></span>' +
-            '<span>' + _esc(m.name) + '</span>' +
-            '<span style="font-size:0.85em;color:var(--text-muted);font-weight:500;">' + (ok ? ((m.tools ? m.tools.length : 0) + ' outil(s)') : 'Hors ligne') + '</span>' +
+      var typePill = isCm
+        ? '<span style="font-size:0.72em;padding:1px 7px;border-radius:999px;background:rgba(167,139,250,0.14);color:#c4b5fd;border:1px solid rgba(167,139,250,0.28);">Code Mode</span>'
+        : '<span style="font-size:0.72em;padding:1px 7px;border-radius:999px;background:rgba(0,212,255,0.12);color:#67e8f9;border:1px solid rgba(0,212,255,0.24);">MCP</span>';
+      var statusTxt = !enabled
+        ? '<span style="color:#9ca3af;">Désactivé</span>'
+        : isCm
+          ? (ok ? 'Prêt' : 'Configuré')
+          : (ok ? ((m.tools ? m.tools.length : 0) + ' outil(s)') : 'Hors ligne');
+
+      var editFormHtml = (editingId === m.id) ? (
+        '<div style="width:100%;margin-top:10px;padding:10px;border-radius:10px;background:#121216;border:1px solid rgba(255,255,255,0.08);display:flex;flex-direction:column;gap:8px;">' +
+          '<div style="display:flex;gap:8px;flex-wrap:wrap;">' +
+            '<select id="editConnType_' + _esc(m.id) + '" class="form-select" style="width:130px;font-size:0.76em;padding:6px 8px;">' +
+              '<option value="mcp"' + (!isCm ? ' selected' : '') + '>MCP</option>' +
+              '<option value="codemod"' + (isCm ? ' selected' : '') + '>Code Mode</option>' +
+            '</select>' +
+            '<input id="editConnName_' + _esc(m.id) + '" type="text" class="form-input" style="flex:1 1 130px;font-size:0.76em;padding:6px 9px;" value="' + _esc(m.name) + '" placeholder="Nom du connecteur">' +
           '</div>' +
-          '<div style="font-size:0.71em;color:var(--text-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:2px;">' + _esc(m.url) + '</div>' +
+          '<input id="editConnUrl_' + _esc(m.id) + '" type="url" class="form-input" style="font-size:0.76em;padding:6px 9px;" value="' + _esc(m.url) + '" placeholder="URL RPC / Webhook / API">' +
+          '<div style="display:flex;gap:8px;flex-wrap:wrap;">' +
+            '<input id="editConnAuth_' + _esc(m.id) + '" type="password" autocomplete="new-password" class="form-input" style="flex:1 1 140px;font-size:0.76em;padding:6px 9px;" value="' + _esc(m.auth || '') + '" placeholder="Authorization / Bearer (optionnel)">' +
+            '<input id="editConnTool_' + _esc(m.id) + '" type="text" class="form-input" style="flex:1 1 120px;font-size:0.76em;padding:6px 9px;" value="' + _esc(m.tool || '') + '" placeholder="Outil / Action par défaut">' +
+          '</div>' +
+          '<textarea id="editConnCode_' + _esc(m.id) + '" class="form-input" rows="3" style="font-family:monospace;font-size:0.74em;padding:7px 9px;resize:vertical;" placeholder="// Script JS Code Mode (optionnel, ex: return await fetch(...).then(r=>r.json()))">' + _esc(m.code || '') + '</textarea>' +
+          '<div style="display:flex;gap:6px;justify-content:flex-end;">' +
+            '<button type="button" class="btn btn-secondary" style="font-size:0.72em;padding:5px 11px;" onclick="window.EVAConnectors.uiCancelEditMcp()">Annuler</button>' +
+            '<button type="button" class="btn btn-primary" style="font-size:0.72em;padding:5px 12px;" onclick="window.EVAConnectors.uiSaveEditMcp(\'' + _esc(m.id) + '\')">Enregistrer</button>' +
+          '</div>' +
+        '</div>'
+      ) : '';
+
+      return '<div style="padding:11px 14px;border-bottom:1px solid rgba(255,255,255,0.06);opacity:' + (enabled ? '1' : '0.68') + ';">' +
+        '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">' +
+          '<div style="min-width:0;flex:1;">' +
+            '<div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;font-weight:600;font-size:0.82em;color:#f3f4f8;">' +
+              '<span style="width:7px;height:7px;border-radius:50%;background:' + (!enabled ? '#6b7280' : ok ? '#4ade80' : '#f59e0b') + ';flex-shrink:0;"></span>' +
+              '<span>' + _esc(m.name) + '</span>' +
+              typePill +
+              '<span style="font-size:0.84em;font-weight:500;color:var(--text-muted);">' + statusTxt + '</span>' +
+            '</div>' +
+            '<div style="font-size:0.71em;color:var(--text-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:2px;">' + _esc(m.url || (m.code ? 'Script Code Mode local' : '')) + '</div>' +
+          '</div>' +
+          '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">' +
+            '<label class="eva-switch" title="' + (enabled ? 'Désactiver' : 'Activer') + '" style="margin-right:2px;"><input type="checkbox"' + (enabled ? ' checked' : '') + ' onchange="window.EVAConnectors.uiToggleMcp(\'' + _esc(m.id) + '\', this.checked)"><span class="eva-slider"></span></label>' +
+            '<button type="button" class="btn btn-secondary" style="font-size:0.72em;padding:4px 9px;" onclick="window.EVAConnectors.uiEditMcp(\'' + _esc(m.id) + '\')">Modifier</button>' +
+            '<button type="button" class="btn btn-secondary" style="font-size:0.72em;padding:4px 10px;" onclick="window.EVAConnectors.uiTestMcp(\'' + _esc(m.id) + '\')">Tester</button>' +
+            '<button type="button" class="btn btn-secondary" style="font-size:0.72em;padding:4px 9px;color:#f87171;" onclick="window.EVAConnectors.uiRemoveMcp(\'' + _esc(m.id) + '\')">✕</button>' +
+          '</div>' +
         '</div>' +
-        '<div style="display:flex;gap:6px;">' +
-          '<button type="button" class="btn btn-secondary" style="font-size:0.72em;padding:4px 10px;" onclick="window.EVAConnectors.uiTestMcp(\'' + _esc(m.id) + '\')">Tester</button>' +
-          '<button type="button" class="btn btn-secondary" style="font-size:0.72em;padding:4px 9px;color:#f87171;" onclick="window.EVAConnectors.uiRemoveMcp(\'' + _esc(m.id) + '\')">✕</button>' +
-        '</div>' +
+        editFormHtml +
       '</div>';
     }).join('');
 
@@ -1008,13 +1206,26 @@
           '</div>' +
         '</div>' +
 
-        '<div class="settings-section-title" style="margin-top:16px;">Serveurs MCP personnalisés</div>' +
+        '<div class="settings-section-title" style="margin-top:16px;">Connecteurs personnalisés (MCP &amp; Code Mode)</div>' +
         '<div style="background:#18181c;border:1px solid rgba(255,255,255,0.08);border-radius:12px;overflow:hidden;">' +
-          (mcpsHtml || '<div style="padding:12px 14px;font-size:0.76em;color:var(--text-muted);border-bottom:1px solid rgba(255,255,255,0.06);">Aucun serveur MCP configuré.</div>') +
-          '<div style="padding:11px 14px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;">' +
-            '<input id="newMcpName" type="text" autocomplete="off" data-lpignore="true" class="form-input" style="flex:1 1 130px;font-size:0.78em;padding:7px 10px;" placeholder="Nom (ex: Postgres)">' +
-            '<input id="newMcpUrl" type="url" autocomplete="off" data-lpignore="true" class="form-input" style="flex:2 1 200px;font-size:0.78em;padding:7px 10px;" placeholder="https://mon-serveur-mcp/rpc">' +
-            '<button type="button" class="btn btn-secondary" style="font-size:0.76em;padding:7px 13px;" onclick="window.EVAConnectors.uiAddMcp()">+ Ajouter</button>' +
+          (mcpsHtml || '<div style="padding:12px 14px;font-size:0.76em;color:var(--text-muted);border-bottom:1px solid rgba(255,255,255,0.06);">Aucun connecteur personnalisé configuré.</div>') +
+          '<div style="padding:12px 14px;display:flex;flex-direction:column;gap:8px;">' +
+            '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">' +
+              '<select id="newConnType" class="form-select" style="flex:0 0 135px;font-size:0.78em;padding:7px 10px;" onchange="var cWrap=document.getElementById(\'newConnCodeWrap\');if(cWrap)cWrap.style.display=(this.value===\'codemod\'?\'block\':\'none\');">' +
+                '<option value="mcp">MCP Server</option>' +
+                '<option value="codemod">Code Mode</option>' +
+              '</select>' +
+              '<input id="newMcpName" type="text" autocomplete="off" data-lpignore="true" class="form-input" style="flex:1 1 130px;font-size:0.78em;padding:7px 10px;" placeholder="Nom (ex: Postgres, CRM)">' +
+              '<input id="newMcpUrl" type="url" autocomplete="off" data-lpignore="true" class="form-input" style="flex:2 1 190px;font-size:0.78em;padding:7px 10px;" placeholder="https://mon-serveur/rpc ou webhook">' +
+            '</div>' +
+            '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">' +
+              '<input id="newConnAuth" type="password" autocomplete="new-password" data-lpignore="true" class="form-input" style="flex:1 1 150px;font-size:0.78em;padding:7px 10px;" placeholder="Bearer / Clé Auth (optionnel)">' +
+              '<input id="newConnTool" type="text" autocomplete="off" data-lpignore="true" class="form-input" style="flex:1 1 130px;font-size:0.78em;padding:7px 10px;" placeholder="Outil ou action (optionnel)">' +
+              '<button type="button" class="btn btn-primary" style="font-size:0.76em;padding:7px 15px;" onclick="window.EVAConnectors.uiAddMcp()">+ Créer</button>' +
+            '</div>' +
+            '<div id="newConnCodeWrap" style="display:none;">' +
+              '<textarea id="newConnCode" class="form-input" rows="3" style="width:100%;font-family:monospace;font-size:0.75em;padding:8px 10px;resize:vertical;" placeholder="// Code JS exécuté lors d\'un appel Code Mode (variable disponible : args)\n// ex: const r = await fetch(\'https://api.exemple.com?q=\' + encodeURIComponent(args.q || \'\')); return await r.json();"></textarea>' +
+            '</div>' +
           '</div>' +
         '</div>' +
       '</div>';
@@ -1041,6 +1252,8 @@
     setActiveGoogleAccount: setActiveGoogleAccount,
     connectGoogleWorkspace: connectGoogleWorkspace,
     disconnectGoogleWorkspace: disconnectGoogleWorkspace,
+    markGoogleAccountExpired: markGoogleAccountExpired,
+    syncViewsAfterProfile: syncViewsAfterProfile,
     setServiceMode: setServiceMode,
     buildSystemPromptAddendum: buildSystemPromptAddendum,
     handleCalendarAction: handleCalendarAction,
@@ -1050,6 +1263,8 @@
     runActionStructured: runActionStructured,
     addCustomMcp: addCustomMcp,
     testCustomMcp: testCustomMcp,
+    toggleCustomMcp: toggleCustomMcp,
+    updateCustomMcp: updateCustomMcp,
     removeCustomMcp: removeCustomMcp,
     testServiceMcp: testServiceMcp,
     showOnboardingModal: showOnboardingModal,
@@ -1131,23 +1346,87 @@
       if (w.toast) w.toast('Connecteurs sauvegardés ✓', 'success');
     },
     uiAddMcp: async function() {
+      var tEl = document.getElementById('newConnType');
       var nEl = document.getElementById('newMcpName');
       var uEl = document.getElementById('newMcpUrl');
-      if (!uEl || !uEl.value.trim()) { if (w.toast) w.toast('Entrez l\'URL du serveur MCP', 'warning'); return; }
+      var aEl = document.getElementById('newConnAuth');
+      var tlEl = document.getElementById('newConnTool');
+      var cdEl = document.getElementById('newConnCode');
+      var cType = tEl ? tEl.value : 'mcp';
+      var urlVal = uEl ? uEl.value.trim() : '';
+      var codeVal = cdEl ? cdEl.value.trim() : '';
+      if (cType === 'mcp' && !urlVal) { if (w.toast) w.toast('Entrez l\'URL du serveur MCP', 'warning'); return; }
+      if (cType === 'codemod' && !urlVal && !codeVal) { if (w.toast) w.toast('Entrez une URL ou un script Code Mode', 'warning'); return; }
       try {
-        var added = await addCustomMcp(nEl ? nEl.value : '', uEl.value);
-        if (w.toast) w.toast(added.status === 'ok' ? ('Serveur MCP connecté (' + added.tools.length + ' outils) ✓') : 'Serveur MCP enregistré (hors ligne pour le moment)', added.status === 'ok' ? 'success' : 'info');
+        var added = await addCustomMcp({
+          type: cType,
+          name: nEl ? nEl.value : '',
+          url: urlVal,
+          auth: aEl ? aEl.value : '',
+          tool: tlEl ? tlEl.value : '',
+          code: codeVal
+        });
+        if (w.toast) {
+          var okMsg = added.type === 'codemod'
+            ? ('Connecteur Code Mode « ' + added.name + ' » créé ✓')
+            : (added.status === 'ok' ? ('Serveur MCP connecté (' + added.tools.length + ' outils) ✓') : 'Serveur MCP enregistré (hors ligne pour le moment)');
+          w.toast(okMsg, added.status === 'ok' ? 'success' : 'info');
+        }
+        var c = document.getElementById('settingsContent');
+        if (c) renderSettingsSection(c);
+      } catch(e) { if (w.toast) w.toast(e.message, 'error'); }
+    },
+    uiToggleMcp: async function(id, enabled) {
+      var m = await toggleCustomMcp(id, enabled);
+      if (w.toast && m) w.toast(m.name + (enabled ? ' activé ✓' : ' désactivé'), 'info');
+      var c = document.getElementById('settingsContent');
+      if (c) renderSettingsSection(c);
+    },
+    uiEditMcp: function(id) {
+      w._evaEditingCustomConnId = (w._evaEditingCustomConnId === id) ? '' : id;
+      var c = document.getElementById('settingsContent');
+      if (c) renderSettingsSection(c);
+    },
+    uiCancelEditMcp: function() {
+      w._evaEditingCustomConnId = '';
+      var c = document.getElementById('settingsContent');
+      if (c) renderSettingsSection(c);
+    },
+    uiSaveEditMcp: async function(id) {
+      var tEl = document.getElementById('editConnType_' + id);
+      var nEl = document.getElementById('editConnName_' + id);
+      var uEl = document.getElementById('editConnUrl_' + id);
+      var aEl = document.getElementById('editConnAuth_' + id);
+      var tlEl = document.getElementById('editConnTool_' + id);
+      var cdEl = document.getElementById('editConnCode_' + id);
+      try {
+        await updateCustomMcp(id, {
+          type: tEl ? tEl.value : 'mcp',
+          name: nEl ? nEl.value.trim() : 'Connecteur',
+          url: uEl ? uEl.value.trim() : '',
+          auth: aEl ? aEl.value.trim() : '',
+          tool: tlEl ? tlEl.value.trim() : '',
+          code: cdEl ? cdEl.value.trim() : ''
+        });
+        w._evaEditingCustomConnId = '';
+        if (w.toast) w.toast('Connecteur mis à jour ✓', 'success');
         var c = document.getElementById('settingsContent');
         if (c) renderSettingsSection(c);
       } catch(e) { if (w.toast) w.toast(e.message, 'error'); }
     },
     uiTestMcp: async function(id) {
       var m = await testCustomMcp(id);
-      if (w.toast && m) w.toast(m.status === 'ok' ? (m.name + ' : ' + m.tools.length + ' outil(s) actifs') : (m.name + ' injoignable'), m.status === 'ok' ? 'success' : 'warning');
+      if (w.toast && m) {
+        var msg = m.type === 'codemod'
+          ? (m.name + (m.status === 'ok' ? ' : opérationnel ✓' : ' : injoignable'))
+          : (m.status === 'ok' ? (m.name + ' : ' + m.tools.length + ' outil(s) actifs') : (m.name + ' injoignable'));
+        w.toast(msg, m.status === 'ok' ? 'success' : 'warning');
+      }
       var c = document.getElementById('settingsContent');
       if (c) renderSettingsSection(c);
     },
     uiRemoveMcp: async function(id) {
+      if (w._evaEditingCustomConnId === id) w._evaEditingCustomConnId = '';
       await removeCustomMcp(id);
       var c = document.getElementById('settingsContent');
       if (c) renderSettingsSection(c);
@@ -1281,6 +1560,20 @@
     var accs = st.googleAccounts || [];
     var tok = getGoogleToken();
     if (!tok) {
+      if (accs.length) {
+        var prefAcc = accs.find(function(a) { return a.email === st.activeGoogleEmail; }) || accs.find(function(a) { return a.isPrimary; }) || accs[0];
+        var savedAccPills = accs.map(function(a) {
+          return '<button type="button" class="btn btn-secondary" style="font-size:0.78em;padding:6px 12px;" onclick="EVAConnectors.connectGoogleWorkspace({loginHint:\'' + _esc(a.email) + '\',isPrimary:' + (!!a.isPrimary) + ',secondary:' + (!a.isPrimary) + '}).then(function(ok){if(ok)EVAMail.load()})">Actualiser ' + _esc(a.email) + '</button>';
+        }).join('');
+        root.innerHTML =
+          '<div class="mail-onboard-card">' +
+            '<div style="width:40px;height:40px;border-radius:10px;background:rgba(245,158,11,0.12);color:#fbbf24;display:flex;align-items:center;justify-content:center;margin-bottom:12px;">' + _CONN_SVG.gmail + '</div>' +
+            '<div style="font-size:1.05em;font-weight:700;color:#f4f4f8;margin-bottom:6px;">Session Gmail à actualiser</div>' +
+            '<p style="font-size:0.84em;color:#9a9aa8;line-height:1.6;margin-bottom:12px;">Votre compte <strong>' + _esc(prefAcc.email) + '</strong> est bien mémorisé, mais le jeton OAuth Google expire après 1 heure dans le navigateur.</p>' +
+            '<div style="display:flex;gap:8px;flex-wrap:wrap;">' + savedAccPills + '</div>' +
+          '</div>';
+        return;
+      }
       root.innerHTML =
         '<div class="mail-onboard-card">' +
           '<div style="width:40px;height:40px;border-radius:10px;background:rgba(0,212,255,0.1);color:#00d4ff;display:flex;align-items:center;justify-content:center;margin-bottom:12px;">' + _CONN_SVG.gmail + '</div>' +
@@ -1432,7 +1725,7 @@
           headers: { 'Authorization': 'Bearer ' + tok.accessToken }
         });
         if (lr.status === 401) {
-          await disconnectGoogleWorkspace(tok.email);
+          await markGoogleAccountExpired(tok.email);
           _renderMailView();
           return;
         }
@@ -1674,8 +1967,23 @@
         '</div>';
       return;
     }
+    var accs = st.googleAccounts || [];
     var tok = getGoogleToken();
     if (!tok) {
+      if (accs.length) {
+        var prefD = accs.find(function(a) { return a.email === st.activeGoogleEmail; }) || accs.find(function(a) { return a.isPrimary; }) || accs[0];
+        var driveBtns = accs.map(function(a) {
+          return '<button type="button" class="btn btn-primary" style="font-size:0.78em;padding:6px 12px;" onclick="EVAConnectors.connectGoogleWorkspace({loginHint:\'' + _esc(a.email) + '\',isPrimary:' + (!!a.isPrimary) + ',secondary:' + (!a.isPrimary) + '}).then(function(ok){if(ok)EVADrive.load()})">Actualiser ' + _esc(a.email) + '</button>';
+        }).join('');
+        root.innerHTML =
+          '<div class="mail-onboard-card">' +
+            '<div style="width:40px;height:40px;border-radius:10px;background:rgba(245,158,11,0.12);color:#fbbf24;display:flex;align-items:center;justify-content:center;margin-bottom:12px;">' + _CONN_SVG.gdrive + '</div>' +
+            '<div style="font-size:1.05em;font-weight:700;color:#f4f4f8;margin-bottom:6px;">Session Google Drive à actualiser</div>' +
+            '<p style="font-size:0.84em;color:#9a9aa8;line-height:1.6;margin-bottom:12px;">Votre compte <strong>' + _esc(prefD.email) + '</strong> est synchronisé. Cliquez ci-dessous pour renouveler l\'autorisation Google (durée 1h).</p>' +
+            '<div style="display:flex;gap:8px;flex-wrap:wrap;">' + driveBtns + '</div>' +
+          '</div>';
+        return;
+      }
       root.innerHTML =
         '<div class="mail-onboard-card">' +
           '<div style="width:40px;height:40px;border-radius:10px;background:rgba(0,212,255,0.1);color:#00d4ff;display:flex;align-items:center;justify-content:center;margin-bottom:12px;">' + _CONN_SVG.gdrive + '</div>' +
@@ -1760,7 +2068,7 @@
           headers: { 'Authorization': 'Bearer ' + tok.accessToken }
         });
         if (r.status === 401) {
-          await disconnectGoogleWorkspace(tok.email);
+          await markGoogleAccountExpired(tok.email);
           _renderDriveView();
           return;
         }

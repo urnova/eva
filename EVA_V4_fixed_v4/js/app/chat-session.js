@@ -151,10 +151,15 @@ function getActiveModel() {
 }
 window.getActiveModel = getActiveModel;
 
-/* Icônes par provider pour le dropdown modèle */
-var MODEL_ICONS = {
-  eva:'✨', puter:'🤖', pollinations:'🌸', gemini:'💎', openai:'🟢', claude:'🔷', qwen:'⚡', lmstudio:'🔧', ollama:'🦙'
+/* Icônes SVG minimalistes par provider pour le sélecteur de modèle */
+var _PROV_COLORS = {
+  eva:'#00d4ff', puter:'#94a3b8', pollinations:'#f472b6', gemini:'#60a5fa',
+  openai:'#34d399', claude:'#c084fc', qwen:'#fbbf24', lmstudio:'#a78bfa', ollama:'#cbd5e1'
 };
+function _getModelSvgIcon(prov) {
+  var c = _PROV_COLORS[prov] || '#94a3b8';
+  return '<svg viewBox="0 0 16 16" width="13" height="13" style="display:block;flex-shrink:0;"><circle cx="8" cy="8" r="4.5" fill="' + c + '" opacity="0.22"/><circle cx="8" cy="8" r="2.4" fill="' + c + '"/></svg>';
+}
 
 function updateModelSelectUI() {
   var wrap    = document.getElementById('convModelWrap');
@@ -172,7 +177,7 @@ function updateModelSelectUI() {
   }
   if (wrap) wrap.style.display = '';
   var cur = getActiveModel();
-  var icon = MODEL_ICONS[prov] || '🤖';
+  var iconSvg = _getModelSvgIcon(prov);
 
   /* Peupler le <select> caché */
   sel.innerHTML = models.map(function(m) {
@@ -184,14 +189,14 @@ function updateModelSelectUI() {
     var active = (m.id === cur);
     return '<button class="tone-option'+(active?' active':'')+'" data-model="'+m.id+'"'
       +' onclick="selectModelOption(this)" role="menuitem">'
-      +'<span class="tone-opt-icon">'+icon+'</span>'
+      +'<span class="tone-opt-icon">'+iconSvg+'</span>'
       +'<span class="tone-opt-label">'+m.label+'</span>'
       +'</button>';
   }).join('');
 
   /* Mettre à jour le bouton */
   var curModel = models.find(function(m){ return m.id === cur; }) || models[0];
-  if (iconEl)  iconEl.textContent  = icon;
+  if (iconEl)  iconEl.innerHTML  = iconSvg;
   if (labelEl) labelEl.textContent = curModel ? curModel.label : '';
 
   /* Mettre à jour les capacités d'attachement selon le modèle sélectionné */
@@ -208,7 +213,7 @@ function selectModelOption(el) {
     var iconEl  = document.getElementById('convModelIcon');
     var labelEl = document.getElementById('convModelLabel');
     var prov    = getActiveProvider();
-    if (iconEl)  iconEl.textContent  = MODEL_ICONS[prov] || '🤖';
+    if (iconEl)  iconEl.innerHTML  = _getModelSvgIcon(prov);
     if (labelEl) labelEl.textContent = el.querySelector('.tone-opt-label').textContent;
   }
   /* Sync le <select> caché */

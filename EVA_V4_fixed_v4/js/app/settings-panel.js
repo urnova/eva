@@ -8,7 +8,10 @@ function openSettings(section) {
     n.classList.toggle('active', n.dataset.section === sec);
   });
   if (S.profile) renderUserUI(S.profile);
+  var c = document.getElementById('settingsContent');
+  if (c) c.scrollTop = 0;
   renderSettings(sec);
+  if (c) requestAnimationFrame(function(){ c.scrollTop = 0; });
   pushRoute('/chat/settings/' + sec);
 }
 window.openSettings = openSettings;
@@ -73,10 +76,12 @@ function renderSettings(section) {
         return '<div style="font-size:0.78em;color:var(--cyan)">'+esc(roleLabels[(p.role||'user').toLowerCase()]||dLabel||p.role||roleLabels.user)+'</div>';
       })() + '</div>' +
       '</div>' +
+      '<div class="settings-row" style="padding:10px 0;border-top:1px solid var(--border);margin-top:4px">' +
+      '<div><div class="settings-row-label">Panneau E.V.A</div><div style="font-size:0.7em;color:var(--text-muted)">Afficher le panneau d\'état et d\'action rapide</div></div>' +
       '<label class="eva-switch"><input type="checkbox" id="sEvaPanel"'+(S.config.showEvaPanel!==false?' checked':'')+' onchange="toggleEvaPanelSetting(this.checked)"><span class="eva-switch-track"></span></label>' +
       '</div>' +
       '</div>' +
-      '<div style="display:flex;gap:8px"><button class="btn btn-primary" onclick="saveProfileSettings()">Sauvegarder le profil</button></div>';
+      '<div style="display:flex;gap:8px;margin-top:8px"><button class="btn btn-primary" onclick="saveProfileSettings()">Sauvegarder le profil</button></div>';
 
   } else if (section === 'appearance') {
     c.innerHTML =
@@ -285,15 +290,23 @@ function renderSettings(section) {
       /* === STUDIO MÉDIA === */
       '<div style="background:var(--surface2);border:1px solid var(--border);border-radius:12px;padding:14px;margin:14px 0;">' +
         '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">' +
-          '<div style="font-size:0.7em;font-weight:700;color:#f9a8d4;letter-spacing:0.06em;text-transform:uppercase;">Génération Image / Audio / Vidéo</div>' +
+          '<div style="font-size:0.7em;font-weight:700;color:#f9a8d4;letter-spacing:0.06em;text-transform:uppercase;">Génération Image &amp; Audio</div>' +
           '<label class="eva-switch"><input type="checkbox" id="sMediaEnabled" '+(cfg.mediaEnabled===true?'checked':'')+'><span class="eva-switch-track"></span></label>' +
         '</div>' +
-        '<div style="font-size:0.71em;color:var(--text-muted);margin-bottom:10px;">Désactivée par défaut. Activez pour permettre à E.V.A de générer des images/audio directement dans le chat (réglage géré uniquement ici).</div>' +
-        '<div class="form-field" style="margin-bottom:0;"><label class="form-label">Fournisseur Média</label>' +
-          '<select class="form-select" id="sMediaImageProvider">' +
-            '<option value="pollinations-flux"'+((cfg.mediaImageProvider||'pollinations-flux')==='pollinations-flux'?' selected':'')+'>Pollinations Flux (Gratuit)</option>' +
-            '<option value="gemini-imagen"'+(cfg.mediaImageProvider==='gemini-imagen'?' selected':'')+'>Google Gemini Imagen 3 (Clé Gemini requise)</option>' +
+        '<div style="font-size:0.71em;color:var(--text-muted);margin-bottom:10px;line-height:1.45;">Désactivée par défaut. Les images sont intégrées et sauvegardées dans vos conversations. Régulation Pollinations 2026 : 1 image gratuite toutes les 45 s.</div>' +
+        '<div class="form-field" style="margin-bottom:8px;"><label class="form-label">Fournisseur Média</label>' +
+          '<select class="form-select" id="sMediaImageProvider" onchange="var hf=document.getElementById(\'apiKeyFieldHf\');if(hf)hf.style.display=this.value===\'huggingface-flux\'?\'\':\'none\';">' +
+            '<option value="pollinations-flux"'+((cfg.mediaImageProvider||'pollinations-flux')==='pollinations-flux'?' selected':'')+'>Pollinations Flux (Gratuit · 1 image / 45s)</option>' +
+            '<option value="pollinations-turbo"'+(cfg.mediaImageProvider==='pollinations-turbo'?' selected':'')+'>Pollinations Turbo (Gratuit · rapide · 45s)</option>' +
+            '<option value="ai-horde"'+(cfg.mediaImageProvider==='ai-horde'?' selected':'')+'>AI Horde / Stable Horde (Gratuit sans clé)</option>' +
+            '<option value="gemini-imagen"'+(cfg.mediaImageProvider==='gemini-imagen'?' selected':'')+'>Google Imagen 3 / Imagen 4 (Facturation Gemini requise)</option>' +
+            '<option value="openai-image"'+(cfg.mediaImageProvider==='openai-image'?' selected':'')+'>OpenAI GPT-Image (Clé OpenAI requise)</option>' +
+            '<option value="huggingface-flux"'+(cfg.mediaImageProvider==='huggingface-flux'?' selected':'')+'>Hugging Face FLUX.1 (Clé gratuite hf_...)</option>' +
           '</select>' +
+        '</div>' +
+        '<div class="form-field" id="apiKeyFieldHf" style="margin-bottom:0;'+(cfg.mediaImageProvider==='huggingface-flux'?'':'display:none')+'">' +
+          '<label class="form-label">Token Hugging Face</label>' +
+          '<input type="password" class="form-input" id="sApiKeyHf" placeholder="hf_..." value="'+esc(cfg.hfApiKey||'')+'">' +
         '</div>' +
       '</div>' +
 
@@ -374,7 +387,7 @@ function renderSettings(section) {
   } else if (section === 'voice') {
     var curTTSProv = cfg.voiceProvider || 'edge-neural';
     if (curTTSProv === 'piper') curTTSProv = 'eva-custom';
-    var provLabels = {'edge-neural':'🎙️ Edge Neural (Denise)','eva-custom':'🎤 EVA Voice Personnalisée',native:'🎙 Navigateur (Web Speech)',eva:'🌟 EVA TTS — Kokoro',elevenlabs:'⚡ ElevenLabs',openai:'🤖 OpenAI TTS'};
+    var provLabels = {'edge-neural':'Edge Neural','pollinations-audio':'Pollinations Audio','eva-custom':'EVA Voice Personnalisée',native:'Navigateur (Web Speech)',eva:'Kokoro Neural',elevenlabs:'ElevenLabs',openai:'OpenAI TTS'};
     var curProvLabel = provLabels[curTTSProv] || curTTSProv;
     function ttsCardSt(key) {
       var a = key === curTTSProv;
@@ -425,33 +438,29 @@ function renderSettings(section) {
         /* Edge Neural — voix humaine féminine HD gratuite PC & Web */
         '<div id="ttscard-edge-neural" style="'+ttsCardSt('edge-neural')+'" onclick="window._selectTTS(\'edge-neural\')">' +
           ttsChk('edge-neural') + ttsDualTag('#0ea5e9','HD','#10b981','GRATUIT') +
-          '<div style="font-size:1.5em;margin-bottom:5px;">🎙️</div>' +
-          '<div style="font-weight:700;font-size:0.82em;margin-bottom:3px;">Edge Neural</div>' +
-          '<div style="font-size:0.66em;color:var(--text-muted);line-height:1.4;">Voix humaine FR (Denise)<br>PC &amp; Web · Sans clé</div>' +
+          '<div style="font-weight:700;font-size:0.84em;margin-bottom:4px;margin-top:8px;">Edge Neural</div>' +
+          '<div style="font-size:0.67em;color:var(--text-muted);line-height:1.4;">Voix humaine FR HD<br>PC &amp; Web · Sans clé</div>' +
+        '</div>' +
+
+        /* Pollinations Audio — Voix HD gratuite sans clé */
+        '<div id="ttscard-pollinations-audio" style="'+ttsCardSt('pollinations-audio')+'" onclick="window._selectTTS(\'pollinations-audio\')">' +
+          ttsChk('pollinations-audio') + ttsDualTag('#06b6d4','HD','#10b981','GRATUIT') +
+          '<div style="font-weight:700;font-size:0.84em;margin-bottom:4px;margin-top:8px;">Pollinations Audio</div>' +
+          '<div style="font-size:0.67em;color:var(--text-muted);line-height:1.4;">Voix OpenAI Nova/Sage<br>Cloud gratuit · Sans clé</div>' +
         '</div>' +
 
         /* Piper TTS — recommandé : voix neuronale française locale, sans clé */
         '<div id="ttscard-piper" style="'+ttsCardSt('piper')+'" onclick="window._selectTTS(\'piper\')">' +
           ttsChk('piper') + ttsDualTag('#a855f7','LOCAL','#06b6d4','GRATUIT') +
-          '<div style="font-size:1.5em;margin-bottom:5px;">🇫🇷</div>' +
-          '<div style="font-weight:700;font-size:0.82em;margin-bottom:3px;">Piper TTS</div>' +
-          '<div style="font-size:0.66em;color:var(--text-muted);line-height:1.4;">Voix française féminine<br>100% local · sans clé</div>' +
-        '</div>' +
-
-        /* Navigateur */
-        '<div id="ttscard-native" style="'+ttsCardSt('native')+'" onclick="window._selectTTS(\'native\')">' +
-          ttsChk('native') + ttsDualTag('#4ade80','LOCAL','#06b6d4','GRATUIT') +
-          '<div style="font-size:1.5em;margin-bottom:5px;">🖥️</div>' +
-          '<div style="font-weight:700;font-size:0.82em;margin-bottom:3px;">Navigateur</div>' +
-          '<div style="font-size:0.66em;color:var(--text-muted);line-height:1.4;">Web Speech API<br>Aucune configuration</div>' +
+          '<div style="font-weight:700;font-size:0.84em;margin-bottom:4px;margin-top:8px;">Piper TTS</div>' +
+          '<div style="font-size:0.67em;color:var(--text-muted);line-height:1.4;">Voix française Siwis<br>100% local · hors-ligne</div>' +
         '</div>' +
 
         /* EVA TTS Kokoro */
         '<div id="ttscard-eva" style="'+ttsCardSt('eva')+'" onclick="window._selectTTS(\'eva\')">' +
           ttsChk('eva') + ttsDualTag('#a855f7','LOCAL','#4ade80','GRATUIT') +
-          '<div style="font-size:1.5em;margin-bottom:5px;">🧠</div>' +
-          '<div style="font-weight:700;font-size:0.82em;margin-bottom:3px;">Kokoro Neural</div>' +
-          '<div style="font-size:0.66em;color:var(--text-muted);line-height:1.4;">MMS féminin · Local<br>100% gratuit · ~30Mo</div>' +
+          '<div style="font-weight:700;font-size:0.84em;margin-bottom:4px;margin-top:8px;">Kokoro Neural</div>' +
+          '<div style="font-size:0.67em;color:var(--text-muted);line-height:1.4;">Kokoro 82M FR (~80 Mo)<br>Repli automatique</div>' +
         '</div>' +
       '</div>' +
 
@@ -462,25 +471,29 @@ function renderSettings(section) {
         /* Google Gemini Voice (TTS) */
         '<div id="ttscard-gemini-tts" style="'+ttsCardSt('gemini-tts')+'" onclick="window._selectTTS(\'gemini-tts\')">' +
           ttsChk('gemini-tts') + ttsDualTag('#38bdf8','GEMINI','#a78bfa','API CLÉ') +
-          '<div style="font-size:1.3em;margin-bottom:4px;font-weight:700;color:#38bdf8;">G</div>' +
-          '<div style="font-weight:700;font-size:0.78em;margin-bottom:2px;">Google Gemini</div>' +
-          '<div style="font-size:0.63em;color:var(--text-muted);">Voix HD Gemini 2.5<br>Clé Gemini réutilisée</div>' +
+          '<div style="font-weight:700;font-size:0.82em;margin-bottom:3px;margin-top:8px;">Google Gemini</div>' +
+          '<div style="font-size:0.65em;color:var(--text-muted);">Voix HD Gemini 2.5<br>Clé Gemini réutilisée</div>' +
         '</div>' +
 
         /* ElevenLabs */
         '<div id="ttscard-elevenlabs" style="'+ttsCardSt('elevenlabs')+'" onclick="window._selectTTS(\'elevenlabs\')">' +
           ttsChk('elevenlabs') + ttsTag('#10b981','PAYANT') +
-          '<div style="font-size:1.3em;margin-bottom:4px;">⚡</div>' +
-          '<div style="font-weight:700;font-size:0.78em;margin-bottom:2px;">ElevenLabs</div>' +
-          '<div style="font-size:0.63em;color:var(--text-muted);">Voix ultra-réaliste<br>Clé API requise</div>' +
+          '<div style="font-weight:700;font-size:0.82em;margin-bottom:3px;margin-top:8px;">ElevenLabs</div>' +
+          '<div style="font-size:0.65em;color:var(--text-muted);">Voix ultra-réaliste<br>Clé API requise</div>' +
         '</div>' +
 
         /* OpenAI TTS */
         '<div id="ttscard-openai" style="'+ttsCardSt('openai')+'" onclick="window._selectTTS(\'openai\')">' +
           ttsChk('openai') + ttsTag('#10b981','PAYANT') +
-          '<div style="font-size:1.3em;margin-bottom:4px;">🤖</div>' +
-          '<div style="font-weight:700;font-size:0.78em;margin-bottom:2px;">OpenAI TTS</div>' +
-          '<div style="font-size:0.63em;color:var(--text-muted);">Voix GPT<br>Clé API requise</div>' +
+          '<div style="font-weight:700;font-size:0.82em;margin-bottom:3px;margin-top:8px;">OpenAI TTS</div>' +
+          '<div style="font-size:0.65em;color:var(--text-muted);">Voix GPT HD<br>Clé API requise</div>' +
+        '</div>' +
+
+        /* Navigateur */
+        '<div id="ttscard-native" style="'+ttsCardSt('native')+'" onclick="window._selectTTS(\'native\')">' +
+          ttsChk('native') + ttsTag('#64748b','SYSTÈME') +
+          '<div style="font-weight:700;font-size:0.82em;margin-bottom:3px;margin-top:8px;">Navigateur / OS</div>' +
+          '<div style="font-size:0.65em;color:var(--text-muted);">Synthèse système<br>Aucune configuration</div>' +
         '</div>' +
 
       '</div>' +
@@ -503,7 +516,7 @@ function renderSettings(section) {
         /* Application immédiate sans clic Sauvegarder */
         if (S.config) S.config.voiceProvider = v;
         saveCfg();
-        ['edge-neural','gemini-tts','native','eva','elevenlabs','openai','piper','eva-custom'].forEach(function(k) {
+        ['edge-neural','pollinations-audio','gemini-tts','native','eva','elevenlabs','openai','piper','eva-custom'].forEach(function(k) {
           var card = document.getElementById('ttscard-'+k);
           if (!card) return;
           var active = k === v;
@@ -1149,6 +1162,7 @@ async function saveAISettings() {
   k = document.getElementById('sAutoFallback'); if(k) S.config.autoFallback = !!k.checked;
   k = document.getElementById('sMediaEnabled'); if(k) S.config.mediaEnabled = !!k.checked;
   k = document.getElementById('sMediaImageProvider'); if(k) S.config.mediaImageProvider = k.value;
+  k = document.getElementById('sApiKeyHf'); if(k) S.config.hfApiKey = k.value.trim();
   k = document.getElementById('sApiKeyOpenAI'); if(k) S.config.openaiApiKey = k.value.trim();
   k = document.getElementById('sApiKeyClaude'); if(k) S.config.claudeApiKey = k.value.trim();
   k = document.getElementById('sLMStudioURL'); if(k && k.value.trim()) S.config.lmstudioUrl = k.value.trim();
@@ -1220,14 +1234,16 @@ function renderTTSProvOpts(provider) {
   if (provider === 'edge-neural') {
     var edgeVoice = c.edgeVoice || 'fr-FR-DeniseNeural';
     var edgeVoices = [
-      { id: 'fr-FR-DeniseNeural', label: 'Denise (FR féminine naturelle) ⭐' },
+      { id: 'fr-FR-DeniseNeural', label: 'Denise (FR féminine naturelle)' },
       { id: 'fr-FR-VivienneMultilingualNeural', label: 'Vivienne (FR féminine chaleureuse)' },
       { id: 'fr-FR-EloiseNeural', label: 'Éloïse (FR féminine douce)' },
-      { id: 'fr-CA-SylvieNeural', label: 'Sylvie (Québec féminine)' }
+      { id: 'fr-FR-CoralieNeural', label: 'Coralie (FR expressive)' },
+      { id: 'fr-BE-CharlineNeural', label: 'Charline (FR Belgique féminine)' },
+      { id: 'fr-CA-SylvieNeural', label: 'Sylvie (FR Québec féminine)' }
     ];
     el.innerHTML =
       '<div style="background:rgba(14,165,233,0.08);border:1px solid rgba(14,165,233,0.3);border-radius:8px;padding:10px 12px;margin-bottom:10px;font-size:0.69em;color:rgba(125,211,252,0.95);line-height:1.5;">' +
-      '🎙️ <strong>Edge Neural TTS</strong> — Synthèse vocale Microsoft Edge Read Aloud (OpenJarvis), <strong>100% gratuite, sans clé ni quota</strong>, basse latence et voix humaine féminine identique sur PC et Web.' +
+      '<strong>Edge Neural TTS</strong> — Synthèse vocale Microsoft Edge Read Aloud, <strong>100% gratuite, sans clé ni quota</strong>, basse latence et voix humaine féminine identique sur PC et Web.' +
       '</div>' +
       '<div class="form-field"><label class="form-label">Voix féminine Edge Neural</label>' +
       '<select class="form-select" id="sEdgeVoice">' +
@@ -1236,12 +1252,31 @@ function renderTTSProvOpts(provider) {
       }).join('') +
       '</select></div>';
 
+  } else if (provider === 'pollinations-audio') {
+    var paVoice = c.pollinationsAudioVoice || 'nova';
+    var paVoices = [
+      { id: 'nova', label: 'Nova (Féminine naturelle)' },
+      { id: 'shimmer', label: 'Shimmer (Féminine douce)' },
+      { id: 'coral', label: 'Coral (Féminine expressive)' },
+      { id: 'sage', label: 'Sage (Calme & posée)' },
+      { id: 'alloy', label: 'Alloy (Équilibrée)' }
+    ];
+    el.innerHTML =
+      '<div style="background:rgba(6,182,212,0.08);border:1px solid rgba(6,182,212,0.28);border-radius:8px;padding:10px 12px;margin-bottom:10px;font-size:0.69em;color:rgba(165,243,252,0.95);line-height:1.5;">' +
+      '<strong>Pollinations Audio (OpenAI Audio)</strong> — Synthèse vocale cloud HD <strong>100% gratuite et sans clé API</strong>, avec bascule locale automatique si indisponible.' +
+      '</div>' +
+      '<div class="form-field"><label class="form-label">Voix Pollinations Audio</label>' +
+      '<select class="form-select" id="sPollinationsAudioVoice">' +
+      paVoices.map(function(v){
+        return '<option value="'+v.id+'"'+(paVoice===v.id?' selected':'')+'>'+v.label+'</option>';
+      }).join('') +
+      '</select></div>';
+
   } else if (provider === 'eva') {
     el.innerHTML =
       '<div style="background:rgba(168,85,247,0.07);border:1px solid rgba(168,85,247,0.25);border-radius:8px;padding:10px 12px;margin-bottom:10px;font-size:0.69em;color:rgba(192,132,252,0.9);line-height:1.5;">' +
-      '🧠 <strong>Kokoro Neural</strong> — Voix française <strong>féminine</strong> via Piper VITS (~63 Mo, mis en cache au 1er usage). Identique sur tous les navigateurs.' +
-      '</div>' +
-      '<div style="font-size:0.7em;color:var(--text-muted);line-height:1.5;">Aucun choix de voix nécessaire.</div>';
+      '<strong>Kokoro Neural (Kokoro-82M)</strong> — Synthèse locale navigateur avec phonémiseur FR intégré (~80 Mo au 1er usage) et bascule automatique vers Piper/voix gratuite si votre appareil ne supporte pas ONNX.' +
+      '</div>';
 
   } else if (provider === 'native') {
     el.innerHTML =
@@ -1299,7 +1334,9 @@ function renderTTSProvOpts(provider) {
       { id: 'Leda', label: 'Leda (Féminine chaleureuse)' },
       { id: 'Zephyr', label: 'Zephyr (Féminine claire)' },
       { id: 'Puck', label: 'Puck (Dynamique)' },
-      { id: 'Charon', label: 'Charon (Grave & posée)' }
+      { id: 'Charon', label: 'Charon (Grave & posée)' },
+      { id: 'Fenrir', label: 'Fenrir (Énergique)' },
+      { id: 'Orus', label: 'Orus (Calme)' }
     ];
     el.innerHTML =
       '<div style="background:rgba(56,189,248,0.08);border:1px solid rgba(56,189,248,0.28);border-radius:8px;padding:10px 12px;margin-bottom:10px;font-size:0.69em;color:rgba(186,230,253,0.95);line-height:1.5;">' +
@@ -1396,6 +1433,9 @@ async function saveVoiceSettings() {
 
   k = document.getElementById('sEdgeVoice');
   if (k && k.value) S.config.edgeVoice = k.value;
+
+  k = document.getElementById('sPollinationsAudioVoice');
+  if (k && k.value) S.config.pollinationsAudioVoice = k.value;
 
   /* Google Gemini Voice (TTS) */
   k = document.getElementById('sGeminiTtsKey');

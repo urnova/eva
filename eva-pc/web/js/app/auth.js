@@ -208,6 +208,9 @@ async function loadProfile(uid) {
       /* Signaler que l'auth + profil sont prêts (notamment pour le tutorial) */
       console.log('[loadProfile] Dispatch eva:authReady');
       document.dispatchEvent(new CustomEvent('eva:authReady'));
+      if (window.EVAConnectors && typeof window.EVAConnectors.syncViewsAfterProfile === 'function') {
+        window.EVAConnectors.syncViewsAfterProfile();
+      }
       /* Ouvrir la vue demandée par l'URL (ex: /chat/settings/profile) */
       if (window._initPathRouter) window._initPathRouter();
       /* Puter auto-check UNIQUEMENT si Puter est le fournisseur IA sélectionné */
