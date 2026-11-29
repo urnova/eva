@@ -270,17 +270,17 @@ function showTyping(userMsg) {
   div.className = 'typing-bubble';
   div.id = 'typingInd';
 
-  /* Pensée de départ : icône SVG personnalisée, état Génère */
-  var firstThought = { icon: _SVG_THINK_SPARK, label: 'Génère...', detail: 'Composition de la réponse...' };
+  /* Pensée de départ : icône animée + texte shimmer sur fond direct */
+  var firstThought = { icon: _SVG_THINK_SPARK, label: 'Réflexion...', detail: '' };
 
   div.innerHTML =
     '<div class="thinking-wrap">' +
       '<div class="typing-dots-d2" id="thinkingStepsEl">' +
-        '<div class="typing-dots-ring"><span class="typing-dot-d2"></span><span class="typing-dot-d2"></span><span class="typing-dot-d2"></span></div>' +
-        '<span class="thinking-icon" id="thinkIcon" style="display:none;">' + firstThought.icon + '</span>' +
+        '<span class="thinking-icon-live" id="thinkIcon">' + firstThought.icon + '</span>' +
         '<span class="typing-phase-pill" id="thinkLabel">' + firstThought.label + '</span>' +
+        '<div class="typing-dots-ring"><span class="typing-dot-d2"></span><span class="typing-dot-d2"></span><span class="typing-dot-d2"></span></div>' +
       '</div>' +
-      '<div class="thinking-detail" id="thinkDetail">' + firstThought.detail + '</div>' +
+      '<div class="thinking-detail" id="thinkDetail"></div>' +
     '</div>';
   list.appendChild(div);
   scrollDown();
@@ -324,18 +324,19 @@ window.setThinkingPhase = function(iconSvg, label, detail) {
   }
 };
 
-/* Ajoute une étape à la boîte de réflexion du dernier message, même une fois terminé (utile pour les process en background comme la mémoire) */
+/* Ajoute une étape à la boîte de réflexion du dernier message, même une fois terminé */
 window.addFinalThinkingStep = function(label, detail) {
   var tb = document.getElementById('lastThoughtBody');
   if (!tb) return;
   var count = tb.children.length + 1;
   var item = document.createElement('div');
-  item.style.cssText = 'display:flex;align-items:flex-start;gap:6px;margin-bottom:4px;font-size:0.68em;color:rgba(160,165,200,0.55);';
-  item.innerHTML = '<span style="color:rgba(123,139,245,0.4);min-width:14px;">' + count + '.</span><div><span style="color:rgba(200,205,230,0.6);">' + label + '</span>' + (detail ? '<span style="margin-left:5px;opacity:0.5;">' + detail + '</span>' : '') + '</div>';
+  item.className = 'eva-thought-step';
+  item.innerHTML = '<span class="eva-thought-step-dot"></span><div><span>' + esc(label || '') + '</span>' + (detail ? '<span class="eva-thought-step-detail"> · ' + esc(detail) + '</span>' : '') + '</div>';
   tb.appendChild(item);
-  if (tb.previousElementSibling) {
-    var headerCount = tb.previousElementSibling.querySelector('span:last-child');
-    if (headerCount) headerCount.innerHTML = count + ' étape' + (count > 1 ? 's' : '') + ' ↓';
+  var trig = tb.previousElementSibling;
+  if (trig) {
+    var cntEl = trig.querySelector('.eva-thought-label');
+    if (cntEl) cntEl.textContent = 'Réflexion · ' + count + ' étape' + (count > 1 ? 's' : '');
   }
 };
 
@@ -981,6 +982,11 @@ async function handleSend(customText) {
       cleanContent = (result.content && result.content.trim()) ? result.content.trim() : "C'est fait.";
     }
     streamEvaMsg(cleanContent);
+    if (Array.isArray(window._evaPendingConfirmCards) && window._evaPendingConfirmCards.length && window.EVAConnectors && window.EVAConnectors.renderConfirmationCard) {
+      window._evaPendingConfirmCards.splice(0).forEach(function(cfgCard) {
+        try { window.EVAConnectors.renderConfirmationCard(cfgCard); } catch(_) {}
+      });
+    }
     await saveConvMsg(text || '[Image]', cleanContent || (result.content && result.content.slice(0, 200)) || 'Réponse');
     
     /* ── Mise à jour des statistiques Firebase ── */
@@ -1233,34 +1239,37 @@ function streamEvaMsg(content) {
   var msgContent = document.createElement('div');
   msgContent.className = 'msg-content';
 
-  /* ── Panneau historique de pensée (discret, comme Claude/Grok) ── */
+  /* ── Historique de réflexion minimaliste sur fond direct ── */
   if (_thinkHistory && _thinkHistory.length > 0) {
+    var thCaptured = [];
+    _thinkHistory.forEach(function(st) {
+      var prev = thCaptured[thCaptured.length - 1];
+      if (!prev || prev.label !== st.label || prev.detail !== st.detail) thCaptured.push(st);
+    });
     var thoughtPanel = document.createElement('div');
     thoughtPanel.className = 'eva-thought-panel';
-    thoughtPanel.style.cssText = 'margin-bottom:6px;border-radius:8px;background:transparent;border:1px solid rgba(123,139,245,0.1);overflow:hidden;';
     var thoughtHeader = document.createElement('button');
-    thoughtHeader.style.cssText = 'width:100%;display:flex;align-items:center;gap:6px;padding:5px 10px;background:none;border:none;cursor:pointer;color:rgba(160,165,200,0.5);font-size:0.68em;font-family:inherit;text-align:left;transition:opacity 0.2s;';
-    thoughtHeader.innerHTML = '<svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 8v4"/><circle cx="12" cy="16" r="1" fill="currentColor" stroke="none"/></svg><span style="letter-spacing:0.3px;">Réflexion</span><span style="margin-left:auto;opacity:0.5;">' + _thinkHistory.length + ' étape' + (_thinkHistory.length > 1 ? 's' : '') + ' ▾</span>';
-    
-    // Nettoyer les anciens ID pour que seul le dernier ait lastThoughtBody
+    thoughtHeader.type = 'button';
+    thoughtHeader.className = 'eva-thought-trigger';
+    thoughtHeader.innerHTML =
+      '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="rgba(56,189,248,0.85)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v4l2.5 1.5"/></svg>' +
+      '<span class="eva-thought-label">Réflexion · ' + thCaptured.length + ' étape' + (thCaptured.length > 1 ? 's' : '') + '</span>' +
+      '<svg class="eva-thought-chev" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="6 9 12 15 18 9"/></svg>';
+
     var oldBody = document.getElementById('lastThoughtBody');
     if (oldBody) oldBody.removeAttribute('id');
-    
+
     var thoughtBody = document.createElement('div');
     thoughtBody.id = 'lastThoughtBody';
-    thoughtBody.style.cssText = 'display:none;padding:6px 10px 8px;border-top:1px solid rgba(123,139,245,0.08);';
-    var thCaptured = _thinkHistory.slice();
-    thCaptured.forEach(function(step, i) {
+    thoughtBody.className = 'eva-thought-rail';
+    thCaptured.forEach(function(step) {
       var item = document.createElement('div');
-      item.style.cssText = 'display:flex;align-items:flex-start;gap:6px;margin-bottom:4px;font-size:0.68em;color:rgba(160,165,200,0.55);';
-      item.innerHTML = '<span style="color:rgba(123,139,245,0.4);min-width:14px;">' + (i+1) + '.</span><div><span style="color:rgba(200,205,230,0.6);">' + step.label + '</span>' + (step.detail ? '<span style="margin-left:5px;opacity:0.5;">' + step.detail + '</span>' : '') + '</div>';
+      item.className = 'eva-thought-step';
+      item.innerHTML = '<span class="eva-thought-step-dot"></span><div><span>' + esc(step.label || '') + '</span>' + (step.detail ? '<span class="eva-thought-step-detail"> · ' + esc(step.detail) + '</span>' : '') + '</div>';
       thoughtBody.appendChild(item);
     });
     thoughtHeader.addEventListener('click', function() {
-      var open = thoughtBody.style.display !== 'none';
-      thoughtBody.style.display = open ? 'none' : 'block';
-      var arrow = thoughtHeader.querySelector('span:last-child');
-      if (arrow) arrow.textContent = thCaptured.length + ' étape' + (thCaptured.length > 1 ? 's' : '') + ' ' + (open ? '▾' : '▴');
+      thoughtPanel.classList.toggle('open');
     });
     thoughtPanel.appendChild(thoughtHeader);
     thoughtPanel.appendChild(thoughtBody);

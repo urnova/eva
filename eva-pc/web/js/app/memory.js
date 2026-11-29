@@ -1,200 +1,276 @@
 /* ═══════════════════════════════════════════════════
-   MÉMOIRE ÉVOLUTIVE — Extraction & Sauvegarde
+   MÉMOIRE ÉVOLUTIVE — Extraction & Sauvegarde Fiables
+   - Fonctionne sur TOUS les providers IA (Gemini, OpenAI, Claude,
+     Pollinations, Puter, EVA Local, Qwen, LM Studio, Ollama)
+   - Isolation stricte : JAMAIS d'injection dans l'historique de chat
+   - Préservation stricte : ne détruit jamais les fiches existantes
+   - Anti-hallucination : ignore adresses e-mail, outils, Drive, Agenda
 ═══════════════════════════════════════════════════ */
+
+function _sanitizeMsgForMemory(raw) {
+  if (!raw) return '';
+  var s = String(raw);
+  // Retirer documents, cartes connecteurs, analyses visuelles, blocs code et tags ACTION
+  s = s.replace(/<document>[\s\S]*?<\/document>/gi, ' ');
+  s = s.replace(/<instructions>[\s\S]*?<\/instructions>/gi, ' ');
+  s = s.replace(/```(?:eva-[a-z-]+|json|html|css|js|python)?[\s\S]*?```/gi, ' ');
+  s = s.replace(/\[ACTION:\s*\{[\s\S]*?\}\s*\]/gi, ' ');
+  s = s.replace(/\[SUGGESTIONS:\s*\[[\s\S]*?\]\s*\]/gi, ' ');
+  s = s.replace(/\[Image \d+[^\]]*\][\s\S]*?(?=\[Demande|$)/gi, ' ');
+  return s.replace(/\s+/g, ' ').trim().slice(0, 1200);
+}
+
+function _looksLikePureToolCommand(text) {
+  if (!text) return true;
+  var t = String(text).trim();
+  // Si contient une adresse e-mail ou commande d'outil pure sans affirmation personnelle ("je", "mon", "ma")
+  var hasActionVerb = /\b(envoi(?:e|er)?|montre|affiche|ouvre|cherche|liste|consulte|regarde|supprime|ajoute|cr[ée]e)\b/i.test(t);
+  var hasWorkspaceWord = /@|\b(mails?|e-?mails?|gmail|drive|agenda|calendrier|m[ée]t[ée]o|note|pdf|excel|pptx|capture)\b/i.test(t);
+  var hasSelfDisclosure = /\b(j'habite|je vis|je suis|j'ai |je travaille|mon p[èe]re|ma m[èe]re|ma copine|mon copain|ma femme|mon mari|mon fr[èe]re|ma s[œo]ur|mon nom|mon pr[ée]nom|je m'appelle|j'aime|je d[ée]teste)\b/i.test(t);
+  if ((hasActionVerb && hasWorkspaceWord) && !hasSelfDisclosure) return true;
+  if (t.length < 6) return true;
+  return false;
+}
+
+function _mergeNodeDetails(oldDetails, newDetails) {
+  var o = String(oldDetails || '').trim();
+  var n = String(newDetails || '').trim();
+  if (!o) return n;
+  if (!n) return o;
+  var oLow = o.toLowerCase();
+  var nLow = n.toLowerCase();
+  if (nLow.includes(oLow)) return n;
+  if (oLow.includes(nLow)) return o;
+  // Conserver les détails existants et compléter avec le nouveau fait
+  return o + ' · ' + n;
+}
+
+async function _callStatelessJsonProvider(activeProv, extractPrompt) {
+  var cfg = S.config || {};
+  var jsonSys = 'Tu es un archiviste JSON strict. Renvoie UNIQUEMENT un objet JSON valide sans aucun texte autour ni balise markdown.';
+
+  // 1. Google Gemini
+  if (activeProv === 'gemini' && cfg.geminiApiKey) {
+    var gModel = cfg.geminiModel || 'gemini-2.5-flash';
+    var gResp = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(gModel) + ':generateContent?key=' + encodeURIComponent(cfg.geminiApiKey.trim()), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: jsonSys }] },
+        contents: [{ role: 'user', parts: [{ text: extractPrompt }] }],
+        generationConfig: { responseMimeType: 'application/json', temperature: 0.1 }
+      })
+    });
+    if (gResp.ok) {
+      var gData = await gResp.json();
+      var gTxt = ((gData && gData.candidates && gData.candidates[0] && gData.candidates[0].content && gData.candidates[0].content.parts) || [])
+        .map(function(p) { return p.text || ''; }).join('').trim();
+      if (gTxt) return { text: gTxt, label: 'Gemini' };
+    }
+    return null;
+  }
+
+  // 2. OpenAI
+  if (activeProv === 'openai' && cfg.openaiApiKey) {
+    var oaiResp = await fetch('https://api.openai.com/v1/chat/completions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + cfg.openaiApiKey.trim() },
+      body: JSON.stringify({
+        model: (cfg.openaiModel && !cfg.openaiModel.includes('3.5')) ? cfg.openaiModel : 'gpt-4o-mini',
+        messages: [
+          { role: 'system', content: jsonSys },
+          { role: 'user', content: extractPrompt }
+        ],
+        response_format: { type: 'json_object' },
+        temperature: 0.1
+      })
+    });
+    if (oaiResp.ok) {
+      var oaiData = await oaiResp.json();
+      var oTxt = (oaiData.choices && oaiData.choices[0] && oaiData.choices[0].message && oaiData.choices[0].message.content || '').trim();
+      if (oTxt) return { text: oTxt, label: 'OpenAI' };
+    }
+    return null;
+  }
+
+  // 3. Claude (Anthropic)
+  if (activeProv === 'claude' && cfg.claudeApiKey) {
+    var clResp = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-api-key': cfg.claudeApiKey.trim(),
+        'anthropic-version': '2023-06-01',
+        'anthropic-dangerous-direct-browser-access': 'true'
+      },
+      body: JSON.stringify({
+        model: cfg.claudeModel || 'claude-3-5-haiku-20241022',
+        system: jsonSys,
+        max_tokens: 1200,
+        messages: [{ role: 'user', content: extractPrompt }]
+      })
+    });
+    if (clResp.ok) {
+      var clData = await clResp.json();
+      var clTxt = (clData && clData.content && clData.content[0] && clData.content[0].text || '').trim();
+      if (clTxt) return { text: clTxt, label: 'Claude' };
+    }
+    return null;
+  }
+
+  // 4. Puter (uniquement si sélectionné)
+  if (activeProv === 'puter' && window.puter && cfg.aiProvider === 'puter') {
+    var puterResp = await puter.ai.chat([
+      { role: 'system', content: jsonSys },
+      { role: 'user', content: extractPrompt }
+    ], { model: cfg.puterModel || 'gpt-4o-mini', max_tokens: 1200 });
+    var puterContent = typeof puterResp === 'string' ? puterResp
+      : (puterResp && puterResp.message && puterResp.message.content) || (puterResp && puterResp.content) || '';
+    if (puterContent && puterContent.trim()) return { text: puterContent.trim(), label: 'Puter' };
+    return null;
+  }
+
+  // 5. Tous les autres providers (pollinations, lmstudio, ollama, eva, qwen) via instance isolée SANS toucher EVAChatHandler
+  if (window.EVAProviders && typeof window.EVAProviders.createProvider === 'function') {
+    var provInst = window.EVAProviders.createProvider(activeProv, cfg);
+    if (provInst && typeof provInst.sendMessage === 'function') {
+      if (typeof provInst.initialize === 'function') {
+        await provInst.initialize().catch(function() {});
+      }
+      var res = await provInst.sendMessage([{ role: 'user', content: extractPrompt }], jsonSys);
+      if (res && res.success && res.content) {
+        return { text: String(res.content).trim(), label: activeProv };
+      }
+    }
+  }
+  return null;
+}
+
 async function extractUserInsights(lastUserMsg, lastEvaMsg) {
   if (!S.user || !S.adaptationEnabled) return;
-  if (window.addFinalThinkingStep) window.addFinalThinkingStep('Modifie le cerveau...', 'Analyse de la conversation...');
+
+  var cleanLastUser = _sanitizeMsgForMemory(lastUserMsg);
+  if (_looksLikePureToolCommand(cleanLastUser)) {
+    return;
+  }
+
+  if (window.addFinalThinkingStep) window.addFinalThinkingStep('Cerveau...', 'Analyse des nouveaux souvenirs...');
   try {
-    /* Construire l'extrait de conversation (6 derniers messages) */
-    var recentMsgs = (S.messages || []).slice(-6).map(function(m) {
-      return (m.role === 'eva' || m.role === 'assistant' ? 'EVA' : 'Utilisateur') + ' : ' + (m.content || '').slice(0, 2000);
-    }).join('\n');
-    /* Fallback si S.messages est vide (ex: 1er message d'une nouvelle conversation) */
-    if (!recentMsgs && (lastUserMsg || lastEvaMsg)) {
-      recentMsgs = 'Utilisateur : ' + (lastUserMsg || '').slice(0, 2000) + '\nEVA : ' + (lastEvaMsg || '').slice(0, 2000);
+    /* Construire l'extrait nettoyé (4 derniers échanges max sans contenu de documents ni outils) */
+    var rawSlice = (S.messages || []).slice(-4);
+    var recentMsgs = rawSlice.map(function(m) {
+      var role = (m.role === 'eva' || m.role === 'assistant') ? 'EVA' : 'Utilisateur';
+      var cleanM = _sanitizeMsgForMemory(m.content || '');
+      return cleanM ? (role + ' : ' + cleanM) : '';
+    }).filter(Boolean).join('\n');
+
+    if (!recentMsgs && (cleanLastUser || lastEvaMsg)) {
+      recentMsgs = 'Utilisateur : ' + cleanLastUser + '\nEVA : ' + _sanitizeMsgForMemory(lastEvaMsg || '');
     }
-    if (!recentMsgs) {
-      if (window.addFinalThinkingStep) window.addFinalThinkingStep('Mise à jour ignorée', 'Aucune conversation récente.');
-      return;
-    }
+    if (!recentMsgs.trim()) return;
 
     var existingMemory = '';
     if (S.evaMemory && S.evaMemory.nodes) {
-        var txt = 'Entités:\n';
-        var memNodeMap = {};
-        (S.evaMemory.nodes || []).forEach(function(n) {
-            var lbl = (n.id === 'utilisateur' ? 'Utilisateur' : (n.label || n.id));
-            memNodeMap[n.id] = lbl;
-            if (n.details) txt += '- [' + lbl + '] (ID: ' + n.id + ') : ' + n.details + '\n';
-            else txt += '- [' + lbl + '] (ID: ' + n.id + ')\n';
-        });
-        txt += '\nRelations:\n';
-        (S.evaMemory.links || []).forEach(function(l) {
-            var src = memNodeMap[l.source] || l.source;
-            var tgt = memNodeMap[l.target] || l.target;
-            txt += '[' + src + '] -> ' + (l.label || 'lié à') + ' -> [' + tgt + ']\n';
-        });
-        existingMemory = txt;
+      var txt = 'Entités:\n';
+      var memNodeMap = {};
+      (S.evaMemory.nodes || []).forEach(function(n) {
+        var lbl = (n.id === 'utilisateur' ? 'Utilisateur' : (n.label || n.id));
+        memNodeMap[n.id] = lbl;
+        txt += '- [' + lbl + '] (ID: ' + n.id + ')' + (n.details ? ' : ' + n.details : '') + '\n';
+      });
+      txt += '\nRelations:\n';
+      (S.evaMemory.links || []).forEach(function(l) {
+        txt += '[' + (memNodeMap[l.source] || l.source) + '] -> ' + (l.label || 'lié à') + ' -> [' + (memNodeMap[l.target] || l.target) + ']\n';
+      });
+      existingMemory = txt;
     } else {
-        existingMemory = 'Aucune donnée. Le graphe est vide.';
+      existingMemory = 'Aucune donnée. Le graphe est vide.';
     }
 
     var nick = (S.profile && (S.profile.nickname || S.profile.displayName)) || 'l\'utilisateur';
 
-    var extractPrompt = 'Tu es l\'ARCHIVISTE STRICT du Cerveau Neuronal de l\'IA EVA. Ton but est de modéliser la vie de ' + nick + ' sous forme de graphe.\n' +
-      'À partir de la conversation ci-dessous et du graphe actuel, renvoie UNIQUEMENT un JSON représentant les **MODIFICATIONS** (Patch) à apporter au graphe.\n' +
-      'RÈGLES ABSOLUES :\n' +
-        '0. N\'enregistre QUE LES INFORMATIONS PERSONNELLES INTIMES ET DURABLES de l\'utilisateur (famille, amis, couple, domicile, profession, études, projets de vie datés). IGNORE TOUT LE RESTE.\n' +
-      '1. INTERDICTION FORMELLE d\'enregistrer du contexte de discussion, des recherches internet, des recommandations de matériel (ex: modèles de PC, Thinkpad), des tutoriels ou des questions générales.\n' +
-      '2. Structure exacte : {"_etape1_analyse": "Liste les nouveaux faits intimes", "_etape2_actions": "Explication des ajouts/modifs/suppressions", "add_nodes": [{"id":"...", "label":"...", "type":"person|concept|project|preference", "details": "Description exhaustive..."}], "update_nodes": [{"id":"...", "label":"Nouveau nom optionnel", "details":"Nouveau texte qui remplace l\'ancien"}], "remove_nodes": ["id_du_noeud_a_supprimer"], "add_links": [{"source":"...", "target":"...", "label":"..."}]}\n' +
-      '3. NE RENVOIE JAMAIS LE GRAPHE ENTIER. Renvoie uniquement ce qui change :\n' +
-      '   - "add_nodes" : pour les entités totalement nouvelles.\n' +
-      '   - "update_nodes" : pour modifier le champ "details" d\'une entité existante.\n' +
-      '   - "remove_nodes" : pour SUPPRIMER DÉFINITIVEMENT un nœud (mets juste les IDs dans un tableau).\n' +
-      '   - "add_links" : pour lier de nouvelles choses. RÈGLE CRUCIALE : Le "label" d\'un lien DOIT FAIRE ENTRE 1 ET 3 MOTS MAXIMUM.\n' +
-      '4. DÉDUPLICATION OBLIGATOIRE : Avant de créer dans "add_nodes", vérifie si ça n\'existe pas déjà. Si oui, utilise "update_nodes".\n' +
-      '5. SUPPRESSION : Si l\'utilisateur demande d\'oublier ou si c\'est hors-sujet, utilise "remove_nodes".\n' +
-      '6. NŒUD CENTRAL OBLIGATOIRE : L\'entité centrale de l\'utilisateur a TOUJOURS l\'id "utilisateur". Tu ne dois JAMAIS créer un nouveau nœud avec son prénom pour le représenter lui-même.\n' +
-      '7. RAMIFICATIONS COMPLEXES (TRÈS IMPORTANT) : Ne force pas tous les liens vers "utilisateur". Si l\'utilisateur dit "Ma mère habite à Paris", tu DOIS créer un lien [mère] -> habite à -> [Paris], ET un lien [utilisateur] -> a pour mère -> [mère]. Il est crucial de créer un vrai réseau connecté (graphe), et pas juste une étoile centrée sur l\'utilisateur.\n' +
-      '8. TEMPORALITÉ ET HISTORIQUE : Si une information change ou évolue (ex: déménagement, rupture, changement de goût), NE SUPPRIME PAS l\'ancienne information. Garde l\'historique ! Utilise "update_nodes" pour ajouter la nouvelle info tout en mentionnant l\'ancienne dans le champ "details", ou modifie les "add_links" avec des labels au passé (ex: "habitait à", "ex-copine").\n\n' +
+    var extractPrompt =
+      'Tu es l\'ARCHIVISTE PRUDENT du Cerveau Neuronal de l\'IA EVA pour ' + nick + '.\n' +
+      'À partir UNIQUEMENT des faits personnels EXPLICITEMENT affirmés par l\'Utilisateur ci-dessous, renvoie UNIQUEMENT un JSON représentant les **AJOUTS OU ENRICHISSEMENTS** sûrs à apporter au graphe.\n' +
+      'RÈGLES STRICTES (À RESPECTER IMPÉRATIVEMENT) :\n' +
+      '0. N\'enregistre QUE des faits personnels intimes et durables affirmés à la 1ère personne (famille, couple, amis, lieu de vie, métier, études, projets de vie, goûts). En cas de doute, renvoie des tableaux VIDES.\n' +
+      '1. INTERDICTION FORMELLE d\'enregistrer : adresses e-mail, destinataires de mails, contenus d\'e-mails/Agenda/Drive, commandes système, URLs, recherches web, tutos ou discussions générales.\n' +
+      '2. INTERDICTION D\'INVENTER OU DÉDUIRE des relations familiales : n\'associe JAMAIS une adresse e-mail ou un prénom inconnu à un proche (père, mère, copine, etc.) si l\'Utilisateur ne l\'a pas dit textuellement.\n' +
+      '3. NE SUPPRIME JAMAIS ET N\'ÉCRASE JAMAIS les fiches existantes : lors d\'un update_nodes, "details" doit contenir UNIQUEMENT le NOUVEL ajout complémentaire ou l\'ensemble enrichi sans rien perdre des informations déjà présentes dans le graphe.\n' +
+      '4. Laisse "remove_nodes": [] TOUJOURS VIDE sauf si l\'Utilisateur demande explicitement d\'oublier ou supprimer un souvenir précis.\n' +
+      '5. Structure exacte : {"_etape1_analyse": "...", "add_nodes": [{"id":"slug_simple", "label":"Nom", "type":"person|concept|project|preference", "details":"..."}], "update_nodes": [{"id":"id_existant", "details":"Complément à conserver"}], "remove_nodes": [], "add_links": [{"source":"id1", "target":"id2", "label":"1 à 3 mots"}]}\n' +
+      '6. NŒUD CENTRAL : L\'utilisateur a TOUJOURS l\'id "utilisateur". Crée des liens naturels (ex: [mère] -> habite à -> [Paris]) mais uniquement si explicitement mentionnés.\n\n' +
       'GRAPHE ACTUEL :\n' + existingMemory + '\n\n' +
-      'CONVERSATION RÉCENTE :\n' + recentMsgs;
+      'EXTRAIT RÉCENT :\n' + recentMsgs;
 
-    var newMemoryText = null;
-    var usedProvider = 'Aucun';
-    var activeProv = (S.config && S.config.aiProvider) || '';
-
-    /* Respect strict du provider choisi — aucune intervention d'un autre provider */
-    if (activeProv === 'gemini' && S.config && S.config.geminiApiKey) {
-      try {
-        var gModel = (S.config.geminiModel || 'gemini-2.5-flash');
-        var gResp = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(gModel) + ':generateContent?key=' + encodeURIComponent(S.config.geminiApiKey.trim()), {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            contents: [{ role: 'user', parts: [{ text: extractPrompt }] }],
-            generationConfig: { responseMimeType: 'application/json', temperature: 0.2 }
-          })
-        });
-        if (gResp.ok) {
-          var gData = await gResp.json();
-          newMemoryText = (gData && gData.candidates && gData.candidates[0] && gData.candidates[0].content && gData.candidates[0].content.parts || []).map(function(p){return p.text||'';}).join('').trim();
-          if (newMemoryText) usedProvider = 'Gemini';
-        }
-      } catch(e) { console.warn('[Mémoire] Gemini extraction failed:', e); }
-    }
-    if (!newMemoryText && activeProv === 'openai' && S.config && S.config.openaiApiKey) {
-      try {
-        var oaiResp = await fetch('https://api.openai.com/v1/chat/completions', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + S.config.openaiApiKey },
-          body: JSON.stringify({ 
-            model: 'gpt-4o-mini', 
-            messages: [{ role: 'user', content: extractPrompt }], 
-            response_format: { type: 'json_object' }
-          })
-        });
-        if (oaiResp.ok) {
-          var oaiData = await oaiResp.json();
-          newMemoryText = (oaiData.choices && oaiData.choices[0] && oaiData.choices[0].message && oaiData.choices[0].message.content || '').trim();
-          usedProvider = 'OpenAI';
-        }
-      } catch(e) { console.warn('[Mémoire] OpenAI extraction failed:', e); }
-    }
-    if (!newMemoryText && activeProv === 'pollinations' && window.EVAProviders && typeof window.EVAProviders.createProvider === 'function') {
-      try {
-        var pol = window.EVAProviders.createProvider('pollinations', S.config || {});
-        var polResp = await pol.sendMessage([{ role: 'user', content: extractPrompt }], 'Tu es un parseur JSON. Renvoie uniquement du JSON valide sans markdown.');
-        if (polResp && polResp.success && polResp.content) {
-          newMemoryText = polResp.content.trim();
-          usedProvider = 'Pollinations';
-        }
-      } catch(e) { console.warn('[Mémoire] Pollinations extraction failed:', e); }
-    }
-    if (!newMemoryText && activeProv === 'puter' && window.puter && S.config.puterUsername) {
-      try {
-        var puterResp = await puter.ai.chat(extractPrompt, { model: 'gpt-4o-mini', response_format: { type: 'json_object' }, max_tokens: 1200 });
-        var puterContent = typeof puterResp === 'string' ? puterResp
-          : (puterResp && puterResp.message && puterResp.message.content) || (puterResp && puterResp.content) || '';
-        newMemoryText = puterContent.trim();
-        usedProvider = 'Puter';
-      } catch(e) { console.warn('[Mémoire] Puter extraction failed:', e); }
-    }
-
-    /* Tentative finale : Provider actif uniquement */
-    if (!newMemoryText && activeProv !== 'puter' && window.EVAChatHandler) {
-      try {
-        var origSys = window.EVA_SYSTEM_PROMPT;
-        window.EVA_SYSTEM_PROMPT = 'Tu es un parseur JSON. Renvoie uniquement du JSON valide sans aucun formatage markdown.';
-        var chatResp = await window.EVAChatHandler.sendMessage(extractPrompt, {});
-        window.EVA_SYSTEM_PROMPT = origSys;
-        if (chatResp && chatResp.success && chatResp.content) {
-          newMemoryText = chatResp.content.trim();
-          usedProvider = 'Fallback (' + (S.config.aiProvider || 'inconnu') + ')';
-        }
-      } catch(e) { console.warn('[Mémoire] Provider actif extraction failed:', e); }
-    }
-
-    if (!newMemoryText) {
-      console.warn('[Mémoire Évolutive] Échec total de tous les providers.');
-      if (window.addFinalThinkingStep) window.addFinalThinkingStep('Erreur réseau', 'Échec de la mise à jour mémoire.');
+    var activeProv = (window.getActiveProvider && window.getActiveProvider()) || (S.config && S.config.aiProvider) || 'gemini';
+    var resObj = await _callStatelessJsonProvider(activeProv, extractPrompt);
+    if (!resObj || !resObj.text) {
       return;
     }
-    console.log('[Mémoire Évolutive] Provider ayant généré le JSON :', usedProvider);
-    console.log('[Mémoire Évolutive] JSON Brut reçu :\n', newMemoryText);
-    
-    /* Extraction robuste : on cherche le premier { et le dernier } */
-    var jsonMatch = newMemoryText.match(/\{[\s\S]*\}/);
-    if (jsonMatch) {
-      newMemoryText = jsonMatch[0];
-    } else {
-      if (window.addFinalThinkingStep) window.addFinalThinkingStep('Erreur', 'JSON invalide retourné par l\'IA.');
-      throw new Error("Aucun objet JSON trouvé dans la réponse");
-    }
-    
-    var parsedMemory = JSON.parse(newMemoryText);
-    
-    var patch = JSON.parse(newMemoryText);
-    
-    var currentMem = S.evaMemory || { nodes: [], links: [] };
-    if (!currentMem.nodes) currentMem.nodes = [];
-    if (!currentMem.links) currentMem.links = [];
-    
-    var updated = false;
 
-    // 1. Ajouter les nouveaux noeuds
-    if (patch.add_nodes && Array.isArray(patch.add_nodes)) {
+    var jsonMatch = resObj.text.match(/\{[\s\S]*\}/);
+    if (!jsonMatch) return;
+    var patch = JSON.parse(jsonMatch[0]);
+
+    var currentMem = S.evaMemory || { nodes: [], links: [] };
+    if (!Array.isArray(currentMem.nodes)) currentMem.nodes = [];
+    if (!Array.isArray(currentMem.links)) currentMem.links = [];
+
+    var updated = false;
+    var emailPattern = /[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/i;
+    var explicitForget = /(?:oublie|supprime|efface|retire).*(?:m[ée]moire|cerveau|de ta t[êe]te|fiche)/i.test(cleanLastUser);
+
+    // 1. Ajouter nouveaux nœuds (filtrés anti-email)
+    if (Array.isArray(patch.add_nodes)) {
       patch.add_nodes.forEach(function(n) {
-        if (n && n.id && !currentMem.nodes.find(function(ex){ return ex.id === n.id; })) {
-          currentMem.nodes.push(n);
+        if (!n || !n.id) return;
+        var cleanId = String(n.id).trim();
+        var lbl = String(n.label || cleanId).trim();
+        var det = String(n.details || '').trim();
+        if (emailPattern.test(cleanId) || emailPattern.test(lbl)) return;
+        if (emailPattern.test(det) && !explicitForget) det = det.replace(emailPattern, '').trim();
+        if (!currentMem.nodes.find(function(ex) { return ex.id === cleanId || (ex.label || '').toLowerCase() === lbl.toLowerCase(); })) {
+          currentMem.nodes.push({
+            id: cleanId,
+            label: lbl,
+            type: n.type || 'concept',
+            details: det,
+            group: n.group || 2
+          });
           updated = true;
         }
       });
     }
 
-    // 2. Mettre à jour les noeuds existants
-    if (patch.update_nodes && Array.isArray(patch.update_nodes)) {
+    // 2. Enrichir nœuds existants SANS JAMAIS EFFACER l'historique existant
+    if (Array.isArray(patch.update_nodes)) {
       patch.update_nodes.forEach(function(un) {
-        if (un && un.id) {
-          var target = currentMem.nodes.find(function(ex){ return ex.id === un.id; });
-          if (target) {
-            if (un.details) target.details = un.details;
-            if (un.label) target.label = un.label;
-            updated = true;
+        if (!un || !un.id) return;
+        var target = currentMem.nodes.find(function(ex) { return ex.id === un.id; });
+        if (!target) return;
+        if (un.details) {
+          var cleanDet = String(un.details).trim();
+          if (emailPattern.test(cleanDet)) cleanDet = cleanDet.replace(emailPattern, '').trim();
+          if (cleanDet) {
+            var merged = _mergeNodeDetails(target.details, cleanDet);
+            if (merged !== target.details) {
+              target.details = merged;
+              updated = true;
+            }
           }
         }
       });
     }
 
-    // 2.5 Supprimer les noeuds (et leurs liens orphelins)
-    if (patch.remove_nodes && Array.isArray(patch.remove_nodes)) {
+    // 3. Suppression uniquement sur demande explicite de l'utilisateur
+    if (explicitForget && Array.isArray(patch.remove_nodes)) {
       patch.remove_nodes.forEach(function(delId) {
-        if (delId && typeof delId === 'string') {
+        if (delId && typeof delId === 'string' && delId !== 'utilisateur') {
           var initialLen = currentMem.nodes.length;
-          currentMem.nodes = currentMem.nodes.filter(function(ex){ return ex.id !== delId; });
+          currentMem.nodes = currentMem.nodes.filter(function(ex) { return ex.id !== delId; });
           if (currentMem.nodes.length < initialLen) {
-            // Le nœud a été supprimé, on nettoie les liens
-            currentMem.links = currentMem.links.filter(function(l){
+            currentMem.links = currentMem.links.filter(function(l) {
               return l.source !== delId && l.target !== delId;
             });
             updated = true;
@@ -203,65 +279,51 @@ async function extractUserInsights(lastUserMsg, lastEvaMsg) {
       });
     }
 
-    // 3. Ajouter les liens
-    if (patch.add_links && Array.isArray(patch.add_links)) {
+    // 4. Ajouter les liens valides entre nœuds existants
+    if (Array.isArray(patch.add_links)) {
       patch.add_links.forEach(function(l) {
-        if (l && l.source && l.target) {
-          // Chercher si un lien IDENTIQUE existe déjà (même source, même cible, même label)
-          var exists = currentMem.links.find(function(ex){ 
-            var sameNodes = (ex.source === l.source && ex.target === l.target) || 
-                            (ex.source === l.target && ex.target === l.source);
-            var sameLabel = (ex.label || '').toLowerCase().trim() === (l.label || '').toLowerCase().trim();
-            return sameNodes && sameLabel;
-          });
-          
-          if (!exists) {
-            currentMem.links.push(l);
-            updated = true;
-          }
+        if (!l || !l.source || !l.target || l.source === l.target) return;
+        if (emailPattern.test(l.source) || emailPattern.test(l.target) || emailPattern.test(l.label || '')) return;
+        var hasSrc = currentMem.nodes.some(function(ex) { return ex.id === l.source; });
+        var hasTgt = currentMem.nodes.some(function(ex) { return ex.id === l.target; });
+        if (!hasSrc || !hasTgt) return;
+        var exists = currentMem.links.find(function(ex) {
+          var sameNodes = (ex.source === l.source && ex.target === l.target) ||
+                          (ex.source === l.target && ex.target === l.source);
+          var sameLabel = (ex.label || '').toLowerCase().trim() === (l.label || '').toLowerCase().trim();
+          return sameNodes && sameLabel;
+        });
+        if (!exists) {
+          currentMem.links.push({ source: l.source, target: l.target, label: String(l.label || 'lié à').slice(0, 32) });
+          updated = true;
         }
       });
     }
 
     if (!updated) {
-      console.log('[Mémoire Évolutive] Aucun changement détecté.');
-      if (window.addFinalThinkingStep) window.addFinalThinkingStep('Cerveau inchangé', 'Aucune nouvelle information pertinente.');
+      if (window.addFinalThinkingStep) window.addFinalThinkingStep('Cerveau inchangé', 'Aucune nouvelle donnée personnelle.');
       return;
     }
 
-    /* Sauvegarder en Firebase */
     var memoryData = {
       nodes: currentMem.nodes,
       links: currentMem.links,
       lastUpdated: new Date().toISOString(),
       version: ((S.evaMemory && S.evaMemory.version) || 0) + 1
     };
-    
+
     await db.collection('users').doc(S.user.uid).set({ evaMemory: memoryData }, { merge: true });
     S.evaMemory = memoryData;
     if (S.profile) S.profile.evaMemory = memoryData;
-    console.log('[Mémoire Évolutive] Cerveau mis à jour — v' + memoryData.version + ' (par ' + usedProvider + ')', memoryData);
-    
-    /* Injecter l'étape dans la boîte de réflexion du dernier message via la nouvelle fonction */
+
     if (window.addFinalThinkingStep) {
-      var summary = [];
-      if (patch.add_nodes && patch.add_nodes.length > 0) summary.push('+' + patch.add_nodes.length + ' nœud' + (patch.add_nodes.length > 1 ? 's' : ''));
-      if (patch.add_links && patch.add_links.length > 0) summary.push('+' + patch.add_links.length + ' lien' + (patch.add_links.length > 1 ? 's' : ''));
-      if (patch.update_nodes && patch.update_nodes.length > 0) summary.push(patch.update_nodes.length + ' maj');
-      if (patch.remove_nodes && patch.remove_nodes.length > 0) summary.push('-' + patch.remove_nodes.length + ' nœud');
-      var detailStr = summary.join(', ') || 'Modifications mineures';
-      window.addFinalThinkingStep('Cerveau mis à jour', detailStr);
+      window.addFinalThinkingStep('Cerveau mis à jour', 'v' + memoryData.version + ' (' + resObj.label + ')');
     }
-    
-    // Si la page des paramètres est ouverte sur Cerveau, rafraîchir
     if (window.renderBrainMap && document.getElementById('brainCanvas')) {
       setTimeout(window.renderBrainMap, 100);
     }
-
-  } catch(e) {
-    console.warn('[Mémoire Évolutive] Erreur extraction (JSON attendu):', e);
-    if (window.addFinalThinkingStep) window.addFinalThinkingStep('Erreur', 'Extraction mémoire échouée.');
+  } catch (e) {
+    console.warn('[Mémoire Évolutive]', e);
   }
 }
 window.extractUserInsights = extractUserInsights;
-

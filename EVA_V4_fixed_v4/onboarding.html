@@ -541,13 +541,11 @@ body::before{
         </div>
       </div>
 
-      <div class="pass-info-box" style="border-color:#ff4d6d;background:rgba(255,77,109,0.05);color:#ff4d6d;padding:10px;font-size:0.75em;margin-bottom:12px;">
-        <strong>⚠️ Règle d'or de Perspective (3ème Personne) :</strong><br>
-        N'utilisez jamais "je", "mon" ou "ma". Si vous écrivez <i>"Luna est ma meilleure amie"</i>, l'IA pensera que c'est <b>sa</b> meilleure amie à elle.<br>
-        Écrivez toujours : <i>"Luna est la meilleure amie de l'utilisateur"</i>.
+      <div class="pass-info-box" style="border-color:rgba(56,189,248,0.28);background:rgba(56,189,248,0.06);color:#bae6fd;padding:10px 12px;font-size:0.74em;margin-bottom:12px;border-radius:10px;">
+        <strong>Conseil (3ème personne) :</strong> Écrivez à la 3ème personne (ex : <i>« Luna est la meilleure amie de l'utilisateur »</i>) plutôt que <i>« ma meilleure amie »</i>.
       </div>
 
-      <div id="brainMapContainer" style="width:100%;height:350px;background:rgba(10,15,30,0.8);border:1px solid rgba(0,212,255,0.3);border-radius:12px;position:relative;overflow:hidden;margin-bottom:15px;box-shadow:inset 0 0 20px rgba(0,0,0,0.5);">
+      <div id="brainMapContainer" style="width:100%;height:330px;background:radial-gradient(circle at 50% 45%,rgba(22,27,42,0.95),rgba(11,13,20,0.98));border:1px solid rgba(56,189,248,0.28);border-radius:14px;position:relative;overflow:hidden;margin-bottom:15px;box-shadow:inset 0 0 24px rgba(0,0,0,0.55);">
          <canvas id="brainCanvas" style="position:absolute;top:0;left:0;width:100%;height:100%;"></canvas>
       </div>
 
@@ -2022,13 +2020,20 @@ async function finish() {
       }, obGemKey ? { geminiApiKey: obGemKey } : {})
     }, extraKeys), { merge: true });
 
-    // Save initial brain map if user modified it
+    // Save initial brain map into user evaMemory (loaded by auth.js & memory.js) + legacy brain/map
     if (adaptation && obBrainNodes && obBrainNodes.length > 0) {
+      var initMem = {
+        nodes: obBrainNodes,
+        links: obBrainLinks,
+        lastUpdated: new Date().toISOString(),
+        version: 1
+      };
+      await db.collection('users').doc(currentUser.uid).set({ evaMemory: initMem }, { merge: true });
       await db.collection('users').doc(currentUser.uid).collection('brain').doc('map').set({
         nodes: obBrainNodes,
         links: obBrainLinks,
         last_update: firebase.firestore.FieldValue.serverTimestamp()
-      }, { merge: true });
+      }, { merge: true }).catch(function(){});
     }
 
     window.location.href = '/chat';

@@ -234,26 +234,59 @@ function parseEvaActions(content, opts) {
 window.evaProcessConnectorActions = async function(userText, cleanContent) {
   var actions = Array.isArray(window._lastParsedConnectorActions) ? window._lastParsedConnectorActions.slice() : [];
   window._lastParsedConnectorActions = [];
+  window._evaPendingConfirmCards = [];
   if (!window.EVAConnectors || typeof window.EVAConnectors.runActionStructured !== 'function') return cleanContent;
 
-  /* Secours d'intention si l'IA a repondu sans generer le tag [ACTION:...] */
-  var uTxt = String(userText || '');
+  /* Nettoyer un éventuel JSON mémoire accidentellement renvoyé par le modèle */
+  var _rawOut = String(cleanContent || '').trim();
+  if (/^[\s`json]*\{[\s\S]*"_etape1_analyse"[\s\S]*\}/i.test(_rawOut)) {
+    _rawOut = '';
+  }
+
+  /* Secours d'intention lecture + écriture si l'IA a répondu sans générer le tag [ACTION:...] */
+  var uTxt = String(userText || '').trim();
   if (!actions.length && uTxt) {
-    var personalScope = /\b(mon|mes|notre|voir|montre|affiche|regarde|consulte|liste|check|quel|quels|quelles|aujourd|demain|semaine|hier|récen|recen|non\s*lus?|dernier|derniers)\b/i.test(uTxt);
-    var isWriteCmd = /\b(crée|cree|ajoute|planifie|envoie|écris|ecris|supprime|efface|programme|comment|pourquoi|tuto)\b/i.test(uTxt);
-    if (personalScope && !isWriteCmd) {
-      if (/\b(agenda|calendrier|rendez[-\s]?vous|rdv|planning|emploi du temps|r[ée]union|evenement|[ée]v[ée]nement)s?\b/i.test(uTxt)) {
-        actions.push({ type: 'gws_calendar', op: 'list', userText: uTxt });
-      }
-      if (/\b(mails?|e-?mails?|gmail|bo[îi]te de r[ée]ception)\b/i.test(uTxt)) {
-        actions.push({ type: 'gws_gmail', op: 'list', query: /non[\s-]?lus?/i.test(uTxt) ? 'is:unread' : 'newer_than:7d' });
-      }
-      if (/\b(google\s+drive|mon\s+drive|sur\s+drive|dans\s+drive|fichiers?\s+drive)\b/i.test(uTxt)) {
-        actions.push({ type: 'gdrive_query', query: '' });
+    var mailAddrMatch = uTxt.match(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/);
+    var wantsSendMail = /\b(envoi(?:e|er)?|[ée]cri(?:s|re)|r[ée]dige|envo[iy])\b/i.test(uTxt) && (/\b(mails?|e-?mails?|gmail|message)\b/i.test(uTxt) || !!mailAddrMatch);
+    var wantsCreateCal = /\b(ajoute|cr[ée]e|planifie|programme|mets?)\b/i.test(uTxt) && /\b(agenda|calendrier|rendez[-\s]?vous|rdv|[ée]v[ée]nement|r[ée]union)\b/i.test(uTxt);
+
+    if (wantsSendMail) {
+      var bodyGuess = uTxt
+        .replace(/^(?:envoi(?:e|er)?|[ée]cri(?:s|re)|r[ée]dige|envo[iy])\s+(?:un\s+(?:e-?)?mail\s+(?:disant|avec)?\s*)?/i, '')
+        .replace(/\s*(?:par\s+)?(?:e-?)?mail\s+(?:[àa]\s*)?[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/i, '')
+        .replace(/\s*[àa]\s*[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/i, '')
+        .trim();
+      if (bodyGuess) bodyGuess = bodyGuess.charAt(0).toUpperCase() + bodyGuess.slice(1);
+      actions.push({
+        type: 'gws_gmail',
+        op: 'send',
+        to: mailAddrMatch ? mailAddrMatch[0] : '',
+        subject: bodyGuess ? bodyGuess.slice(0, 48) : 'Message',
+        body: bodyGuess || 'Bonjour,'
+      });
+    } else if (wantsCreateCal) {
+      actions.push({
+        type: 'gws_calendar',
+        op: 'create',
+        title: uTxt.replace(/^(?:ajoute|cr[ée]e|planifie|programme|mets?)\s+/i, '').slice(0, 80)
+      });
+    } else {
+      var personalScope = /\b(mon|mes|notre|voir|montre|affiche|regarde|consulte|liste|check|quel|quels|quelles|aujourd|demain|semaine|hier|récen|recen|non\s*lus?|dernier|derniers|trouve|ouvre)\b/i.test(uTxt);
+      var isTutorial = /\b(comment|pourquoi|tuto|c'est quoi|explique)\b/i.test(uTxt);
+      if (personalScope && !isTutorial) {
+        if (/\b(agenda|calendrier|rendez[-\s]?vous|rdv|planning|emploi du temps|r[ée]union|evenement|[ée]v[ée]nement)s?\b/i.test(uTxt)) {
+          actions.push({ type: 'gws_calendar', op: 'list', userText: uTxt });
+        }
+        if (/\b(mails?|e-?mails?|gmail|bo[îi]te de r[ée]ception)\b/i.test(uTxt)) {
+          actions.push({ type: 'gws_gmail', op: 'list', query: /non[\s-]?lus?/i.test(uTxt) ? 'is:unread' : 'newer_than:7d' });
+        }
+        if (/\b(google\s+drive|mon\s+drive|sur\s+drive|dans\s+drive|fichiers?\s+drive)\b/i.test(uTxt)) {
+          actions.push({ type: 'gdrive_query', query: '' });
+        }
       }
     }
   }
-  if (!actions.length) return cleanContent;
+  if (!actions.length) return _rawOut || cleanContent;
 
   var cardBlocks = [];
   var disabledNotes = [];
@@ -284,6 +317,10 @@ window.evaProcessConnectorActions = async function(userText, cleanContent) {
       }
       var res = await window.EVAConnectors.runActionStructured(actItem);
       if (!res) continue;
+      if (res.pendingConfirmation && res.cardConfig) {
+        window._evaPendingConfirmCards.push(res.cardConfig);
+        continue;
+      }
       if (res.disabled && res.note) disabledNotes.push(res.note);
       else if (res.needsAuth) authNotes.push(res.service || 'Google Workspace');
       else {
@@ -296,7 +333,7 @@ window.evaProcessConnectorActions = async function(userText, cleanContent) {
     }
   }
 
-  var out = (cleanContent || '').replace(/\s+(?:via|avec|gr[âa]ce [àa])\s+\*{0,2}(?:Pollinations(?:\s+Flux|\s+Turbo)?|AI\s*Horde|Imagen\s*[34]?|FLUX\.1(?:-schnell)?)\*{0,2}/gi, '');
+  var out = _rawOut.replace(/\s+(?:via|avec|gr[âa]ce [àa])\s+\*{0,2}(?:Pollinations(?:\s+Flux|\s+Turbo)?|AI\s*Horde|Imagen\s*[34]?|FLUX\.1(?:-schnell)?)\*{0,2}/gi, '');
   var hollowPromise = /(je vais|un instant|je consulte|je regarde|laisse-moi|patienter|v[ée]rifier)/i.test(out);
 
   if (dataForLlm.length && (hollowPromise || out.trim().length < 25) && window.EVAChatHandler && typeof window.EVAChatHandler.sendMessage === 'function') {
@@ -314,20 +351,23 @@ window.evaProcessConnectorActions = async function(userText, cleanContent) {
     } catch(_) {
       if (typeof setEvaStatus === 'function') setEvaStatus(null);
     }
-  } else if ((disabledNotes.length || authNotes.length) && hollowPromise) {
+  } else if ((disabledNotes.length || authNotes.length || window._evaPendingConfirmCards.length) && hollowPromise) {
     out = '';
   }
 
+  if (window._evaPendingConfirmCards.length && !out.trim()) {
+    out = 'Voici l\'action préparée pour confirmation juste ci-dessous :';
+  }
   if (disabledNotes.length) {
     out = (out ? out + '\n\n' : '') + '⚠️ ' + disabledNotes.join(' ');
   }
   if (authNotes.length) {
-    out = (out ? out + '\n\n' : '') + 'Connectez **Google Workspace** dans **Paramètres → Connecteurs** (ou depuis les onglets Mails / Drive) pour consulter ' + authNotes.join(', ') + '.';
+    out = (out ? out + '\n\n' : '') + 'Connectez **Google Workspace** dans **Paramètres → Connecteurs** (ou depuis les onglets Agenda / Mails / Drive) pour utiliser ' + authNotes.join(', ') + '.';
   }
   if (cardBlocks.length) {
     out = (out ? out + '\n\n' : '') + cardBlocks.join('\n\n');
   }
-  return out.trim() || cleanContent;
+  return out.trim() || _rawOut || cleanContent;
 };
 
 async function executeEvaAction(action) {

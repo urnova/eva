@@ -103,16 +103,24 @@
     return secApp.auth();
   }
 
-  function getGoogleToken(email) {
+  function getGoogleToken(email, section) {
     var st = loadState();
-    var target = email || st.activeGoogleEmail;
     var accs = st.googleAccounts || [];
     if (accs.length) {
-      var hit = target ? accs.find(function(a) { return a.email === target; }) : null;
-      if (!hit) hit = accs.find(function(a) { return a.isPrimary; }) || accs[0];
-      if (hit && hit.accessToken && (!hit.expiresAt || Date.now() < hit.expiresAt)) {
-        return hit;
+      var secMap = section && st.enabledAccounts && st.enabledAccounts[section];
+      var validAccs = accs.filter(function(a) {
+        if (!a || !a.accessToken) return false;
+        if (a.expiresAt && Date.now() >= a.expiresAt) return false;
+        if (secMap && secMap[String(a.email || '').toLowerCase()] === false) return false;
+        return true;
+      });
+      var target = email || st.activeGoogleEmail;
+      if (target) {
+        var exact = validAccs.find(function(a) { return String(a.email || '').toLowerCase() === String(target).toLowerCase(); });
+        if (exact) return exact;
       }
+      var pri = validAccs.find(function(a) { return a.isPrimary; }) || validAccs[0];
+      if (pri) return pri;
     }
     try {
       var raw = JSON.parse(localStorage.getItem(GWS_TOKEN_KEY) || 'null');
@@ -597,7 +605,7 @@
     if (st.calendar && st.calendar.mode === 'off') {
       return { disabled: true, service: 'Google Agenda', note: 'Google Agenda est désactivé dans Paramètres → Connecteurs.' };
     }
-    var tok = getGoogleToken();
+    var tok = getGoogleToken(null, 'calendar');
     var op = (action.op || 'list').toLowerCase();
     if (st.calendar && st.calendar.mode === 'mcp' && st.calendar.mcpUrl) {
       var mcpRes = await mcpRpcCall(st.calendar.mcpUrl, 'tools/call', {
@@ -605,6 +613,11 @@
         arguments: action
       }, st.calendar.mcpAuth);
       return { mode: 'mcp', events: (mcpRes && mcpRes.events) || [], raw: mcpRes };
+    }
+    if (st.calendar && st.calendar.mode === 'codemod' && (st.calendar.codemodEndpoint || st.calendar.codemodId)) {
+      var cmCalRes = await handleConnectorAction({ type: 'codemod_call', connector: st.calendar.codemodId || 'calendar', args: action });
+      var cmCalEvs = (cmCalRes && cmCalRes.output && (cmCalRes.output.events || cmCalRes.output.items)) || [];
+      return { mode: 'codemod', events: cmCalEvs, raw: cmCalRes };
     }
     if (op === 'list' || op === 'search') {
       var localEvs = (w.S && Array.isArray(w.S.events)) ? w.S.events : [];
@@ -630,6 +643,10 @@
       var r = await fetch('https://www.googleapis.com/calendar/v3/calendars/primary/events?singleEvents=true&orderBy=startTime&maxResults=15&timeMin=' + encodeURIComponent(minDate.toISOString()) + qParam, {
         headers: { 'Authorization': 'Bearer ' + tok.accessToken }
       });
+      if (r.status === 401) {
+        await markGoogleAccountExpired(tok.email);
+        return { needsAuth: true, service: 'Google Agenda' };
+      }
       if (!r.ok) throw new Error('Google Agenda HTTP ' + r.status);
       var j = await r.json();
       var gItems = (j.items || []).map(function(ev) {
@@ -646,7 +663,7 @@
       });
       return { mode: 'google', account: tok.email || '', events: gItems };
     }
-    renderConfirmationCard({
+    var calConfirmOpts = {
       service: 'calendar',
       badge: '📅 Agent Agenda',
       badgeCls: 'agent-calendar',
@@ -658,7 +675,7 @@
       ].filter(Boolean).join(' · '),
       confirmLabel: op === 'delete' ? '🗑️ Confirmer la suppression' : '✓ Confirmer dans Agenda',
       onConfirm: async function() {
-        var t = getGoogleToken();
+        var t = getGoogleToken(null, 'calendar');
         if (!t) {
           if (w.db && w.S && w.S.user && op === 'create') {
             await w.db.collection('users').doc(w.S.user.uid).collection('events').add({
@@ -710,8 +727,9 @@
         }
         return 'Opération exécutée ✓';
       }
-    });
-    return { pendingConfirmation: true };
+    };
+    if (!action._structured) renderConfirmationCard(calConfirmOpts);
+    return { pendingConfirmation: true, cardConfig: calConfirmOpts };
   }
 
   /* ── Agent Gmail ── */
@@ -720,7 +738,7 @@
     if (st.gmail && st.gmail.mode === 'off') {
       return { disabled: true, service: 'Gmail', note: 'Gmail est désactivé dans Paramètres → Connecteurs.' };
     }
-    var tok = getGoogleToken();
+    var tok = getGoogleToken(null, 'gmail');
     var op = (action.op || 'list').toLowerCase();
     if (st.gmail && st.gmail.mode === 'mcp' && st.gmail.mcpUrl) {
       var mcpMail = await mcpRpcCall(st.gmail.mcpUrl, 'tools/call', {
@@ -728,6 +746,11 @@
         arguments: action
       }, st.gmail.mcpAuth);
       return { mode: 'mcp', emails: (mcpMail && mcpMail.emails) || [], raw: mcpMail };
+    }
+    if (st.gmail && st.gmail.mode === 'codemod' && (st.gmail.codemodEndpoint || st.gmail.codemodId)) {
+      var cmMailRes = await handleConnectorAction({ type: 'codemod_call', connector: st.gmail.codemodId || 'gmail', args: action });
+      var cmEmails = (cmMailRes && cmMailRes.output && (cmMailRes.output.emails || cmMailRes.output.messages)) || [];
+      return { mode: 'codemod', emails: cmEmails, raw: cmMailRes };
     }
     if (!tok) {
       if (!action._structured && w.appendMsg) {
@@ -740,6 +763,10 @@
       var lr = await fetch('https://gmail.googleapis.com/gmail/v1/users/me/messages?maxResults=6&q=' + encodeURIComponent(q), {
         headers: { 'Authorization': 'Bearer ' + tok.accessToken }
       });
+      if (lr.status === 401) {
+        await markGoogleAccountExpired(tok.email);
+        return { needsAuth: true, service: 'Gmail' };
+      }
       if (!lr.ok) throw new Error('Gmail HTTP ' + lr.status);
       var lj = await lr.json();
       var msgs = lj.messages || [];
@@ -760,15 +787,15 @@
     }
 
     var isDelete = op === 'delete';
-    renderConfirmationCard({
+    var mailConfirmOpts = {
       service: 'gmail',
       badge: '✉️ Agent Gmail',
       badgeCls: 'agent-gmail',
-      summary: isDelete ? ('Supprimer cet e-mail (' + (action.id || '?') + ')') : ('Brouillon e-mail vers ' + (action.to || '(destinataire à confirmer)')),
-      details: isDelete ? 'Suppression définitive — confirmation humaine requise.' : ('Objet : ' + (action.subject || 'Sans objet') + '\n' + (action.body || '')),
+      summary: isDelete ? ('Supprimer cet e-mail (' + (action.id || '?') + ')') : ('E-mail prêt vers ' + (action.to || '(destinataire à confirmer)') + (tok.email ? (' (via ' + tok.email + ')') : '')),
+      details: isDelete ? 'Suppression définitive — confirmation humaine requise.' : ('Objet : ' + (action.subject || 'Message de E.V.A') + '\nMessage : ' + (action.body || '')),
       confirmLabel: isDelete ? '🗑️ Confirmer la suppression' : '✉️ Envoyer cet e-mail',
       onConfirm: async function() {
-        var t = getGoogleToken();
+        var t = getGoogleToken(tok.email, 'gmail');
         if (!t) throw new Error('Session Google Workspace expirée');
         if (isDelete && action.id) {
           if (!confirm('DOUBLE CONFIRMATION : Déplacer ce message Gmail vers la corbeille ?')) throw new Error('Annulé par l\'utilisateur');
@@ -778,7 +805,8 @@
           if (!dr.ok) throw new Error('Gmail trash HTTP ' + dr.status);
           return 'E-mail mis à la corbeille ✓';
         }
-        var rawMime = 'To: ' + (action.to || '') + '\r\nSubject: ' + (action.subject || '') + '\r\nContent-Type: text/plain; charset=utf-8\r\n\r\n' + (action.body || '');
+        var subj = action.subject || 'Message';
+        var rawMime = 'To: ' + (action.to || '') + '\r\nSubject: =?UTF-8?B?' + btoa(unescape(encodeURIComponent(subj))) + '?=\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=utf-8\r\n\r\n' + (action.body || '');
         var encoded = btoa(unescape(encodeURIComponent(rawMime))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
         var sr = await fetch('https://gmail.googleapis.com/gmail/v1/users/me/messages/send', {
           method: 'POST',
@@ -788,8 +816,9 @@
         if (!sr.ok) throw new Error('Envoi Gmail HTTP ' + sr.status);
         return 'E-mail envoyé à ' + action.to + ' ✓';
       }
-    });
-    return { pendingConfirmation: true };
+    };
+    if (!action._structured) renderConfirmationCard(mailConfirmOpts);
+    return { pendingConfirmation: true, cardConfig: mailConfirmOpts };
   }
 
   /* ── GitHub, Drive, Slack/Discord & MCP Custom Dispatcher ── */
@@ -818,7 +847,12 @@
         }, st.gdrive.mcpAuth);
         return { mode: 'mcp', files: (mcpDrv && mcpDrv.files) || [], raw: mcpDrv };
       }
-      var tok = getGoogleToken();
+      if (st.gdrive && st.gdrive.mode === 'codemod' && (st.gdrive.codemodEndpoint || st.gdrive.codemodId)) {
+        var cmDrvRes = await handleConnectorAction({ type: 'codemod_call', connector: st.gdrive.codemodId || 'gdrive', args: action });
+        var cmFiles = (cmDrvRes && cmDrvRes.output && (cmDrvRes.output.files || cmDrvRes.output.items)) || [];
+        return { mode: 'codemod', files: cmFiles, raw: cmDrvRes };
+      }
+      var tok = getGoogleToken(null, 'gdrive');
       if (!tok) {
         if (!action._structured && w.appendMsg) w.appendMsg('eva', 'Connectez Google Workspace dans Paramètres → Connecteurs pour rechercher dans Google Drive.');
         return { needsAuth: true, service: 'Google Drive' };
@@ -1366,6 +1400,7 @@
     handleGithubQuery: handleGithubQuery,
     handleConnectorAction: handleConnectorAction,
     runActionStructured: runActionStructured,
+    renderConfirmationCard: renderConfirmationCard,
     addCustomMcp: addCustomMcp,
     testCustomMcp: testCustomMcp,
     toggleCustomMcp: toggleCustomMcp,
@@ -2073,7 +2108,7 @@
     },
     openMsgById: async function(id) {
       if (w.setView) w.setView('mail');
-      var tok = getGoogleToken();
+      var tok = getGoogleToken(null, 'gmail');
       if (!tok || !id) return;
       if (!_mailItems.length) await this.load();
       if (_mailItems.find(function(x) { return x.id === id; })) {
@@ -2156,7 +2191,7 @@
       }
     },
     openCompose: function() {
-      var tok = getGoogleToken();
+      var tok = getGoogleToken(null, 'gmail');
       if (!tok) { this.connect(); return; }
       var root = document.getElementById('mailViewBody');
       if (!root) return;
@@ -2179,7 +2214,7 @@
       document.body.appendChild(ov);
     },
     sendCompose: async function() {
-      var tok = getGoogleToken();
+      var tok = getGoogleToken(null, 'gmail');
       if (!tok) return;
       var to = (document.getElementById('mcTo') || {}).value || '';
       var subj = (document.getElementById('mcSubj') || {}).value || '';

@@ -859,31 +859,58 @@ function renderSettings(section) {
     });
 
 } else if (section === 'brain') {
+    var _bNodes = (S.evaMemory && Array.isArray(S.evaMemory.nodes)) ? S.evaMemory.nodes : [];
+    var _bLinks = (S.evaMemory && Array.isArray(S.evaMemory.links)) ? S.evaMemory.links : [];
+    var _bListHtml = _bNodes.length
+      ? '<div id="brainEntityQuickList" style="display:flex;flex-direction:column;gap:6px;max-height:190px;overflow-y:auto;margin-top:10px;padding-right:2px;">' +
+        _bNodes.map(function(nd) {
+          var canEdit = !!window._brainEditMode;
+          return '<div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px;padding:8px 10px;border-radius:10px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.07);">' +
+            '<div style="min-width:0;flex:1;">' +
+              '<div style="font-size:0.78em;font-weight:700;color:#e2e8f0;">' + esc(nd.label || nd.id) + '</div>' +
+              (nd.details ? '<div style="font-size:0.71em;color:var(--text-muted);line-height:1.4;margin-top:2px;word-break:break-word;">' + esc(nd.details) + '</div>' : '') +
+            '</div>' +
+            (canEdit && nd.id !== 'utilisateur'
+              ? '<div style="display:flex;gap:4px;flex-shrink:0;">' +
+                  '<button type="button" onclick="window._brainListEdit(\'' + esc(nd.id).replace(/'/g, '') + '\')" style="background:rgba(56,189,248,0.12);border:1px solid rgba(56,189,248,0.3);color:#38bdf8;border-radius:6px;padding:3px 7px;font-size:0.68em;cursor:pointer;">Éditer</button>' +
+                  '<button type="button" onclick="window._brainListDel(\'' + esc(nd.id).replace(/'/g, '') + '\')" style="background:rgba(239,68,68,0.12);border:1px solid rgba(239,68,68,0.3);color:#fca5a5;border-radius:6px;padding:3px 7px;font-size:0.68em;cursor:pointer;">×</button>' +
+                '</div>'
+              : '') +
+          '</div>';
+        }).join('') +
+        '</div>'
+      : '<div style="font-size:0.74em;color:var(--text-muted);margin-top:8px;font-style:italic">Le réseau neuronal est vide. Il se construira au fil de vos échanges personnels avec E.V.A.</div>';
+
     c.innerHTML =
       '<div class="settings-section">' +
-      '<div class="settings-section-title">Cartographie Neuronale</div>' +
-      '<div style="font-size:0.74em;color:var(--text-muted);margin-bottom:12px;line-height:1.5">Visualisation de la mémoire adaptative d\'EVA. Les nœuds représentent les concepts et les préférences mémorisés au fil de vos conversations.</div>' +
-      '<div id="brainMapContainer" style="width:100%;height:220px;background:rgba(10,15,30,0.8);border:1px solid rgba(123,139,245,0.3);border-radius:12px;position:relative;overflow:hidden;margin-bottom:15px;box-shadow:inset 0 0 20px rgba(0,0,0,0.5);">' +
+      '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px;">' +
+        '<div class="settings-section-title" style="margin:0;">Cerveau &amp; Mémoire Évolutive</div>' +
+        '<div style="display:flex;gap:6px;font-size:0.68em;">' +
+          '<span style="padding:3px 9px;border-radius:999px;background:rgba(56,189,248,0.12);color:#38bdf8;border:1px solid rgba(56,189,248,0.28);">' + _bNodes.length + ' nœuds</span>' +
+          '<span style="padding:3px 9px;border-radius:999px;background:rgba(167,139,250,0.12);color:#c4b5fd;border:1px solid rgba(167,139,250,0.28);">' + _bLinks.length + ' liens</span>' +
+        '</div>' +
+      '</div>' +
+      '<div style="font-size:0.73em;color:var(--text-muted);margin-bottom:12px;line-height:1.5">Graphe des informations personnelles durables (sans adresses e-mail ni commandes temporaires). Touchez un nœud pour consulter ou modifier.</div>' +
+      '<div id="brainMapContainer" style="width:100%;height:250px;background:radial-gradient(circle at 50% 45%,rgba(22,27,42,0.95),rgba(11,13,20,0.98));border:1px solid rgba(56,189,248,0.25);border-radius:14px;position:relative;overflow:hidden;margin-bottom:14px;box-shadow:inset 0 0 24px rgba(0,0,0,0.55);">' +
       '<canvas id="brainCanvas" style="position:absolute;top:0;left:0;width:100%;height:100%;"></canvas>' +
       '</div>' +
       '<div class="settings-row">' +
-        '<div><div class="settings-row-label">Mode Édition</div>' +
-        '<div class="settings-row-sub">Autoriser la modification manuelle de la carte</div></div>' +
-        '<label class="eva-switch"><input type="checkbox" id="sBrainEditMode" ' + (window._brainEditMode ? 'checked' : '') + ' onchange="toggleBrainEditMode(this.checked)"><span class="eva-switch-track"></span></label>' +
-      '</div>' +
-      '<div id="brainEditWarning" style="display:' + (window._brainEditMode ? 'block' : 'none') + ';background:rgba(255,165,0,0.1);border:1px solid rgba(255,165,0,0.5);color:#ffb703;padding:10px;border-radius:8px;margin-bottom:15px;font-size:0.8em;line-height:1.4;">' +
-      '<strong>⚠️ RÈGLE IMPORTANTE :</strong> Rédigez toujours à la <strong>3ème personne</strong>. N\'utilisez jamais "Je" ou "Mon".<br>Ex: "L\'utilisateur aime le cinéma" (et non "J\'aime le cinéma").</div>' +
-      '<div class="settings-row">' +
         '<div><div class="settings-row-label">Apprentissage adaptatif</div>' +
-        '<div class="settings-row-sub">Activer la mémorisation automatique des préférences</div></div>' +
+        '<div class="settings-row-sub">Enrichir automatiquement les souvenirs personnels</div></div>' +
         '<label class="eva-switch"><input type="checkbox" id="sAdaptation"' + (S.adaptationEnabled ? ' checked' : '') + ' onchange="toggleAdaptation(this.checked)"><span class="eva-switch-track"></span></label>' +
       '</div>' +
-      (S.evaMemory && S.evaMemory.nodes && S.evaMemory.nodes.length > 0 ?
-        '<div style="font-size:0.74em;color:var(--text-muted);margin-top:8px;"><strong>' + S.evaMemory.nodes.length + '</strong> nœuds et <strong>' + (S.evaMemory.links ? S.evaMemory.links.length : 0) + '</strong> connexions.<br><span style="font-size:0.8em;color:var(--text-dim)">Dernière mise à jour: ' + (S.evaMemory.lastUpdated ? new Date(S.evaMemory.lastUpdated).toLocaleDateString('fr-FR') : '') + '</span></div>'
-      : '<div style="font-size:0.74em;color:var(--text-muted);margin-top:8px;font-style:italic">Le réseau neuronal est vide. Il se construira en conversant avec EVA.</div>') +
+      '<div class="settings-row">' +
+        '<div><div class="settings-row-label">Mode Édition</div>' +
+        '<div class="settings-row-sub">Ajouter, corriger ou retirer des nœuds manuellement</div></div>' +
+        '<label class="eva-switch"><input type="checkbox" id="sBrainEditMode" ' + (window._brainEditMode ? 'checked' : '') + ' onchange="toggleBrainEditMode(this.checked);renderSettings(\'brain\');"><span class="eva-switch-track"></span></label>' +
+      '</div>' +
+      '<div id="brainEditWarning" style="display:' + (window._brainEditMode ? 'block' : 'none') + ';background:rgba(56,189,248,0.08);border:1px solid rgba(56,189,248,0.28);color:#bae6fd;padding:9px 11px;border-radius:10px;margin:8px 0 10px;font-size:0.74em;line-height:1.45;">' +
+      '<strong>Conseil :</strong> Rédigez à la <strong>3ème personne</strong> (ex : « L\'utilisateur aime… », « Ma copine travaille dans… ») pour éviter toute confusion de rôle.</div>' +
+      _bListHtml +
+      (S.evaMemory && S.evaMemory.lastUpdated ? '<div style="font-size:0.68em;color:var(--text-dim);margin-top:8px;">Dernière mise à jour : ' + new Date(S.evaMemory.lastUpdated).toLocaleDateString('fr-FR') + '</div>' : '') +
       '</div>' +
       '<div class="settings-section">' +
-      '<div class="settings-section-title">Gestion des données</div>' +
+      '<div class="settings-section-title">Sauvegarde &amp; Export</div>' +
       '<div style="display:flex;gap:10px;margin-bottom:10px">' +
       '<button class="btn btn-secondary" onclick="exportEvaMemory()" style="flex:1">💾 Exporter</button>' +
       '<button class="btn btn-secondary" onclick="document.getElementById(\'importMemoryInput\').click()" style="flex:1">📂 Importer</button>' +
@@ -891,6 +918,30 @@ function renderSettings(section) {
       '</div>' +
       '<button class="btn btn-danger" onclick="resetEvaMemory()" style="width:100%;margin-top:5px" '+(S.evaMemory && S.evaMemory.nodes ? '':'disabled')+'>🗑️ Effacer la mémoire neuronale</button>' +
       '</div>';
+
+      window._brainListEdit = function(nid) {
+        if (!S.evaMemory || !Array.isArray(S.evaMemory.nodes)) return;
+        var nd = S.evaMemory.nodes.find(function(x) { return x.id === nid; });
+        if (!nd) return;
+        var newLbl = prompt('Nom du nœud :', nd.label || nd.id);
+        if (newLbl === null) return;
+        var newDet = prompt('Détails conservés :', nd.details || '');
+        if (newDet === null) return;
+        nd.label = newLbl.trim() || nd.label;
+        nd.details = newDet.trim();
+        S.evaMemory.lastUpdated = new Date().toISOString();
+        if (S.user && typeof db !== 'undefined') db.collection('users').doc(S.user.uid).set({ evaMemory: S.evaMemory }, { merge: true });
+        renderSettings('brain');
+      };
+      window._brainListDel = function(nid) {
+        if (!S.evaMemory || !Array.isArray(S.evaMemory.nodes)) return;
+        if (!confirm('Supprimer ce nœud de la mémoire ?')) return;
+        S.evaMemory.nodes = S.evaMemory.nodes.filter(function(x) { return x.id !== nid; });
+        S.evaMemory.links = (S.evaMemory.links || []).filter(function(l) { return l.source !== nid && l.target !== nid; });
+        S.evaMemory.lastUpdated = new Date().toISOString();
+        if (S.user && typeof db !== 'undefined') db.collection('users').doc(S.user.uid).set({ evaMemory: S.evaMemory }, { merge: true });
+        renderSettings('brain');
+      };
       setTimeout(renderBrainMap, 100);
 
   } else if (section === 'account') {

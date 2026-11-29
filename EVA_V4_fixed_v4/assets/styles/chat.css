@@ -2644,38 +2644,149 @@ body {
   color: var(--cyan);
 }
 
-/* ═══ SLEEK 3-DOT THINKING INDICATOR ═══ */
+/* ═══ INDICATEUR RÉFLEXION & RECHERCHE ÉPURÉ (SUR FOND DIRECT) ═══ */
+.thinking-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 2px 0 4px;
+}
 .typing-dots-d2 {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  padding: 8px 14px;
-  border-radius: 999px;
-  background: #18181c;
-  border: 1px solid var(--border);
+  gap: 9px;
+  padding: 2px 0;
+  background: transparent;
+  border: none;
+}
+.thinking-icon-live {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  color: #38bdf8;
+  background: rgba(56, 189, 248, 0.1);
+  box-shadow: 0 0 0 0 rgba(56, 189, 248, 0.35);
+  animation: evaThinkPulse 1.8s ease-out infinite;
+  flex-shrink: 0;
+}
+.thinking-icon-live svg {
+  width: 12px;
+  height: 12px;
 }
 .typing-dots-ring {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
 }
 .typing-dot-d2 {
-  width: 7px;
-  height: 7px;
+  width: 5px;
+  height: 5px;
   border-radius: 50%;
-  background: linear-gradient(135deg, #00d4ff, #b794f6);
+  background: linear-gradient(135deg, #38bdf8, #a78bfa);
   animation: d2DotBounce 1.15s ease-in-out infinite;
 }
 .typing-dot-d2:nth-child(2) { animation-delay: 0.16s; }
 .typing-dot-d2:nth-child(3) { animation-delay: 0.32s; }
 @keyframes d2DotBounce {
-  0%, 70%, 100% { transform: translateY(0) scale(0.78); opacity: 0.45; }
-  35% { transform: translateY(-4px) scale(1.1); opacity: 1; }
+  0%, 70%, 100% { transform: translateY(0) scale(0.8); opacity: 0.35; }
+  35% { transform: translateY(-3px) scale(1.1); opacity: 1; }
+}
+@keyframes evaThinkPulse {
+  0% { box-shadow: 0 0 0 0 rgba(56, 189, 248, 0.36); }
+  70% { box-shadow: 0 0 0 7px rgba(56, 189, 248, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(56, 189, 248, 0); }
 }
 .typing-phase-pill {
-  font-size: 0.76em;
+  font-size: 0.84em;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  background: linear-gradient(90deg, #94a3b8 0%, #e2e8f0 45%, #38bdf8 55%, #94a3b8 100%);
+  background-size: 220% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: evaTextShimmer 2.1s linear infinite;
+}
+@keyframes evaTextShimmer {
+  0% { background-position: 100% 0; }
+  100% { background-position: -100% 0; }
+}
+.thinking-detail {
+  font-size: 0.74em;
   color: var(--text-muted);
+  opacity: 0.72;
+  font-family: 'Inter', 'Segoe UI', system-ui, sans-serif;
+  padding-left: 29px;
+  line-height: 1.4;
+  transition: opacity 0.2s ease;
+}
+.thinking-detail:empty {
+  display: none;
+}
+
+/* ── Historique de réflexion minimaliste (sans cadre lourd) ── */
+.eva-thought-panel {
+  margin-bottom: 6px;
+  background: transparent;
+  border: none;
+}
+.eva-thought-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 3px 2px;
+  background: none;
+  border: none;
+  cursor: pointer;
+  color: rgba(176, 186, 210, 0.65);
+  font-size: 0.74em;
   font-weight: 500;
+  font-family: inherit;
+  transition: color 0.18s ease;
+}
+.eva-thought-trigger:hover {
+  color: #e2e8f0;
+}
+.eva-thought-chev {
+  transition: transform 0.2s ease;
+  opacity: 0.7;
+}
+.eva-thought-panel.open .eva-thought-chev {
+  transform: rotate(180deg);
+}
+.eva-thought-rail {
+  display: none;
+  margin: 4px 0 8px 7px;
+  padding: 2px 0 2px 13px;
+  border-left: 1.5px solid rgba(56, 189, 248, 0.28);
+  flex-direction: column;
+  gap: 5px;
+}
+.eva-thought-panel.open .eva-thought-rail {
+  display: flex;
+}
+.eva-thought-step {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  font-size: 0.73em;
+  line-height: 1.45;
+  color: rgba(203, 213, 225, 0.78);
+}
+.eva-thought-step-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: rgba(56, 189, 248, 0.7);
+  flex-shrink: 0;
+  transform: translateY(-1px);
+}
+.eva-thought-step-detail {
+  color: rgba(148, 163, 184, 0.68);
+  font-weight: 400;
 }
 
 /* ═══ COMPOSER CENTRÉ PROTOTYPE V4 ═══ */
