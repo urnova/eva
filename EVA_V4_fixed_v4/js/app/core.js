@@ -319,6 +319,15 @@ function _esc(t) {
   return (t||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
 }
 
+function _escMd(s) {
+  return String(s == null ? '' : s)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 function _mdInline(raw) {
   if (!raw) return '';
   var t = _esc(raw);
@@ -776,9 +785,10 @@ function renderMdDom(text, container) {
               '</div>';
             }
             if (kind === 'mail') {
-              var safeId = _escMd(it.id || '').replace(/'/g, '');
-              var mailMetaParts = [_escMd(it.from || ''), it.date ? _escMd(it.date) : '', it.accountEmail ? _escMd(it.accountEmail) : ''].filter(Boolean);
-              return '<div class="eva-agent-row eva-agent-row-click" ' + styleAttr + ' onclick="if(window.EVAMail&&window.EVAMail.openMsgById)window.EVAMail.openMsgById(\'' + safeId + '\')">' +
+              var safeId = _escMd(it.id || '');
+              var safeAcc = _escMd(it.accountEmail || '');
+              var mailMetaParts = [_escMd(it.from || ''), it.date ? _escMd(it.date) : '', safeAcc].filter(Boolean);
+              return '<div class="eva-agent-row eva-agent-row-click" ' + styleAttr + ' onclick="if(window.EVAMail&&window.EVAMail.openMsgById)window.EVAMail.openMsgById(\'' + safeId + '\',\'' + safeAcc + '\')">' +
                 '<div class="eva-agent-row-main">' +
                   '<div class="eva-agent-row-title">' + _escMd(it.subject || '(Sans objet)') + '</div>' +
                   '<div class="eva-agent-row-meta">' + mailMetaParts.join(' · ') + '</div>' +
@@ -790,7 +800,7 @@ function renderMdDom(text, container) {
             return '<div class="eva-agent-row" ' + styleAttr + '>' +
               '<div class="eva-agent-row-main">' +
                 '<div class="eva-agent-row-title">' + _escMd(it.name || 'Fichier') + '</div>' +
-                '<div class="eva-agent-row-sub">' + _escMd((it.mimeType || '').split('.').pop() || 'Drive') + '</div>' +
+                '<div class="eva-agent-row-sub">' + _escMd((it.mimeType || '').split('.').pop() || 'Drive') + (it.accountEmail ? ' · ' + _escMd(it.accountEmail) : '') + '</div>' +
               '</div>' +
               (it.webViewLink ? '<a class="eva-agent-row-btn" href="' + _escMd(it.webViewLink) + '" target="_blank" rel="noopener noreferrer">Ouvrir</a>' : '') +
             '</div>';

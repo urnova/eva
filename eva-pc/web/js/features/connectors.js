@@ -1002,6 +1002,19 @@
     if (st.gmail && st.gmail.mode === 'off') {
       return { disabled: true, service: 'Gmail', note: 'Gmail est désactivé dans Paramètres → Connecteurs.' };
     }
+    var op = (action.op || 'list').toLowerCase();
+    if (st.gmail && st.gmail.mode === 'mcp' && st.gmail.mcpUrl) {
+      var mcpMail = await mcpRpcCall(st.gmail.mcpUrl, 'tools/call', {
+        name: st.gmail.mcpTool || 'gmail_' + op,
+        arguments: action
+      }, st.gmail.mcpAuth);
+      return { mode: 'mcp', emails: (mcpMail && mcpMail.emails) || [], raw: mcpMail };
+    }
+    if (st.gmail && st.gmail.mode === 'codemod' && (st.gmail.codemodEndpoint || st.gmail.codemodId)) {
+      var cmMailRes = await handleConnectorAction({ type: 'codemod_call', connector: st.gmail.codemodId || 'gmail', args: action });
+      var cmEmails = (cmMailRes && cmMailRes.output && (cmMailRes.output.emails || cmMailRes.output.messages)) || [];
+      return { mode: 'codemod', emails: cmEmails, raw: cmMailRes };
+    }
     var mailAccs = getActiveTokensForSection('gmail');
     var activeAcc = mailAccs.find(function(a) { return String(a.email || '').toLowerCase() === String(st.activeGoogleEmail || '').toLowerCase(); }) ||
                     mailAccs.find(function(a) { return a.isPrimary; }) ||
@@ -1150,26 +1163,61 @@
       var driveQ = rawQ
         ? ("name contains '" + rawQ.replace(/'/g, "\\'") + "' and trashed = false")
         : 'trashed = false';
-      try {
-        var dRes = await callDriveBackend({
-          op: 'search',
-          accountId: drvAcc.accountId,
-          accountEmail: drvAcc.email,
-          q: driveQ,
-          pageSize: 10
-        });
-        var files = (dRes && dRes.files) || [];
-        if (!action._structured && w.appendMsg) {
-          var lines = files.map(function(f) { return '- [' + f.name + '](' + (f.webViewLink || '#') + ')'; }).join('\n') || 'Aucun fichier trouvé.';
-          w.appendMsg('eva', '**Google Drive** :\n' + lines);
+      var targetDrvAccs = (action.accountEmail || action.accountId)
+        ? drvAccs.filter(function(a) {
+            return (action.accountId && a.accountId === action.accountId) ||
+                   (action.accountEmail && String(a.email || '').toLowerCase() === String(action.accountEmail).toLowerCase());
+          })
+        : drvAccs;
+      if (!targetDrvAccs.length) targetDrvAccs = [drvAcc];
+      var drvLimit = targetDrvAccs.length > 1 ? 6 : 10;
+      var mergedFiles = [];
+      var drvReauthEmails = [];
+      var drvFirstErr = null;
+      await Promise.all(targetDrvAccs.map(async function(acc) {
+        try {
+          var dRes = await callDriveBackend({
+            op: 'search',
+            accountId: acc.accountId,
+            accountEmail: acc.email,
+            q: driveQ,
+            pageSize: drvLimit
+          });
+          var items = Array.isArray(dRes && dRes.files) ? dRes.files : [];
+          items.forEach(function(f) {
+            mergedFiles.push(Object.assign({}, f, {
+              accountId: acc.accountId,
+              accountEmail: acc.email
+            }));
+          });
+        } catch (err) {
+          if (err && err.code === 'GOOGLE_REAUTH_REQUIRED') {
+            drvReauthEmails.push(acc.email);
+          } else if (!drvFirstErr) {
+            drvFirstErr = err;
+          }
         }
-        return { account: (dRes && dRes.email) || drvAcc.email || '', query: rawQ, files: files };
-      } catch (err) {
-        if (err && err.code === 'GOOGLE_REAUTH_REQUIRED') {
-          return { needsAuth: true, service: 'Google Drive', accounts: [drvAcc.email] };
-        }
-        throw err;
+      }));
+      if (!mergedFiles.length && drvReauthEmails.length && !drvFirstErr) {
+        return { needsAuth: true, service: 'Google Drive', accounts: drvReauthEmails };
       }
+      if (!mergedFiles.length && drvFirstErr) {
+        throw drvFirstErr;
+      }
+      mergedFiles.sort(function(a, b) {
+        return String(b.modifiedTime || '').localeCompare(String(a.modifiedTime || ''));
+      });
+      var files = mergedFiles.slice(0, 12);
+      if (!action._structured && w.appendMsg) {
+        var lines = files.map(function(f) { return '- [' + f.name + '](' + (f.webViewLink || '#') + ')'; }).join('\n') || 'Aucun fichier trouvé.';
+        w.appendMsg('eva', '**Google Drive** :\n' + lines);
+      }
+      return {
+        account: targetDrvAccs.map(function(a) { return a.email; }).join(', '),
+        query: rawQ,
+        files: files,
+        ...(drvReauthEmails.length ? { partialReauthAccounts: drvReauthEmails } : {})
+      };
     }
     if (action.type === 'slack_query') {
       var svc = action.service === 'discord' ? 'discord' : 'slack';
@@ -2429,9 +2477,9 @@
         _renderMailView();
       }
     },
-    openMsgById: async function(id) {
+    openMsgById: async function(id, accountEmail) {
       if (w.setView) w.setView('mail');
-      var tok = getGoogleToken(null, 'gmail');
+      var tok = (accountEmail ? getGoogleToken(accountEmail, 'gmail') : null) || getGoogleToken(null, 'gmail');
       if (!tok || !id) return;
       if (!_mailItems.length) await this.load();
       if (_mailItems.find(function(x) { return x.id === id; })) {
