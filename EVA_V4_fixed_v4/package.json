@@ -3,6 +3,8 @@
   "private": true,
   "type": "module",
   "dependencies": {
+    "firebase-admin": "^12.7.0",
+    "googleapis": "^144.0.0",
     "msedge-tts": "^2.1.1"
   }
 }

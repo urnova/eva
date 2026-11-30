@@ -1,4 +1,4 @@
-﻿rules_version = '2';
+rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -15,9 +15,25 @@ service cloud.firestore {
       return isAuth() && doc.exists && doc.data.get('role', 'user') == 'creator';
     }
 
+    // ════ États OAuth temporaires (réservés au backend / Admin SDK uniquement) ════
+    match /_oauthStates/{nonce} {
+      allow read, write: if false;
+    }
+
     // ════ Profils utilisateurs ════
     match /users/{userId} {
       allow read, write: if isOwner(userId);
+
+      // ════ Jetons OAuth Google chiffrés (strictement inaccessibles aux clients) ════
+      match /googlePrivate/{accId} {
+        allow read, write: if false;
+      }
+
+      // ════ Métadonnées publiques des comptes Google liés (sans aucun jeton) ════
+      match /googleAccounts/{accId} {
+        allow read: if isOwner(userId);
+        allow write: if false;
+      }
 
       // ════ Sessions Actives ════
       match /sessions/{sessionId} {

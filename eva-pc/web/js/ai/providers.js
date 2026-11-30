@@ -1040,7 +1040,9 @@ class GeminiProvider {
   async sendMessage(messages, systemPrompt) {
     const apiKey = (this.config.geminiApiKey || '').trim();
     if (!apiKey) return { success: false, error: 'Clé API Google Gemini manquante.' };
-    const model = this.config.geminiModel || 'gemini-2.5-flash';
+    const primaryModel = this.config.geminiModel || 'gemini-2.5-flash';
+    const fallbackPool = ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash'];
+    const modelsToTry = [primaryModel].concat(fallbackPool.filter(m => m !== primaryModel));
     const contents = (messages || []).map(m => ({
       role: m.role === 'assistant' ? 'model' : 'user',
       parts: [{ text: typeof m.content === 'string' ? m.content : JSON.stringify(m.content || '') }]
@@ -1052,24 +1054,50 @@ class GeminiProvider {
     if (systemPrompt) {
       body.systemInstruction = { parts: [{ text: systemPrompt }] };
     }
-    try {
-      const url = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent?key=' + encodeURIComponent(apiKey);
-      const r = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body)
-      });
-      const data = await r.json();
-      if (!r.ok) {
-        const msg = data?.error?.message || ('Gemini HTTP ' + r.status);
-        return { success: false, error: msg };
+
+    const isTransientStatus = (st, msg) =>
+      st === 429 || st === 500 || st === 502 || st === 503 || st === 504 ||
+      /high demand|overloaded|temporarily unavailable|resource_exhausted|try again/i.test(String(msg || ''));
+
+    let lastError = 'Serveurs Google Gemini temporairement indisponibles.';
+    for (let mi = 0; mi < modelsToTry.length; mi++) {
+      const mName = modelsToTry[mi];
+      const maxAttempts = mi === 0 ? 2 : 1;
+      for (let attempt = 0; attempt < maxAttempts; attempt++) {
+        if (attempt > 0) {
+          await new Promise(res => setTimeout(res, 500 * attempt));
+        }
+        try {
+          const url = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(mName) + ':generateContent?key=' + encodeURIComponent(apiKey);
+          const r = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body)
+          });
+          const data = await r.json().catch(() => ({}));
+          if (!r.ok) {
+            const rawMsg = data?.error?.message || ('Gemini HTTP ' + r.status);
+            lastError = isTransientStatus(r.status, rawMsg)
+              ? 'Serveurs Google Gemini temporairement saturés (HTTP ' + r.status + ').'
+              : rawMsg;
+            if (!isTransientStatus(r.status, rawMsg)) {
+              return { success: false, error: lastError };
+            }
+            console.warn('[GeminiProvider] ' + mName + ' HTTP ' + r.status + ', tentative fallback...');
+            continue;
+          }
+          const txt = data?.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('') || '';
+          if (!txt) {
+            lastError = 'Réponse Gemini vide.';
+            continue;
+          }
+          return { success: true, content: _stripLeakedPrefix(txt), modelUsed: mName };
+        } catch (e) {
+          lastError = e.message || 'Erreur réseau Gemini';
+        }
       }
-      const txt = data?.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('') || '';
-      if (!txt) return { success: false, error: 'Réponse Gemini vide.' };
-      return { success: true, content: _stripLeakedPrefix(txt) };
-    } catch (e) {
-      return { success: false, error: e.message || 'Erreur réseau Gemini' };
     }
+    return { success: false, error: lastError };
   }
 }
 

@@ -19,7 +19,8 @@ function toast(msg, type) {
 let currentProvider = null;
 let currentConfig = null;
 let conversationContext = [];
-let isProcessing = false;
+let _inFlightCount = 0;
+let _activeMainPromise = null;
 let _lastCloudReqAt = 0;
 
 // ═══ SANITIZE LLM OUTPUT ═══
@@ -76,140 +77,152 @@ async function initChatHandler(config) {
 async function sendMessage(userMessage, options) {
   options = options || {};
 
-  if (isProcessing && !options.skipHistory) {
-    toast('Message en cours de traitement...', 'info');
-    return { success: false, error: 'Already processing' };
-  }
-
   if (!currentProvider) {
     toast('Provider IA non initialisé. Configurez-le dans Paramètres > IA', 'error');
     return { success: false, error: 'Provider not initialized' };
   }
 
-  var prevBusy = isProcessing;
-  isProcessing = true;
-
-  try {
-    var msgPayload;
-    if (options.skipHistory) {
-      msgPayload = [{ role: 'user', content: userMessage }];
-    } else {
-      conversationContext.push({
-        role: 'user',
-        content: userMessage
-      });
-      const contextLimit = (currentConfig && currentConfig.contextLength) || 10;
-      if (conversationContext.length > contextLimit * 2) {
-        conversationContext = conversationContext.slice(-contextLimit * 2);
-      }
-      msgPayload = conversationContext;
-    }
-
-    // Construire le prompt système
-    let systemPrompt = options.systemPrompt || window.EVA_SYSTEM_PROMPT || 'Tu es Eva, une assistante IA bienveillante. Réponds en français.';
-
-    // Ajouter le ton si spécifié
-    const tones = window.CONVERSATION_TONES || {};
-    if (options.tone && tones[options.tone]) {
-      systemPrompt += '\n\n' + tones[options.tone].prompt;
-    }
-
-    // Ajouter le contexte de rôle si applicable
-    if (options.roleContext) {
-      systemPrompt += '\n\n' + options.roleContext;
-    }
-
-    // Ajouter le surnom si disponible
-    if (options.nickname) {
-      systemPrompt += `\n\nL'utilisateur s'appelle ${options.nickname}.`;
-    }
-
-    // Délai configurable entre requêtes cloud (activé par défaut: 1500 ms pour éviter le rate-limit)
-    const provName = (currentConfig && currentConfig.aiProvider) || 'pollinations';
-    const isLocal = ['eva', 'qwen', 'lmstudio', 'ollama'].includes(provName);
-    const delayEnabled = currentConfig?.requestDelayEnabled !== false;
-    const delayMs = delayEnabled ? (Number(currentConfig?.requestDelayMs) || 1500) : 0;
-    if (!isLocal && delayMs > 0 && _lastCloudReqAt > 0) {
-      const wait = delayMs - (Date.now() - _lastCloudReqAt);
-      if (wait > 0) await new Promise(r => setTimeout(r, wait));
-    }
-    _lastCloudReqAt = Date.now();
-
-    // Envoyer au provider principal
-    let response = await currentProvider.sendMessage(msgPayload, systemPrompt);
-
-    // Cascade fallback STRICTEMENT opt-in (jamais Puter silencieux pour éviter les popups quota)
-    if (!response.success && currentConfig && currentConfig.autoFallback === true) {
-      const chain = ['pollinations', 'gemini', 'eva'].filter(x => x !== provName);
-      for (const alt of chain) {
-        if (alt === 'gemini' && !currentConfig.geminiApiKey) continue;
-        try {
-          toast('Bascule opt-in vers ' + alt + '...', 'warning');
-          const altProv = window.EVAProviders.createProvider(alt, currentConfig);
-          if (altProv.initialize) await altProv.initialize().catch(() => ({}));
-          const altRes = await altProv.sendMessage(msgPayload, systemPrompt);
-          if (altRes && altRes.success) { response = altRes; break; }
-        } catch (_) {}
-      }
-    }
-
-    if (!response.success) {
-      throw new Error(response.error);
-    }
-    try { window.EVAProviders?.EVAQuotas?.record(provName, currentConfig?.[provName + 'Model'] || ''); } catch (_) {}
-
-    // Nettoyage défensif des préfixes parasites genre "cyan actif"
-    const cleaned = _stripLeakedPrefix(response.content);
-
-    // Ajouter la réponse au contexte uniquement si ce n'est pas un appel interne
-    if (!options.skipHistory) {
-      conversationContext.push({
-        role: 'assistant',
-        content: cleaned
-      });
-    }
-
-    isProcessing = prevBusy;
-
-    return {
-      success: true,
-      content: cleaned,
-      provider: currentConfig ? currentConfig.aiProvider : 'unknown'
-    };
-
-  } catch (error) {
-    isProcessing = false;
-    console.error('Send message error:', error);
-
-    // Message d'erreur personnalisé (jamais d'erreur réseau mensongère pour les modèles locaux)
-    const _provErr = (currentConfig && currentConfig.aiProvider) || '';
-    const _isLocalErr = ['eva', 'qwen', 'lmstudio', 'ollama'].includes(_provErr);
-    let errorMessage = error.message || 'Erreur IA';
-
-    if (_isLocalErr) {
-      if (_provErr === 'lmstudio' || _provErr === 'ollama') {
-        errorMessage = 'Serveur local (' + _provErr + ') inaccessible — vérifiez qu\'il est démarré.';
-      } else if (error.message && (error.message.includes('fetch') || error.message.includes('network'))) {
-        errorMessage = 'Modèle local non prêt hors-ligne — téléchargez ou préchargez le modèle en ligne une première fois.';
-      } else {
-        errorMessage = 'Moteur local : ' + (error.message || 'indisponible');
-      }
-    } else if (error.message && (error.message.includes('quota') || error.message.includes('rate limit'))) {
-      errorMessage = 'Quota dépassé. Essayez un autre provider.';
-    } else if (error.message && (error.message.includes('network') || error.message.includes('fetch'))) {
-      errorMessage = 'Erreur réseau. Vérifiez votre connexion.';
-    } else if (error.message && (error.message.includes('key') || error.message.includes('auth'))) {
-      errorMessage = 'Clé API invalide ou manquante.';
-    }
-
-    toast(errorMessage, 'error');
-
-    return {
-      success: false,
-      error: error.message,
-      fallbackMessage: "Désolée, je n'ai pas pu traiter votre message. Vérifiez la configuration IA dans les paramètres."
-    };
+  // Sérialiser les appels principaux pour éviter "Already processing" sans corrompre les appels skipHistory
+  if (!options.skipHistory && _activeMainPromise) {
+    await Promise.race([
+      _activeMainPromise.catch(() => {}),
+      new Promise(r => setTimeout(r, 15000))
+    ]);
   }
+
+  const runPromise = (async () => {
+    _inFlightCount++;
+    try {
+      var msgPayload;
+      if (options.skipHistory) {
+        msgPayload = [{ role: 'user', content: userMessage }];
+      } else {
+        conversationContext.push({
+          role: 'user',
+          content: userMessage
+        });
+        const contextLimit = (currentConfig && currentConfig.contextLength) || 10;
+        if (conversationContext.length > contextLimit * 2) {
+          conversationContext = conversationContext.slice(-contextLimit * 2);
+        }
+        msgPayload = conversationContext;
+      }
+
+      // Construire le prompt système
+      let systemPrompt = options.systemPrompt || window.EVA_SYSTEM_PROMPT || 'Tu es Eva, une assistante IA bienveillante. Réponds en français.';
+
+      // Ajouter le ton si spécifié
+      const tones = window.CONVERSATION_TONES || {};
+      if (options.tone && tones[options.tone]) {
+        systemPrompt += '\n\n' + tones[options.tone].prompt;
+      }
+
+      // Ajouter le contexte de rôle si applicable
+      if (options.roleContext) {
+        systemPrompt += '\n\n' + options.roleContext;
+      }
+
+      // Ajouter le surnom si disponible
+      if (options.nickname) {
+        systemPrompt += `\n\nL'utilisateur s'appelle ${options.nickname}.`;
+      }
+
+      // Délai configurable entre requêtes cloud (ignoré pour les synthèses internes skipDelay/skipHistory)
+      const provName = (currentConfig && currentConfig.aiProvider) || 'pollinations';
+      const isLocal = ['eva', 'qwen', 'lmstudio', 'ollama'].includes(provName);
+      const delayEnabled = currentConfig?.requestDelayEnabled !== false && !options.skipDelay && !options.skipHistory;
+      const delayMs = delayEnabled ? (Number(currentConfig?.requestDelayMs) || 1500) : 0;
+      if (!isLocal && delayMs > 0 && _lastCloudReqAt > 0) {
+        const wait = delayMs - (Date.now() - _lastCloudReqAt);
+        if (wait > 0) await new Promise(r => setTimeout(r, wait));
+      }
+      _lastCloudReqAt = Date.now();
+
+      // Envoyer au provider principal
+      let response = await currentProvider.sendMessage(msgPayload, systemPrompt);
+
+      // Cascade fallback STRICTEMENT opt-in (jamais Puter silencieux pour éviter les popups quota)
+      if (!response.success && currentConfig && currentConfig.autoFallback === true) {
+        const chain = ['pollinations', 'gemini', 'eva'].filter(x => x !== provName);
+        for (const alt of chain) {
+          if (alt === 'gemini' && !currentConfig.geminiApiKey) continue;
+          try {
+            toast('Bascule opt-in vers ' + alt + '...', 'warning');
+            const altProv = window.EVAProviders.createProvider(alt, currentConfig);
+            if (altProv.initialize) await altProv.initialize().catch(() => ({}));
+            const altRes = await altProv.sendMessage(msgPayload, systemPrompt);
+            if (altRes && altRes.success) { response = altRes; break; }
+          } catch (_) {}
+        }
+      }
+
+      if (!response.success) {
+        throw new Error(response.error);
+      }
+      try { window.EVAProviders?.EVAQuotas?.record(provName, response.modelUsed || currentConfig?.[provName + 'Model'] || ''); } catch (_) {}
+
+      // Nettoyage défensif des préfixes parasites genre "cyan actif"
+      const cleaned = _stripLeakedPrefix(response.content);
+
+      // Ajouter la réponse au contexte uniquement si ce n'est pas un appel interne
+      if (!options.skipHistory) {
+        conversationContext.push({
+          role: 'assistant',
+          content: cleaned
+        });
+      }
+
+      return {
+        success: true,
+        content: cleaned,
+        provider: currentConfig ? currentConfig.aiProvider : 'unknown'
+      };
+
+    } catch (error) {
+      console.error('Send message error:', error);
+
+      // Message d'erreur personnalisé (jamais d'erreur réseau mensongère pour les modèles locaux)
+      const _provErr = (currentConfig && currentConfig.aiProvider) || '';
+      const _isLocalErr = ['eva', 'qwen', 'lmstudio', 'ollama'].includes(_provErr);
+      let errorMessage = error.message || 'Erreur IA';
+
+      if (_isLocalErr) {
+        if (_provErr === 'lmstudio' || _provErr === 'ollama') {
+          errorMessage = 'Serveur local (' + _provErr + ') inaccessible — vérifiez qu\'il est démarré.';
+        } else if (error.message && (error.message.includes('fetch') || error.message.includes('network'))) {
+          errorMessage = 'Modèle local non prêt hors-ligne — téléchargez ou préchargez le modèle en ligne une première fois.';
+        } else {
+          errorMessage = 'Moteur local : ' + (error.message || 'indisponible');
+        }
+      } else if (error.message && (error.message.includes('quota') || error.message.includes('rate limit'))) {
+        errorMessage = 'Quota dépassé. Essayez un autre provider.';
+      } else if (error.message && (error.message.includes('network') || error.message.includes('fetch'))) {
+        errorMessage = 'Erreur réseau. Vérifiez votre connexion.';
+      } else if (error.message && (error.message.includes('key') || error.message.includes('auth'))) {
+        errorMessage = 'Clé API invalide ou manquante.';
+      }
+
+      if (!options.skipHistory) {
+        toast(errorMessage, 'error');
+      }
+
+      return {
+        success: false,
+        error: error.message,
+        fallbackMessage: "Désolée, je n'ai pas pu traiter votre message. Vérifiez la configuration IA dans les paramètres."
+      };
+    } finally {
+      _inFlightCount = Math.max(0, _inFlightCount - 1);
+    }
+  })();
+
+  if (!options.skipHistory) {
+    _activeMainPromise = runPromise;
+    runPromise.finally(() => {
+      if (_activeMainPromise === runPromise) _activeMainPromise = null;
+    });
+  }
+  return await runPromise;
 }
 
 // ═══ SWITCH PROVIDER ═══
@@ -293,7 +306,7 @@ function getConversationSummary() {
 
 // ═══ IS PROCESSING ═══
 function getIsProcessing() {
-  return isProcessing;
+  return _inFlightCount > 0;
 }
 
 // ═══ RETRY LAST MESSAGE ═══

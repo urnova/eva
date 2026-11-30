@@ -40,6 +40,18 @@ window.db = firebase.firestore();
 window.timestamp = firebase.firestore.FieldValue.serverTimestamp;
 window.increment = firebase.firestore.FieldValue.increment;
 
+if (typeof window !== 'undefined') {
+  var _search = (window.location && window.location.search) || '';
+  if (window.__EVA_USE_EMULATOR__ === true || /(?:^|[?&])emulator=1(?:&|$)/.test(_search)) {
+    try { window.auth.useEmulator('http://127.0.0.1:9199'); } catch(_) {}
+    try { window.db.useEmulator('http://127.0.0.1', 8180); } catch(_) {}
+  }
+  var _apiBaseMatch = /[?&]apiBase=([^&]+)/.exec(_search);
+  if (_apiBaseMatch) {
+    try { window.__EVA_GWS_API_BASE__ = decodeURIComponent(_apiBaseMatch[1]); } catch(_) {}
+  }
+}
+
 window.db.settings({
   cacheSizeBytes: firebase.firestore.CACHE_SIZE_UNLIMITED,
   merge: true

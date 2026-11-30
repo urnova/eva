@@ -198,10 +198,16 @@ function sendVoiceCommand(cmd) {
 }
 window.sendVoiceCommand = sendVoiceCommand;
 
-var _SVG_THINK_BRAIN = '<svg viewBox="0 0 24 24"><path d="M9.5 2A2.5 2.5 0 0 1 12 4.5v15a2.5 2.5 0 0 1-4.96-.44 2.5 2.5 0 0 1-2.96-3.08 3 3 0 0 1-.34-5.58 2.5 2.5 0 0 1 1.32-4.24 2.5 2.5 0 0 1 1.98-3A2.5 2.5 0 0 1 9.5 2Z"/><path d="M14.5 2A2.5 2.5 0 0 0 12 4.5v15a2.5 2.5 0 0 0 4.96-.44 2.5 2.5 0 0 0 2.96-3.08 3 3 0 0 0 .34-5.58 2.5 2.5 0 0 0-1.32-4.24 2.5 2.5 0 0 0-1.98-3A2.5 2.5 0 0 0 14.5 2Z"/></svg>';
+var _SVG_THINK_BRAIN  = '<svg viewBox="0 0 24 24"><path d="M9.5 2A2.5 2.5 0 0 1 12 4.5v15a2.5 2.5 0 0 1-4.96-.44 2.5 2.5 0 0 1-2.96-3.08 3 3 0 0 1-.34-5.58 2.5 2.5 0 0 1 1.32-4.24 2.5 2.5 0 0 1 1.98-3A2.5 2.5 0 0 1 9.5 2Z"/><path d="M14.5 2A2.5 2.5 0 0 0 12 4.5v15a2.5 2.5 0 0 0 4.96-.44 2.5 2.5 0 0 0 2.96-3.08 3 3 0 0 0 .34-5.58 2.5 2.5 0 0 0-1.32-4.24 2.5 2.5 0 0 0-1.98-3A2.5 2.5 0 0 0 14.5 2Z"/></svg>';
 var _SVG_THINK_SEARCH = '<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>';
 var _SVG_THINK_PEN    = '<svg viewBox="0 0 24 24"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>';
 var _SVG_THINK_SPARK  = '<svg viewBox="0 0 24 24"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/><path d="M20 3v4M22 5h-4M4 17v2M5 18H3"/></svg>';
+window._EVA_THINK_ICONS = {
+  brain: _SVG_THINK_BRAIN,
+  search: _SVG_THINK_SEARCH,
+  pen: _SVG_THINK_PEN,
+  spark: _SVG_THINK_SPARK
+};
 var _THINK_STEPS = [
   { icon: _SVG_THINK_BRAIN,  label: 'Réfléchis...' },
   { icon: _SVG_THINK_SEARCH, label: 'Analyse...'   },
@@ -568,6 +574,14 @@ async function handleSend(customText) {
     }
     return;
   }
+  // Éviter le double envoi accidentel (double Entrée / double clic en moins de 900 ms)
+  var _nowMs = Date.now();
+  if (text && window._evaLastSentText === text && (_nowMs - (window._evaLastSentAt || 0)) < 900) {
+    return;
+  }
+  window._evaLastSentText = text;
+  window._evaLastSentAt = _nowMs;
+
   // Interrompre toute synthese vocale en cours des qu'un nouveau message est envoye
   if (window.EVATTS && typeof window.EVATTS.stopTTS === 'function') {
     window.EVATTS.stopTTS();
@@ -956,10 +970,10 @@ async function handleSend(customText) {
     S.cwRunning = true;
     S.busy = true;
   }
-  hideTyping();
 
   /* — Si l'utilisateur a cliqué Stop pendant la génération, on ignore la réponse — */
   if (_generationAborted) {
+    hideTyping();
     _generationAborted = false;
     return;
   }
@@ -981,6 +995,7 @@ async function handleSend(customText) {
         cleanContent = await window.evaProcessConnectorActions(text || '', cleanContent);
       } catch(_ce) { console.warn('[CONNECTORS]', _ce); }
     }
+    hideTyping();
     if (hasCW && (!cleanContent || cleanContent.trim().length < 5)) {
       cleanContent = "Je m'en occupe tout de suite ! Je lance l'exécution sur votre PC via CloudWorks.";
     }
@@ -1003,6 +1018,7 @@ async function handleSend(customText) {
       window.updateUsageStats(1, 1, tokenEst || 1);
     }
   } else {
+    hideTyping();
     var _errMsg = (result.error && result.error.message) ? result.error.message : (result.error || '');
 
     /* ── Erreur Puter : session expirée ── */
@@ -1848,11 +1864,6 @@ function _refreshFilePreviewBars() {
   }
 }
 window._refreshFilePreviewBars = _refreshFilePreviewBars;
-
-function _docIconExt(ext) {
-  var icons = { pdf:'📄', doc:'📝', docx:'📝', xls:'📊', xlsx:'📊', ppt:'📋', pptx:'📋', txt:'📃', csv:'📊' };
-  return icons[ext] || '📎';
-}
 
 function clearImageAttachment() {
   S.image = null; S.images = [];

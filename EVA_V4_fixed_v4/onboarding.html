@@ -1648,43 +1648,70 @@ window.obSelectAvatar = obSelectAvatar;
 window.obConnectGoogleWorkspace = async function() {
   var btn = document.getElementById('obGwsConnectBtn');
   var stEl = document.getElementById('obGwsStatus');
-  if (!window.firebase || !window.firebase.auth || !window.auth) {
+  if (!window.firebase || !window.auth || !auth.currentUser) {
     if (stEl) stEl.textContent = 'Auth Google disponible après entrée dans le chat.';
     return;
   }
   try {
     if (btn) { btn.disabled = true; btn.textContent = 'Connexion Google...'; }
-    var p = new firebase.auth.GoogleAuthProvider();
-    p.addScope('https://www.googleapis.com/auth/calendar.events');
-    p.addScope('https://www.googleapis.com/auth/gmail.modify');
-    p.addScope('https://www.googleapis.com/auth/gmail.readonly');
-    p.addScope('https://www.googleapis.com/auth/drive.readonly');
-    p.setCustomParameters({ prompt: 'consent', access_type: 'offline' });
     var u = auth.currentUser;
-    var res = u ? await u.reauthenticateWithPopup(p).catch(function(){ return auth.signInWithPopup(p); }) : await auth.signInWithPopup(p);
-    var tok = res && res.credential && res.credential.accessToken;
-    if (tok) {
-      var gwsEmail = (res.user && res.user.email) || (u && u.email) || '';
-      var gwsAcc = {
-        email: gwsEmail,
+    var apiBase = window.__EVA_GWS_API_BASE__ || ((window.eva || (location && location.protocol === 'file:')) ? 'https://eva.astraltechnologie.fr' : '');
+    var idToken = await u.getIdToken();
+    var resp = await fetch(apiBase + '/api/gws/auth', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + idToken },
+      body: JSON.stringify({
+        action: 'auth-url',
+        platform: (window.eva && typeof window.eva.openExternal === 'function') ? 'desktop' : 'web',
         isPrimary: true,
-        accessToken: tok,
-        expiresAt: Date.now() + 55 * 60 * 1000,
-        connectedAt: Date.now()
+        forceConsent: true,
+        returnPath: location.pathname || '/onboarding',
+        originUrl: location.origin || ''
+      })
+    });
+    var j = await resp.json().catch(function() { return {}; });
+    if (!resp.ok || j.error) throw new Error((j.error && j.error.message) || ('HTTP ' + resp.status));
+    var resData = j.result || j.data || j;
+    if (!resData || !resData.authUrl) throw new Error('URL OAuth introuvable');
+
+    var linkedOk = await new Promise(function(resolve) {
+      var done = false;
+      var unsub = null;
+      var finish = function(ok) {
+        if (done) return;
+        done = true;
+        if (unsub) try { unsub(); } catch(_) {}
+        clearTimeout(timer);
+        resolve(ok);
       };
-      if (u && typeof db !== 'undefined') {
-        await db.collection('users').doc(u.uid).set({
-          connectors: {
-            calendar: { mode: 'native' },
-            gmail: { mode: 'native' },
-            gdrive: { mode: 'native' },
-            googleAccounts: [gwsAcc],
-            activeGoogleEmail: gwsEmail
-          }
-        }, { merge: true });
+      var timer = setTimeout(function() { finish(false); }, 180000);
+      if (typeof db !== 'undefined') {
+        unsub = db.collection('users').doc(u.uid).collection('googleAccounts')
+          .where('status', '==', 'active')
+          .onSnapshot(function(snap) {
+            if (!snap.empty) finish(true);
+          }, function(){});
       }
+      window.addEventListener('message', function onMsg(ev) {
+        if (ev && ev.data && ev.data.type === 'eva-gws-oauth-result') {
+          window.removeEventListener('message', onMsg);
+          finish(!!ev.data.ok);
+        }
+      });
+      if (window.eva && typeof window.eva.openExternal === 'function') {
+        window.eva.openExternal(resData.authUrl);
+        if (stEl) stEl.textContent = 'Autorisez Google dans votre navigateur puis revenez ici...';
+      } else {
+        var pop = window.open(resData.authUrl, 'eva_google_oauth_popup', 'width=520,height=660,menubar=no,toolbar=no');
+        if (!pop) { window.location.href = resData.authUrl; }
+      }
+    });
+
+    if (linkedOk) {
       if (btn) btn.textContent = '✓ Google Workspace connecté !';
-      if (stEl) stEl.innerHTML = '<span style="color:#4ade80;font-weight:600;">Agenda, Gmail &amp; Drive activés ✓</span>';
+      if (stEl) stEl.innerHTML = '<span style="color:#4ade80;font-weight:600;">Google Agenda connecté (renouvellement automatique actif) ✓</span>';
+    } else {
+      throw new Error('Délai dépassé ou annulé');
     }
   } catch(e) {
     if (btn) { btn.disabled = false; btn.textContent = '📅✉️ Connecter Google Workspace'; }

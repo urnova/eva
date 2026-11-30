@@ -745,7 +745,12 @@ function renderMdDom(text, container) {
       var cardEl = document.createElement('div');
       cardEl.className = 'eva-agent-card eva-card-' + part.lang.replace('eva-', '');
       try {
-        var payload = JSON.parse(part.s);
+        var payload;
+        try {
+          payload = JSON.parse(part.s);
+        } catch (_pErr) {
+          payload = JSON.parse(String(part.s || '').replace(/[\u0000-\u001F]+/g, ' '));
+        }
         var kind = part.lang.replace('eva-', '');
         var items = kind === 'agenda' ? (payload.events || []) : (kind === 'mail' ? (payload.emails || []) : (payload.files || []));
         var hdrTitle = payload.title || (kind === 'agenda' ? 'Google Agenda' : kind === 'mail' ? 'Gmail' : 'Google Drive');
@@ -772,10 +777,11 @@ function renderMdDom(text, container) {
             }
             if (kind === 'mail') {
               var safeId = _escMd(it.id || '').replace(/'/g, '');
+              var mailMetaParts = [_escMd(it.from || ''), it.date ? _escMd(it.date) : '', it.accountEmail ? _escMd(it.accountEmail) : ''].filter(Boolean);
               return '<div class="eva-agent-row eva-agent-row-click" ' + styleAttr + ' onclick="if(window.EVAMail&&window.EVAMail.openMsgById)window.EVAMail.openMsgById(\'' + safeId + '\')">' +
                 '<div class="eva-agent-row-main">' +
                   '<div class="eva-agent-row-title">' + _escMd(it.subject || '(Sans objet)') + '</div>' +
-                  '<div class="eva-agent-row-meta">' + _escMd(it.from || '') + (it.date ? ' · ' + _escMd(it.date) : '') + '</div>' +
+                  '<div class="eva-agent-row-meta">' + mailMetaParts.join(' · ') + '</div>' +
                   (it.snippet ? '<div class="eva-agent-row-sub">' + _escMd(it.snippet) + '</div>' : '') +
                 '</div>' +
                 '<span class="eva-agent-row-btn">Lire</span>' +
@@ -792,6 +798,7 @@ function renderMdDom(text, container) {
         }
         cardEl.innerHTML = hdr + '<div class="eva-agent-card-list">' + rows + '</div>';
       } catch(e) {
+        console.warn('[EVA Card] parse error:', part.lang, e && e.message);
         cardEl.innerHTML = '<div class="eva-agent-empty">Carte connecteur indisponible</div>';
       }
       container.appendChild(cardEl);
