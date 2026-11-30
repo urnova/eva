@@ -802,10 +802,14 @@
     try {
       var d = new Date(raw);
       if (isNaN(d.getTime())) return String(raw);
+      var diffYear = d.getFullYear() !== new Date().getFullYear();
+      var dateOpts = diffYear
+        ? { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }
+        : { weekday: 'short', day: 'numeric', month: 'short' };
       if (raw.length <= 10) {
-        return d.toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' }) + ' · Journée';
+        return d.toLocaleDateString('fr-FR', dateOpts) + ' · Journée';
       }
-      return d.toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' }) + ' · ' +
+      return d.toLocaleDateString('fr-FR', dateOpts) + ' · ' +
              d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
     } catch(_) { return String(raw); }
   }
@@ -887,7 +891,11 @@
             maxResults: calAccs.length > 1 ? 10 : 15,
             q: action.query || ''
           });
+          var seenSeries = {};
           (r.items || []).forEach(function(ev) {
+            // Éviter d'afficher 10 ans d'occurrences d'un même événement annuel/récurrent sans borne
+            if (ev.recurringEventId && seenSeries[ev.recurringEventId]) return;
+            if (ev.recurringEventId) seenSeries[ev.recurringEventId] = true;
             merged.push({
               id: ev.id || '',
               accountId: acc.accountId,
@@ -920,7 +928,7 @@
       });
       return {
         mode: 'google',
-        account: (activeAcc && activeAcc.email) || calAccs.map(function(a) { return a.email; }).join(', '),
+        account: calAccs.map(function(a) { return a.email; }).join(', '),
         events: merged,
         ...(reauthEmails.length ? { partialReauthAccounts: reauthEmails } : {})
       };
