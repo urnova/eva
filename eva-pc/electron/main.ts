@@ -661,7 +661,7 @@ function _checkForUpdatesIfNeeded(manual: boolean = false) {
     if (manual) {
       new Notification({ title: 'E.V.A Assistant', body: 'Recherche de mise à jour en cours...' }).show();
     }
-    autoUpdater.checkForUpdatesAndNotify().catch((err) => {
+    autoUpdater.checkForUpdates().catch((err) => {
       console.error('[AutoUpdater] Erreur:', err);
       if (manual) {
         new Notification({ title: 'E.V.A Assistant', body: 'Impossible de vérifier les mises à jour actuellement.' }).show();
@@ -697,8 +697,9 @@ let forceQuit = false;
 // L'installateur NSIS peut envoyer un signal de quit via IPC ou via taskkill.
 // On raccourcit le délai et on s'assure que app.quit() est toujours appelé.
 app.on('before-quit', (e) => {
-  logMain('[EVA Main] app before-quit fired, forceQuit:', forceQuit);
-  if (!forceQuit && mainWindow && !mainWindow.isDestroyed()) {
+  logMain('[EVA Main] app before-quit fired, forceQuit:', forceQuit, 'isInstalling:', _isInstallingUpdate);
+  if (_isInstallingUpdate || forceQuit) return;
+  if (mainWindow && !mainWindow.isDestroyed()) {
     e.preventDefault();
     mainWindow.webContents.send('app:request-quit');
     // Réduction du délai : 1s au lieu de 3s (l'installateur n'attend pas)
@@ -741,7 +742,8 @@ app.on('will-quit', () => {
 })
 
 app.on('window-all-closed', () => {
-  logMain('[EVA Main] window-all-closed fired, minimizeToTray:', store.get('minimizeToTray'), 'forceQuit:', forceQuit);
+  logMain('[EVA Main] window-all-closed fired, minimizeToTray:', store.get('minimizeToTray'), 'forceQuit:', forceQuit, 'isInstalling:', _isInstallingUpdate);
+  if (_isInstallingUpdate) return;
   if (process.platform !== 'darwin') {
     // FIX v5.6.2 : si forceQuit est true (installateur / quit explicite), toujours quitter
     if (forceQuit || !store.get('minimizeToTray')) {
@@ -1470,10 +1472,14 @@ function performQuitAndInstall() {
   try { if (activeExecProcess) { child_process.execSync(`taskkill /F /T /PID ${activeExecProcess.pid}`); activeExecProcess = null; } } catch(_) {}
   try { globalShortcut.unregisterAll(); } catch(_) {}
   try { if (tray) { tray.destroy(); tray = null; } } catch(_) {}
-  try { if (overlayWindow && !overlayWindow.isDestroyed()) overlayWindow.destroy(); } catch(_) {}
-  try { if (mainWindow && !mainWindow.isDestroyed()) mainWindow.destroy(); } catch(_) {}
+  // IMPORTANT: laisser autoUpdater.quitAndInstall gerer l'arret d'Electron APRES avoir lance l'installeur NSIS
   setImmediate(() => {
-    autoUpdater.quitAndInstall(false, true);
+    try {
+      autoUpdater.quitAndInstall(false, true);
+    } catch (e) {
+      logMain('[AutoUpdater] quitAndInstall error:', String(e));
+      _isInstallingUpdate = false;
+    }
   });
 }
 
@@ -1490,17 +1496,25 @@ ipcMain.handle('updater:check', async () => {
   return { ok: true, availableInfo: _pendingUpdateInfo, downloadedInfo: _pendingUpdateDownloaded };
 })
 
-ipcMain.handle('updater:start-download', () => {
-  if (!isDev) {
-    _isDownloadingUpdate = true;
-    logMain('[AutoUpdater] Téléchargement démarré par l’utilisateur');
-    autoUpdater.downloadUpdate().catch(err => {
-      _isDownloadingUpdate = false;
-      logMain('[AutoUpdater] Erreur téléchargement:', err ? String(err) : 'Unknown error');
-      if (mainWindow && !mainWindow.isDestroyed()) {
-        mainWindow.webContents.send('updater:error', err ? err.toString() : 'Unknown error');
-      }
-    });
+ipcMain.handle('updater:start-download', async () => {
+  if (isDev) return { ok: false };
+  if (_pendingUpdateDownloaded) {
+    performQuitAndInstall();
+    return { ok: true, alreadyDownloaded: true };
+  }
+  _prepareUpdaterEnv();
+  _isDownloadingUpdate = true;
+  logMain('[AutoUpdater] Téléchargement démarré par l’utilisateur');
+  try {
+    await autoUpdater.downloadUpdate();
+    return { ok: true };
+  } catch (err) {
+    _isDownloadingUpdate = false;
+    logMain('[AutoUpdater] Erreur téléchargement:', err ? String(err) : 'Unknown error');
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send('updater:error', err ? err.toString() : 'Unknown error');
+    }
+    return { ok: false, error: err ? String(err) : 'Unknown error' };
   }
 })
 ipcMain.handle('updater:quit-and-install', () => {

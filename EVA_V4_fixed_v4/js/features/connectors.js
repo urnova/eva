@@ -1225,24 +1225,36 @@
       };
     }
 
+    var calTz = 'Europe/Paris';
+    try { calTz = Intl.DateTimeFormat().resolvedOptions().timeZone || calTz; } catch(_) {}
+    var rawCalStart = action.start || (action.date ? (action.date + 'T' + (action.time || '09:00') + ':00') : '');
+    var rawCalEnd = action.end || '';
+    function _toGCalIso(v, fallbackMs) {
+      if (!v) return new Date(fallbackMs).toISOString();
+      var s = String(v).trim();
+      if (/^\d{4}-\d{2}-\d{2}$/.test(s)) s += 'T09:00:00';
+      var d = new Date(s);
+      return isNaN(d.getTime()) ? new Date(fallbackMs).toISOString() : d.toISOString();
+    }
     var calConfirmOpts = {
       service: 'calendar',
       badge: '📅 Agent Agenda',
       badgeCls: 'agent-calendar',
       summary: (op === 'delete' ? 'Supprimer l\'événement : ' : (op === 'update' ? 'Modifier l\'événement : ' : 'Créer un événement : ')) + (action.title || 'Sans titre'),
       details: [
-        action.start ? ('Début : ' + action.start) : '',
-        action.end ? ('Fin : ' + action.end) : '',
+        rawCalStart ? ('Début : ' + rawCalStart) : '',
+        rawCalEnd ? ('Fin : ' + rawCalEnd) : '',
         action.description ? ('Détails : ' + action.description) : ''
       ].filter(Boolean).join(' · '),
       confirmLabel: op === 'delete' ? '🗑️ Confirmer la suppression' : '✓ Confirmer dans Agenda',
       onConfirm: async function() {
         if (!activeAcc) {
           if (w.db && w.S && w.S.user && op === 'create') {
+            var localDtFallback = (typeof w.evaLocalDateStr === 'function') ? w.evaLocalDateStr() : (new Date().getFullYear() + '-' + String(new Date().getMonth() + 1).padStart(2, '0') + '-' + String(new Date().getDate()).padStart(2, '0'));
             await w.db.collection('users').doc(w.S.user.uid).collection('events').add({
               title: action.title || 'Événement EVA',
-              date: (action.start || new Date().toISOString()).slice(0, 10),
-              time: (action.start && action.start.includes('T')) ? action.start.split('T')[1].slice(0, 5) : '',
+              date: action.date || (rawCalStart ? rawCalStart.slice(0, 10) : localDtFallback),
+              time: action.time || ((rawCalStart && rawCalStart.includes('T')) ? rawCalStart.split('T')[1].slice(0, 5) : ''),
               description: action.description || '',
               createdAt: w.timestamp ? w.timestamp() : new Date()
             });
@@ -1251,6 +1263,8 @@
           throw new Error('Compte Google Agenda actif requis pour cette opération');
         }
         if (op === 'create') {
+          var startIso = _toGCalIso(rawCalStart, Date.now() + 3600000);
+          var endIso = rawCalEnd ? _toGCalIso(rawCalEnd, new Date(startIso).getTime() + 3600000) : new Date(new Date(startIso).getTime() + 3600000).toISOString();
           await callCalendarBackend({
             op: 'create',
             accountId: activeAcc.accountId,
@@ -1258,8 +1272,8 @@
             event: {
               summary: action.title || 'Événement EVA',
               description: action.description || '',
-              start: { dateTime: action.start || new Date(Date.now() + 3600000).toISOString() },
-              end:   { dateTime: action.end || new Date(Date.now() + 7200000).toISOString() }
+              start: { dateTime: startIso, timeZone: calTz },
+              end:   { dateTime: endIso, timeZone: calTz }
             }
           });
           return 'Événement ajouté à Google Agenda ✓';
@@ -1282,8 +1296,8 @@
             event: {
               summary: action.title,
               description: action.description,
-              start: action.start ? { dateTime: action.start } : undefined,
-              end: action.end ? { dateTime: action.end } : undefined
+              start: rawCalStart ? { dateTime: _toGCalIso(rawCalStart, Date.now()), timeZone: calTz } : undefined,
+              end: rawCalEnd ? { dateTime: _toGCalIso(rawCalEnd, Date.now() + 3600000), timeZone: calTz } : undefined
             }
           });
           return 'Événement modifié dans Google Agenda ✓';

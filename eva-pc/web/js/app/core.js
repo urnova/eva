@@ -46,7 +46,30 @@ var S = {
   conv: {}
 };
 
-/* ── Timestamp Firestore ──────────────────────────────────── */
+/* ── Timestamp Firestore & Heure locale ─────────────────── */
+window.evaLocalDateStr = function(d) {
+  var dt = d ? new Date(d) : new Date();
+  if (isNaN(dt.getTime())) dt = new Date();
+  return dt.getFullYear() + '-' + String(dt.getMonth() + 1).padStart(2, '0') + '-' + String(dt.getDate()).padStart(2, '0');
+};
+window.evaLocalTimeContext = function() {
+  var now = new Date();
+  var offMin = -now.getTimezoneOffset();
+  var sign = offMin >= 0 ? '+' : '-';
+  var absMin = Math.abs(offMin);
+  var oh = Math.floor(absMin / 60);
+  var om = absMin % 60;
+  var offsetStr = 'UTC' + sign + oh + (om ? (':' + String(om).padStart(2, '0')) : '');
+  var timeZone = 'Europe/Paris';
+  try { timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || timeZone; } catch(_) {}
+  return {
+    isoDate: window.evaLocalDateStr(now),
+    frDate: now.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }),
+    hhmm: String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0'),
+    timeZone: timeZone,
+    offsetStr: offsetStr
+  };
+};
 window.timestamp = function() {
   return firebase.firestore.FieldValue.serverTimestamp();
 };
@@ -247,7 +270,7 @@ function updateUsageStats(userMsgCount, evaMsgCount, tokenEst) {
     var mm = String(d.getMonth() + 1).padStart(2, '0');
     var dd = String(d.getDate()).padStart(2, '0');
     var dailyDocId = 'daily_' + yyyy + mm + dd;
-    var dateStr = d.toISOString().split('T')[0];
+    var dateStr = window.evaLocalDateStr(d);
 
     var statsRef = db.collection('users').doc(S.user.uid).collection('stats');
     var incFields = {
@@ -1131,6 +1154,11 @@ window.getDynamicSysPrompt = async function() {
   } catch(e) {}
   if (window.EVAConnectors && typeof window.EVAConnectors.buildSystemPromptAddendum === 'function') {
     prompt += window.EVAConnectors.buildSystemPromptAddendum();
+  }
+  if (typeof window.evaLocalTimeContext === 'function') {
+    var clk = window.evaLocalTimeContext();
+    prompt += '\n\n[DATE & HEURE LOCALES ACTUELLES]\n' +
+      'Nous sommes le ' + clk.frDate + ', il est exactement ' + clk.hhmm + ' (date ISO : ' + clk.isoDate + ', fuseau : ' + clk.timeZone + ' ' + clk.offsetStr + '). Utilise toujours cette heure et cette date locales.';
   }
   return prompt;
 };

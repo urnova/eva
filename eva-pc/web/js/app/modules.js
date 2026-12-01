@@ -392,7 +392,7 @@ async function checkAlarms() {
   if (!S.user) return;
   var now = new Date();
   var hhmm = now.getHours().toString().padStart(2,'0') + ':' + now.getMinutes().toString().padStart(2,'0');
-  var today = now.toISOString().slice(0,10);
+  var today = (window.evaLocalDateStr ? window.evaLocalDateStr(now) : (now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0')));
   var key = hhmm + '_' + today;
   if (firedAlarms[key]) return;
   try {
@@ -798,7 +798,7 @@ function openReminderModal(id) {
     document.getElementById('reminderTextInput').value = r ? (r.text||'') : '';
     if (r && r.datetimeObj) {
       var dt = r.datetimeObj;
-      document.getElementById('reminderDateInput').value = dt.toISOString().split('T')[0];
+      document.getElementById('reminderDateInput').value = window.evaLocalDateStr ? window.evaLocalDateStr(dt) : (dt.getFullYear() + '-' + String(dt.getMonth() + 1).padStart(2, '0') + '-' + String(dt.getDate()).padStart(2, '0'));
       document.getElementById('reminderTimeInput').value = dt.toTimeString().slice(0,5);
     } else {
       document.getElementById('reminderDateInput').value = '';

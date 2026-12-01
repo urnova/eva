@@ -1236,7 +1236,15 @@
   if (dlBtn) dlBtn.onclick = function() {
     dlBtn.disabled = true;
     dlBtn.textContent = 'Connexion...';
-    u.startDownload && u.startDownload();
+    if (progWrap) progWrap.style.display = 'block';
+    if (u.startDownload) {
+      Promise.resolve(u.startDownload()).catch(function(err) {
+        if (progWrap) progWrap.style.display = 'none';
+        dlBtn.disabled = false;
+        dlBtn.textContent = 'Réessayer';
+        desc.textContent = 'Erreur de téléchargement : ' + String((err && err.message) || err || 'inconnue').slice(0, 120);
+      });
+    }
   };
   if (instBtn) instBtn.onclick = function() {
     instBtn.disabled = true;

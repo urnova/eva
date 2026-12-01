@@ -496,59 +496,61 @@
     _analyser = null;
   }
 
-  /* ── Prompt système enrichi (Cerveau Évolutif + CloudWorks + Connecteurs + Règles Live) ── */
+  function _getLiveClockInfo() {
+    var now = new Date();
+    var offMin = -now.getTimezoneOffset();
+    var sign = offMin >= 0 ? '+' : '-';
+    var absMin = Math.abs(offMin);
+    var oh = Math.floor(absMin / 60);
+    var om = absMin % 60;
+    var offsetStr = 'UTC' + sign + oh + (om ? (':' + String(om).padStart(2, '0')) : '');
+    var tz = 'Europe/Paris';
+    try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || tz; } catch(_) {}
+    var isoDate = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0');
+    return {
+      isoDate: isoDate,
+      frDate: now.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }),
+      hhmm: String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0'),
+      timeZone: tz,
+      offsetStr: offsetStr
+    };
+  }
+
+  /* ── Prompt système allégé & discipliné pour Gemini Live ── */
   function _buildLiveEvaSystemPrompt() {
     var S = w.S || {};
     var p = S.profile || {};
     var nick = (p.nickname || p.displayName || '').split(' ')[0] || '';
-    var now = new Date();
-    var parts = [
-      'Tu es E.V.A (Evolutionary Virtual Assistant), créée par Enzo (Astral Technologie).',
-      'Tu ES EVA. Tu ne dis jamais que tu es Gemini, un modèle Google ou ChatGPT.',
-      nick ? ('Tu parles en direct en mode vocal avec ' + nick + '.') : 'Tu parles en direct en mode vocal avec ton utilisateur.',
-      p.bio ? ('Contexte personnel : ' + p.bio) : '',
-      'Date : ' + now.toLocaleDateString('fr-FR', { weekday:'long', day:'numeric', month:'long', year:'numeric' }) +
-      ' · Heure : ' + now.getHours().toString().padStart(2,'0') + ':' + now.getMinutes().toString().padStart(2,'0') + '.'
-    ];
-
-    // Mémoire Évolutive (Cerveau)
-    if (S.adaptationEnabled !== false && S.evaMemory && Array.isArray(S.evaMemory.nodes) && S.evaMemory.nodes.length) {
-      var nodeMap = {};
-      var memTxt = 'MÉMOIRE ÉVOLUTIVE (CERVEAU) :\nEntités :\n';
-      S.evaMemory.nodes.slice(0, 60).forEach(function(n) {
-        var lbl = (n.id === 'utilisateur' ? 'Utilisateur' : (n.label || n.id));
-        nodeMap[n.id] = lbl;
-        memTxt += '- [' + lbl + ']' + (n.details ? ' : ' + n.details : '') + '\n';
-      });
-      if (Array.isArray(S.evaMemory.links) && S.evaMemory.links.length) {
-        memTxt += 'Relations :\n';
-        S.evaMemory.links.slice(0, 60).forEach(function(l) {
-          memTxt += '[' + (nodeMap[l.source] || l.source) + '] -> ' + (l.label || 'lié à') + ' -> [' + (nodeMap[l.target] || l.target) + ']\n';
-        });
-      }
-      parts.push(memTxt);
-    }
-
-    // CloudWorks PC
-    if (Array.isArray(S.cwDevices) && S.cwDevices.length) {
-      var cwTxt = 'APPAREILS CLOUDWORKS :\n' + S.cwDevices.map(function(d) {
-        return '- ' + (d.deviceName || d.id) + ' (' + (d.online ? 'EN LIGNE' : 'hors ligne') + ')';
-      }).join('\n');
-      parts.push(cwTxt);
-    }
-
-    if (w.EVAConnectors && typeof w.EVAConnectors.buildSystemPromptAddendum === 'function') {
+    var clk = _getLiveClockInfo();
+    var enabledSvcs = [];
+    if (w.EVAConnectors && typeof w.EVAConnectors.loadState === 'function') {
       try {
-        var ca = w.EVAConnectors.buildSystemPromptAddendum();
-        if (ca) parts.push(ca.trim());
+        var st = w.EVAConnectors.loadState();
+        if (st.calendar && st.calendar.mode !== 'off') enabledSvcs.push('Google Agenda');
+        if (st.gmail && st.gmail.mode !== 'off') enabledSvcs.push('Gmail');
+        if (st.gdrive && st.gdrive.mode !== 'off') enabledSvcs.push('Google Drive');
       } catch(_) {}
     }
+    if (Array.isArray(S.cwDevices) && S.cwDevices.some(function(d) { return d && d.online; })) {
+      enabledSvcs.push('PC CloudWorks en ligne');
+    }
+
+    var parts = [
+      'Tu es E.V.A (Evolutionary Virtual Assistant), créée par Enzo (Astral Technologie). Tu es EVA, jamais Gemini ou une autre IA.',
+      nick ? ('Tu échanges à l\'oral en direct avec ' + nick + '.') : 'Tu échanges à l\'oral en direct avec ton utilisateur.',
+      p.bio ? ('Note profil : ' + String(p.bio).slice(0, 180)) : '',
+      'Horloge locale utilisateur au démarrage : ' + clk.frDate + ', ' + clk.hhmm + ' (date ISO : ' + clk.isoDate + ', fuseau : ' + clk.timeZone + ' ' + clk.offsetStr + ').',
+      enabledSvcs.length ? ('Services connectés disponibles sur demande : ' + enabledSvcs.join(', ') + '.') : ''
+    ];
 
     parts.push(
-      '[RÈGLES DU MODE LIVE]\n' +
-      '- Tu disposes d\'outils natifs (execute_pc_task, search_memory, remember_fact, create_note, create_calendar_event, query_workspace, search_web). Utilise-les dès que l\'utilisateur demande une action PC (CloudWorks), une note, un événement agenda, un email, un fichier Drive, une recherche web, ou pour consulter/mémoriser dans ton cerveau.\n' +
-      '- Si l\'utilisateur active sa caméra, observe attentivement les images transmises en temps réel.\n' +
-      '- Réponds en français naturel, chaleureux et fluide (1 à 4 phrases orales, zéro markdown, zéro astérisque, zéro balise).'
+      '[RÈGLES STRICTES DU MODE LIVE]\n' +
+      '1. RÉPONDS UNIQUEMENT À CE QUE L\'UTILISATEUR DEMANDE : ne mentionne JAMAIS spontanément ses souvenirs, fichiers PDF, e-mails, rendez-vous ou la météo s\'il ne t\'en parle pas.\n' +
+      '2. OUTILS À LA DEMANDE EXCLUSIVEMENT : n\'appelle un outil (search_memory, query_workspace, create_note, create_calendar_event, execute_pc_task, search_web, remember_fact) QUE si l\'utilisateur le demande explicitement.\n' +
+      '3. HEURE & DATE EXACTES : si l\'utilisateur te demande l\'heure, la date ou conteste l\'heure, appelle OBLIGATOIREMENT l\'outil get_current_datetime pour lire l\'heure locale exacte (' + clk.timeZone + ').\n' +
+      '4. CAMÉRA : tu n\'as AUCUN pouvoir ni bouton pour activer ou couper la caméra. Ne propose JAMAIS d\'allumer ou d\'éteindre la caméra ; commente simplement ce que tu vois uniquement si l\'utilisateur le demande.\n' +
+      '5. BRUIT / AUDIO FLOU : si le micro capte un bruit ambiant ou une phrase inaudible/incomplète, demande poliment de répéter sans inventer ni lancer d\'outil.\n' +
+      '6. STYLE ORAL : 1 à 3 phrases naturelles en français clair, zéro markdown, zéro astérisque.'
     );
     return parts.filter(Boolean).join('\n\n');
   }
@@ -556,6 +558,11 @@
   /* ── Déclaration des outils natifs pour Gemini Live BidiGenerateContent ── */
   var _LIVE_TOOLS = [{
     functionDeclarations: [
+      {
+        name: 'get_current_datetime',
+        description: 'Retourne la date locale actuelle, l\'heure exacte HH:MM et le fuseau horaire réel de l\'utilisateur. À appeler dès qu\'on demande l\'heure ou la date.',
+        parameters: { type: 'OBJECT', properties: {} }
+      },
       {
         name: 'execute_pc_task',
         description: 'Exécute une tâche ou commande sur le PC connecté via CloudWorks (ouvrir application, lancer un site, créer/modifier des fichiers, prendre une capture d\'écran, automatiser).',
@@ -648,6 +655,17 @@
     var args = (call && call.args) || {};
     var S = w.S || {};
     try {
+      if (name === 'get_current_datetime') {
+        var clkNow = _getLiveClockInfo();
+        return {
+          ok: true,
+          localDate: clkNow.frDate,
+          localTime: clkNow.hhmm,
+          isoDate: clkNow.isoDate,
+          timeZone: clkNow.timeZone,
+          utcOffset: clkNow.offsetStr
+        };
+      }
       if (name === 'execute_pc_task') {
         var dev = null;
         var devices = Array.isArray(S.cwDevices) ? S.cwDevices : [];
@@ -735,7 +753,7 @@
         if (w.db && S.user) {
           await w.db.collection('users').doc(S.user.uid).collection('events').add({
             title: args.title || 'Événement',
-            date: args.date || new Date().toISOString().slice(0, 10),
+            date: args.date || _getLiveClockInfo().isoDate,
             time: args.time || '',
             description: 'Ajouté en Mode Live',
             createdAt: typeof w.timestamp === 'function' ? w.timestamp() : Date.now()

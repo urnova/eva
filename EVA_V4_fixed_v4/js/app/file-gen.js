@@ -528,7 +528,7 @@ async function executeEvaAction(action) {
       setEvaStatus('📅 AGENDA...', 'action');
       await db.collection('users').doc(uid).collection('events').add({
         title: action.title || 'Événement EVA',
-        date: action.date || new Date().toISOString().slice(0,10),
+        date: action.date || (window.evaLocalDateStr ? window.evaLocalDateStr() : (new Date().getFullYear() + '-' + String(new Date().getMonth() + 1).padStart(2, '0') + '-' + String(new Date().getDate()).padStart(2, '0'))),
         time: action.time || '',
         description: action.description || '',
         createdAt: window.timestamp()
