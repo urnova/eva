@@ -41,8 +41,10 @@ var _audioStream = null;
 var _audioCtx = null;
 var _scriptNode = null;
 var _recognizer = null;
+var _boostBuf = null;
 var _isStarting = false;
 var _ipcWhisperUnsub = null;
+var _ipcReadyUnsub = null;
 var _usingWhisperGPU = false;
 
 // Fallback Web Speech (utilisé seulement si Vosk est indisponible dans un navigateur standard)
@@ -129,27 +131,43 @@ async function _isBackground() {
 /* ══════════════════════════════════════════════════════════
    ANALYSE DU TEXTE & DÉTECTION DU MOT-CLÉ
    ══════════════════════════════════════════════════════════ */
+var _WAKE_PHONETIC_RE = /(?:^|[\s,;.!?:'"«»()])(?:(?:hey|ok|okay|oh|eh|hé|he|dis|dites|salut|bonjour|bonsoir|all[oô]|coucou)\s+)?(?:[eéèê]va|eva|e\.?\s*v\.?\s*a\.?|évas|evas|ivas?|et\s+vas?|est\s+vas?|eh\s+vas?|h[eé]\s+vas?|ais\s+vas?)(?=$|[\s,;.!?:'"«»()])/i;
+
+function _findWakeMatch(transcript) {
+  if (!transcript) return null;
+  var t = String(transcript);
+  var m = _WAKE_PHONETIC_RE.exec(t);
+  if (m) {
+    var raw = m[0];
+    var lead = raw.match(/^[\s,;.!?:'"«»()]+/);
+    var start = m.index + (lead ? lead[0].length : 0);
+    var end = m.index + raw.length;
+    return { index: start, length: end - start };
+  }
+  var lower = t.toLowerCase();
+  var best = null;
+  for (var i = 0; i < wakeWords.length; i++) {
+    var w = wakeWords[i].replace(/^[\s,;.!?]+|[\s,;.!?]+$/g, '');
+    if (!w) continue;
+    var esc = w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    var re = new RegExp('(?:^|[\\s,;.!?:\'"«»()])(' + esc + ')(?=$|[\\s,;.!?:\'"«»()])', 'i');
+    var wm = re.exec(lower);
+    if (wm && (!best || wm[1].length > best.length)) {
+      var l2 = wm[0].match(/^[\s,;.!?:'"«»()]+/);
+      best = { index: wm.index + (l2 ? l2[0].length : 0), length: wm[1].length };
+    }
+  }
+  return best;
+}
+
 function hasWakeWord(transcript) {
-  if (!transcript) return false;
-  var t = transcript.toLowerCase().trim();
-  return wakeWords.some(function(w) {
-    return t === w || t.startsWith(w + ' ') || t.includes(' ' + w + ' ') || t.endsWith(' ' + w) || t.includes(w);
-  });
+  return !!_findWakeMatch(transcript);
 }
 
 function extractCommand(transcript) {
-  if (!transcript) return null;
-  var t = transcript.toLowerCase();
-  var best = -1, bestLen = 0;
-  for (var i = 0; i < wakeWords.length; i++) {
-    var idx = t.indexOf(wakeWords[i]);
-    if (idx !== -1 && wakeWords[i].length > bestLen) {
-      best = idx;
-      bestLen = wakeWords[i].length;
-    }
-  }
-  if (best === -1) return null;
-  var after = transcript.substring(best + bestLen).replace(/^[\s,\.!?]+/, '').trim();
+  var match = _findWakeMatch(transcript);
+  if (!match) return null;
+  var after = String(transcript).substring(match.index + match.length).replace(/^[\s,;.!?:\-]+/, '').trim();
   return after || null;
 }
 
@@ -290,11 +308,13 @@ function _handleTranscript(text, isFinal) {
 
   var lower = text.toLowerCase().trim();
 
-  // Vérifier si le segment ne contient STRICTEMENT rien d'autre qu'un wake-word (ex: "éva", "eva")
+  // Vérifier si le segment ne contient STRICTEMENT rien d'autre qu'un wake-word (ex: "éva", "eva", "hey eva", "et va")
   function _isOnlyWakeWord(str) {
     if (!str) return true;
     var s = str.toLowerCase().trim().replace(/^[\s,\.!?]+|[\s,\.!?]+$/g, '');
-    return wakeWords.some(function(w) { return s === w; });
+    if (!s) return true;
+    if (hasWakeWord(s) && !extractCommand(s)) return true;
+    return wakeWords.some(function(w) { return s === w.replace(/^[\s,\.!?]+|[\s,\.!?]+$/g, ''); });
   }
 
   if (state === 'idle') {
@@ -428,7 +448,8 @@ async function _startVoskRecognizer() {
 
     var source = _audioCtx.createMediaStreamSource(_audioStream);
     _scriptNode = _audioCtx.createScriptProcessor(4096, 1, 1);
-    var _wwNoise = 0.004;
+    _boostBuf = null;
+    var _wwNoise = 0.0015;
     var _wwHang = 0;
     _scriptNode.onaudioprocess = function(ev) {
       if (!isActive || !_recognizer) return;
@@ -439,17 +460,36 @@ async function _startVoskRecognizer() {
       try {
         var ch = ev.inputBuffer.getChannelData(0);
         var sum = 0;
-        for (var k = 0; k < ch.length; k++) sum += ch[k] * ch[k];
+        var peak = 0;
+        for (var k = 0; k < ch.length; k++) {
+          var s = ch[k];
+          var a = s < 0 ? -s : s;
+          if (a > peak) peak = a;
+          sum += s * s;
+        }
         var rms = Math.sqrt(sum / (ch.length || 1));
-        var thr = Math.max(0.014, _wwNoise * 3.2);
-        if (rms > thr) {
-          _wwHang = 3;
+        var thr = Math.max(0.0028, _wwNoise * 2.2);
+        if (rms > thr || peak > 0.012) {
+          _wwHang = 5;
         } else {
-          _wwNoise = Math.min(0.04, Math.max(0.001, _wwNoise * 0.98 + rms * 0.02));
+          _wwNoise = Math.min(0.025, Math.max(0.0005, _wwNoise * 0.98 + rms * 0.02));
           if (_wwHang > 0) _wwHang--;
           else return;
         }
-        _recognizer.acceptWaveform(ev.inputBuffer);
+        if (peak > 0.0008 && peak < 0.35 && _audioCtx) {
+          var gain = Math.min(8.0, 0.35 / peak);
+          if (!_boostBuf || _boostBuf.length !== ch.length || _boostBuf.sampleRate !== ev.inputBuffer.sampleRate) {
+            _boostBuf = _audioCtx.createBuffer(1, ch.length, ev.inputBuffer.sampleRate);
+          }
+          var dst = _boostBuf.getChannelData(0);
+          for (var j = 0; j < ch.length; j++) {
+            var v = ch[j] * gain;
+            dst[j] = v > 0.92 ? 0.92 : (v < -0.92 ? -0.92 : v);
+          }
+          _recognizer.acceptWaveform(_boostBuf);
+        } else {
+          _recognizer.acceptWaveform(ev.inputBuffer);
+        }
       } catch(e) {}
     };
 
@@ -519,67 +559,13 @@ function _startWebFallback() {
 /* ══════════════════════════════════════════════════════════
    CONTRÔLE MARCHE / ARRÊT
    ══════════════════════════════════════════════════════════ */
-async function start() {
-  if (isActive || _isStarting) return;
-  _isStarting = true;
-  isActive = true;
-  state = 'idle';
-  currentUtterance = '';
-  if (_audioCtx && _audioCtx.state === 'suspended') {
-    try { await _audioCtx.resume(); } catch(e) {}
-  }
-
-  try {
-    if (window.eva && window.eva.stt && typeof window.eva.stt.start === 'function') {
-      try {
-        var stRes = await window.eva.stt.start();
-        if (stRes && stRes.success && stRes.engine === 'whisper-gpu') {
-          _usingWhisperGPU = true;
-          if (_ipcWhisperUnsub) { try { _ipcWhisperUnsub(); } catch(_) {} _ipcWhisperUnsub = null; }
-          _ipcWhisperUnsub = window.eva.stt.onResult(function(ev) {
-            if (!isActive || !ev || !ev.text) return;
-            _handleTranscript(ev.text, !!ev.isFinal);
-          });
-          console.log('[WakeWord] Faster-Whisper GPU actif ✓');
-          return;
-        }
-      } catch(we) {
-        console.warn('[WakeWord] Whisper GPU indisponible, repli Vosk:', we);
-      }
-    }
-    var voskOk = await _startVoskRecognizer();
-    if (!voskOk) {
-      _startWebFallback();
-    }
-  } finally {
-    _isStarting = false;
-  }
-}
-
-function stop() {
-  isActive = false;
-  state = 'idle';
-  currentUtterance = '';
-
-  if (_ipcWhisperUnsub) {
-    try { _ipcWhisperUnsub(); } catch(e) {}
-    _ipcWhisperUnsub = null;
-  }
-  if (_usingWhisperGPU) {
-    _usingWhisperGPU = false;
-    if (window.eva && window.eva.stt && typeof window.eva.stt.stop === 'function') {
-      try { window.eva.stt.stop(); } catch(e) {}
-    }
-  }
-
-  if (triggerTimer) { clearTimeout(triggerTimer); triggerTimer = null; }
+function _stopVoskAndWeb() {
   if (_webRestartTimer) { clearTimeout(_webRestartTimer); _webRestartTimer = null; }
-
-  // Arrêt Audio & Vosk
   if (_scriptNode) {
     try { _scriptNode.disconnect(); } catch(e) {}
     _scriptNode = null;
   }
+  _boostBuf = null;
   if (_audioCtx) {
     try { _audioCtx.close(); } catch(e) {}
     _audioCtx = null;
@@ -594,12 +580,107 @@ function stop() {
     } catch(e) {}
     _audioStream = null;
   }
-
-  // Arrêt Web Speech
   if (_webRecognition) {
     try { _webRecognition.stop(); } catch(e) {}
     _webRecognition = null;
   }
+}
+
+function _activateWhisperListener() {
+  if (!isActive || !(window.eva && window.eva.stt)) return;
+  if (_usingWhisperGPU && _ipcWhisperUnsub) return;
+  _stopVoskAndWeb();
+  _usingWhisperGPU = true;
+  if (_ipcWhisperUnsub) { try { _ipcWhisperUnsub(); } catch(_) {} _ipcWhisperUnsub = null; }
+  _ipcWhisperUnsub = window.eva.stt.onResult(function(ev) {
+    if (!isActive || !ev || !ev.text) return;
+    _handleTranscript(ev.text, !!ev.isFinal);
+  });
+  console.log('[WakeWord] Faster-Whisper GPU actif ✓');
+}
+
+async function start() {
+  if (isActive || _isStarting) return;
+  _isStarting = true;
+  isActive = true;
+  state = 'idle';
+  currentUtterance = '';
+  if (_audioCtx && _audioCtx.state === 'suspended') {
+    try { await _audioCtx.resume(); } catch(e) {}
+  }
+
+  try {
+    if (window.eva && window.eva.stt && typeof window.eva.stt.start === 'function') {
+      if (_ipcReadyUnsub) { try { _ipcReadyUnsub(); } catch(_) {} _ipcReadyUnsub = null; }
+      if (typeof window.eva.stt.onReady === 'function') {
+        _ipcReadyUnsub = window.eva.stt.onReady(function(info) {
+          if (isActive && info && info.engine === 'whisper-gpu' && !_usingWhisperGPU) {
+            console.log('[WakeWord] Faster-Whisper prêt en arrière-plan -> bascule GPU ✓');
+            _activateWhisperListener();
+          }
+        });
+      }
+
+      try {
+        var startPromise = window.eva.stt.start().catch(function(err) {
+          return { success: false, error: err && err.message ? err.message : 'STT_START_ERR' };
+        });
+        // Si Whisper met plus de 2.5s à booter (ex: chargement modèle/CUDA), démarrer Vosk tout de suite sans bloquer
+        startPromise.then(function(lateRes) {
+          if (isActive && !_usingWhisperGPU && lateRes && lateRes.success && lateRes.engine === 'whisper-gpu') {
+            _activateWhisperListener();
+          }
+        });
+        var fastRace = await Promise.race([
+          startPromise,
+          new Promise(function(resolve) {
+            setTimeout(function() { resolve({ timeout: true }); }, 2500);
+          })
+        ]);
+        if (fastRace && fastRace.success && fastRace.engine === 'whisper-gpu') {
+          _activateWhisperListener();
+          return;
+        }
+        if (fastRace && fastRace.timeout) {
+          console.log('[WakeWord] Whisper en cours de démarrage (>2.5s) -> activation Vosk immédiate');
+        }
+      } catch(we) {
+        console.warn('[WakeWord] Whisper GPU indisponible, repli Vosk:', we);
+      }
+    }
+    if (!isActive || _usingWhisperGPU) return;
+    var voskOk = await _startVoskRecognizer();
+    if (!voskOk && isActive && !_usingWhisperGPU) {
+      _startWebFallback();
+    }
+  } finally {
+    _isStarting = false;
+  }
+}
+
+function stop() {
+  isActive = false;
+  state = 'idle';
+  currentUtterance = '';
+
+  if (_ipcReadyUnsub) {
+    try { _ipcReadyUnsub(); } catch(e) {}
+    _ipcReadyUnsub = null;
+  }
+  if (_ipcWhisperUnsub) {
+    try { _ipcWhisperUnsub(); } catch(e) {}
+    _ipcWhisperUnsub = null;
+  }
+  if (_usingWhisperGPU) {
+    _usingWhisperGPU = false;
+    if (window.eva && window.eva.stt && typeof window.eva.stt.stop === 'function') {
+      try { window.eva.stt.stop(); } catch(e) {}
+    }
+  }
+
+  if (triggerTimer) { clearTimeout(triggerTimer); triggerTimer = null; }
+  if (_silenceTimer) { clearTimeout(_silenceTimer); _silenceTimer = null; }
+  _stopVoskAndWeb();
 
   if (window.setEvaStatusHeader) window.setEvaStatusHeader(null);
   console.log('[WakeWord] Veille vocale arrêtée.');

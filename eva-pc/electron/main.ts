@@ -2120,6 +2120,14 @@ ipcMain.handle('stt:start', async () => {
       try {
         logMain(`[STT] Démarrage du moteur Faster-Whisper GPU (${pythonExe})...`);
         const { spawn: _spawn } = require('child_process');
+        const pythonDir = path.dirname(pythonExe);
+        const extraPaths = [
+          pythonDir,
+          path.join(pythonDir, 'Library', 'bin'),
+          path.join(pythonDir, 'Scripts'),
+          path.join(pythonDir, 'DLLs'),
+        ].filter(Boolean);
+        const mergedPath = [...extraPaths, process.env.PATH || ''].filter(Boolean).join(path.delimiter);
         const hfHome = process.env.HF_HOME || (fs.existsSync('F:\\huggingface_cache') ? 'F:\\huggingface_cache' : path.join(app.getPath('userData'), 'hf_cache'));
         try { fs.mkdirSync(hfHome, { recursive: true }); } catch (_) {}
         _sttReady = false;
@@ -2129,6 +2137,7 @@ ipcMain.handle('stt:start', async () => {
           windowsHide: true,
           env: {
             ...process.env,
+            PATH: mergedPath,
             HF_HOME: hfHome,
             HF_HUB_DISABLE_SYMLINKS_WARNING: '1',
             PYTHONIOENCODING: 'utf-8'
@@ -2137,14 +2146,14 @@ ipcMain.handle('stt:start', async () => {
 
         const startupTimer = setTimeout(() => {
           if (!_sttReady) {
-            logMain('[STT] Timeout démarrage Faster-Whisper (20s), repli navigateur/Vosk');
+            logMain('[STT] Timeout démarrage Faster-Whisper (45s), repli navigateur/Vosk');
             try { _sttProcess?.kill(); } catch (_) {}
             _sttProcess = null;
             _sttReady = false;
             _sttEngine = '';
             done({ success: false, error: 'WHISPER_TIMEOUT' });
           }
-        }, 20000);
+        }, 45000);
 
         let buffer = '';
         _sttProcess.stdout.on('data', (data: Buffer) => {
@@ -2162,6 +2171,13 @@ ipcMain.handle('stt:start', async () => {
                 _sttReady = true;
                 _sttEngine = 'whisper-gpu';
                 logMain(`[STT] Faster-Whisper prêt (${ev.model}, ${ev.device}, ${ev.compute_type})`);
+                if (mainWindow && !mainWindow.isDestroyed()) {
+                  mainWindow.webContents.send('stt:ready', {
+                    engine: 'whisper-gpu',
+                    model: ev.model,
+                    device: ev.device
+                  });
+                }
                 done({ success: true, engine: 'whisper-gpu' });
               } else if (ev.type === 'error') {
                 clearTimeout(startupTimer);
@@ -2191,8 +2207,7 @@ ipcMain.handle('stt:start', async () => {
                 const cmd = ev.command || ev.phrase;
                 const busyOverlay = _lastOverlayState && ['thinking', 'speaking', 'cloudworks', 'working', 'remote', 'approval'].includes(_lastOverlayState.state);
                 if (isForeground && mainWindow) {
-                  mainWindow.focus();
-                  mainWindow.webContents.send('wakeword:command', cmd);
+                  mainWindow.webContents.send('stt:result', { text: ev.phrase || cmd, isFinal: true });
                 } else if (!busyOverlay) {
                   if (overlayWindow && !overlayWindow.isDestroyed()) {
                     overlayWindow.webContents.send('overlay:setState', 'listening', ev.phrase);
@@ -2211,7 +2226,9 @@ ipcMain.handle('stt:start', async () => {
 
         _sttProcess.stderr.on('data', (data: Buffer) => {
           const msg = data.toString('utf8').trim();
-          if (msg && /Error|Traceback|Exception/i.test(msg)) logMain('[STT stderr]:', msg.slice(0, 300));
+          if (msg && (!_sttReady || /Error|Traceback|Exception|CUDA|cuBLAS/i.test(msg))) {
+            logMain('[STT stderr]:', msg.slice(0, 300));
+          }
         });
 
         _sttProcess.on('exit', (code: number) => {

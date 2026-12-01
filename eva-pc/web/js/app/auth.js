@@ -170,7 +170,7 @@ function initAuth() {
     // wake-word.js PC gere le dispatch en premier plan via window.sendVoiceCommand
     if (window.EVAWakeWord) {
       window.EVAWakeWord.init({
-        wakeWords: ['eva', 'u00e9va', 'hey eva', 'e.v.a', 'eh va', 'eva,', 'u00e9va,']
+        wakeWords: ['eva', '\u00e9va', 'hey eva', 'e.v.a', 'eh va', 'et va', 'eva,', '\u00e9va,']
       });
     }
   });

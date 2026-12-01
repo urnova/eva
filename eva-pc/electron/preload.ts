@@ -130,6 +130,11 @@ const evaAPI = {
     start: () => ipcRenderer.invoke('stt:start'),
     stop: () => ipcRenderer.invoke('stt:stop'),
     reset: () => ipcRenderer.invoke('stt:reset'),
+    onReady: (callback: (info: {engine?: string, model?: string, device?: string}) => void) => {
+      const listener = (_: unknown, info: {engine?: string, model?: string, device?: string}) => callback(info);
+      ipcRenderer.on('stt:ready', listener);
+      return () => ipcRenderer.removeListener('stt:ready', listener);
+    },
     onResult: (callback: (result: {text: string, isFinal?: boolean}) => void) => {
       const listener = (_: unknown, result: {text: string, isFinal?: boolean}) => callback(result);
       ipcRenderer.on('stt:result', listener);
@@ -141,6 +146,7 @@ const evaAPI = {
       return () => ipcRenderer.removeListener('stt:stopped', listener);
     },
     offAll: () => {
+      ipcRenderer.removeAllListeners('stt:ready');
       ipcRenderer.removeAllListeners('stt:result');
       ipcRenderer.removeAllListeners('stt:stopped');
     }

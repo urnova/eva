@@ -44,8 +44,8 @@ os.environ['TF_CPP_MIN_LOG_LEVEL'] = '3'
 
 import numpy as np
 
-WAKE_WORDS = ['eva', 'éva', 'hey eva', 'e.v.a', 'eh va', 'eva,', 'éva,']
-INITIAL_PROMPT = None
+WAKE_WORDS = ['hey eva', 'e.v.a', 'éva', 'eva', 'eh va', 'et va', 'est va', 'hé va', 'he va', 'et vas', 'évas', 'iva']
+INITIAL_PROMPT = "E.V.A, Hey Eva, bonjour, ouvre, ferme, Agenda, Mails, Drive, CloudWorks."
 
 HALLUCINATIONS = {
     "merci", "merci.", "merci beaucoup", "merci beaucoup.",
@@ -76,14 +76,10 @@ def detect_hardware():
     vram_gb = 0.0
 
     try:
-        import torch
-        if torch.cuda.is_available() and torch.cuda.device_count() > 0:
-            gpu_name = torch.cuda.get_device_name(0)
-            vram_bytes = torch.cuda.get_device_properties(0).total_memory
-            vram_gb = round(vram_bytes / (1024**3), 1)
-            # Requis : au moins 2.0 Go de VRAM dédiée pour garantir la stabilité avec les autres apps
-            if vram_gb >= 2.0:
-                gpu_available = True
+        import ctranslate2
+        if ctranslate2.get_cuda_device_count() > 0:
+            gpu_available = True
+            gpu_name = "NVIDIA CUDA GPU"
     except Exception:
         pass
 
@@ -104,26 +100,28 @@ def send_json(data):
         sys.stderr.write(f"[Service Error] send_json: {e}\n")
 
 def check_wakeword(text):
-    """Vérifie si le texte contient un mot de réveil et extrait la commande associée."""
+    """Vérifie si le texte contient un mot de réveil (frontières de mots) et extrait la commande."""
     if not text:
         return False, None
+    import re
     lower = text.lower().strip()
-    best_idx = -1
-    best_len = 0
-    matched_word = None
-    for w in WAKE_WORDS:
-        idx = lower.find(w)
-        if idx != -1 and len(w) > best_len:
-            best_idx = idx
-            best_len = len(w)
-            matched_word = w
-    
-    if best_idx != -1:
-        after = lower[best_idx + best_len:].strip()
-        while after and after[0] in ',.?!;: ':
+    pat = re.compile(r'(?:^|[\s,.!?\'"«»()])((?:hey\s+|ok\s+|dis\s+|salut\s+)?(?:e\.?\s*v\.?\s*a\.?|éva|eh\s+vas?|et\s+vas?|est\s+vas?|h[eé]\s+vas?|évas|iva))(?=$|[\s,.!?\'"«»()])', re.IGNORECASE)
+    m = pat.search(lower)
+    if m:
+        after = lower[m.end():].strip()
+        while after and after[0] in ',.?!;:-\'" ':
             after = after[1:].strip()
         return True, after if after else None
     return False, None
+
+def _load_whisper(faster_whisper, cand, device, compute_type, cpu_threads=4):
+    kw = {"device": device, "compute_type": compute_type}
+    if device == "cpu":
+        kw["cpu_threads"] = cpu_threads
+    try:
+        return faster_whisper.WhisperModel(cand, local_files_only=True, **kw)
+    except Exception:
+        return faster_whisper.WhisperModel(cand, local_files_only=False, **kw)
 
 def main():
     set_low_priority()
@@ -137,10 +135,10 @@ def main():
     model = None
 
     if hw["gpu_available"]:
-        for cand in ("small", "tiny"):
+        for cand in ("small", "base", "tiny"):
             try:
-                sys.stderr.write(f"[Whisper] GPU dédié détecté : {hw['gpu_name']} ({hw['vram_gb']} Go VRAM). Chargement '{cand}' CUDA float16...\n")
-                model = faster_whisper.WhisperModel(cand, device="cuda", compute_type="float16")
+                sys.stderr.write(f"[Whisper] GPU CUDA détecté. Chargement '{cand}' CUDA float16...\n")
+                model = _load_whisper(faster_whisper, cand, "cuda", "float16")
                 device = "cuda"
                 compute_type = "float16"
                 model_name = cand
@@ -153,7 +151,7 @@ def main():
             for cand in ("base", "tiny"):
                 try:
                     model_name = cand
-                    model = faster_whisper.WhisperModel(cand, device="cpu", compute_type="int8", cpu_threads=hw["cpu_threads"])
+                    model = _load_whisper(faster_whisper, cand, "cpu", "int8", hw["cpu_threads"])
                     break
                 except Exception as e2:
                     sys.stderr.write(f"[Whisper] Échec CPU '{cand}' ({e2}).\n")
@@ -162,7 +160,7 @@ def main():
             try:
                 sys.stderr.write(f"[Whisper] Mode CPU '{cand}' int8 optimisé ({hw['cpu_threads']} threads)...\n")
                 model_name = cand
-                model = faster_whisper.WhisperModel(cand, device="cpu", compute_type="int8", cpu_threads=hw["cpu_threads"])
+                model = _load_whisper(faster_whisper, cand, "cpu", "int8", hw["cpu_threads"])
                 break
             except Exception as e2:
                 sys.stderr.write(f"[Whisper] Échec CPU '{cand}' ({e2}).\n")
@@ -182,6 +180,7 @@ def main():
 
     SAMPLE_RATE = 16000
     BLOCK_SIZE = 1600
+    input_sr = SAMPLE_RATE
     audio_queue = queue.Queue()
     is_paused = False
     is_running = True
@@ -189,7 +188,13 @@ def main():
 
     def audio_callback(indata, frames, time_info, status):
         if not is_paused and is_running:
-            audio_queue.put(indata.copy())
+            arr = indata.flatten().astype(np.float32, copy=False)
+            if input_sr != SAMPLE_RATE and len(arr) > 0:
+                new_len = max(1, int(round(len(arr) * SAMPLE_RATE / float(input_sr))))
+                x_old = np.linspace(0.0, 1.0, len(arr), endpoint=False)
+                x_new = np.linspace(0.0, 1.0, new_len, endpoint=False)
+                arr = np.interp(x_new, x_old, arr).astype(np.float32)
+            audio_queue.put(arr.copy())
 
     def flush_audio_queue():
         while not audio_queue.empty():
@@ -231,26 +236,38 @@ def main():
     t_stdin.start()
 
     try:
-        stream = sd.InputStream(
-            samplerate=SAMPLE_RATE,
-            channels=1,
-            dtype='float32',
-            blocksize=BLOCK_SIZE,
-            callback=audio_callback
-        )
-        stream.start()
+        try:
+            stream = sd.InputStream(
+                samplerate=SAMPLE_RATE,
+                channels=1,
+                dtype='float32',
+                blocksize=BLOCK_SIZE,
+                callback=audio_callback
+            )
+            stream.start()
+        except Exception:
+            dev_info = sd.query_devices(kind='input')
+            input_sr = int(dev_info.get('default_samplerate') or 48000)
+            stream = sd.InputStream(
+                samplerate=input_sr,
+                channels=1,
+                dtype='float32',
+                blocksize=max(1024, int(input_sr * 0.1)),
+                callback=audio_callback
+            )
+            stream.start()
     except Exception as e:
         send_json({"type": "error", "message": f"Impossible d'ouvrir le micro: {e}"})
         return
 
     pre_speech_blocks = []
-    MAX_PRE_SPEECH = 4
-    MAX_SPEECH_SAMPLES = SAMPLE_RATE * 14
+    MAX_PRE_SPEECH = 6
+    MAX_SPEECH_SAMPLES = SAMPLE_RATE * 16
     speech_blocks = []
     in_speech = False
     silence_blocks_count = 0
     SILENCE_THRESHOLD_BLOCKS = 8
-    NOISE_FLOOR = 0.005
+    NOISE_FLOOR = 0.0012
     peak_rms = 0.0
     speech_started_at = 0.0
     last_interim_time = 0
@@ -304,12 +321,12 @@ def main():
             rms = float(np.sqrt(np.mean(flat**2)))
 
             if not in_speech:
-                NOISE_FLOOR = min(max(0.001, NOISE_FLOOR * 0.99 + rms * 0.01), 0.05)
-                vad_threshold = max(0.018, NOISE_FLOOR * 3.5)
+                NOISE_FLOOR = min(max(0.0006, NOISE_FLOOR * 0.99 + rms * 0.01), 0.025)
+                vad_threshold = max(0.0040, NOISE_FLOOR * 2.4)
             else:
-                if speech_started_at and (time.time() - speech_started_at > 4.0) and rms < max(peak_rms * 0.35, 0.035):
-                    NOISE_FLOOR = min(0.05, max(NOISE_FLOOR, NOISE_FLOOR * 0.96 + rms * 0.04))
-                vad_threshold = max(0.013, NOISE_FLOOR * 2.5)
+                if speech_started_at and (time.time() - speech_started_at > 4.0) and rms < max(peak_rms * 0.30, 0.018):
+                    NOISE_FLOOR = min(0.025, max(NOISE_FLOOR, NOISE_FLOOR * 0.96 + rms * 0.04))
+                vad_threshold = max(0.0028, NOISE_FLOOR * 1.8)
 
             if rms > vad_threshold:
                 silence_blocks_count = 0
@@ -337,8 +354,12 @@ def main():
             )
             if should_finalize:
                 duration_sec = total_samples / SAMPLE_RATE
-                if duration_sec >= 0.45 and peak_rms >= max(0.020, NOISE_FLOOR * 3.5):
+                if duration_sec >= 0.35 and peak_rms >= max(0.0045, NOISE_FLOOR * 2.2):
                     audio_data = np.concatenate(speech_blocks)
+                    peak_abs = float(np.max(np.abs(audio_data))) if len(audio_data) else 0.0
+                    if 0.001 < peak_abs < 0.45:
+                        gain = min(10.0, 0.45 / peak_abs)
+                        audio_data = np.clip(audio_data * gain, -0.95, 0.95).astype(np.float32)
                     try:
                         segments, _ = model.transcribe(
                             audio_data,
@@ -347,7 +368,7 @@ def main():
                             condition_on_previous_text=False,
                             beam_size=2 if device == "cuda" else 1,
                             vad_filter=True,
-                            vad_parameters={"min_silence_duration_ms": 400, "speech_pad_ms": 180}
+                            vad_parameters={"threshold": 0.25, "min_silence_duration_ms": 420, "speech_pad_ms": 240}
                         )
                         final_text = filter_segments(segments, peak_rms)
                         if final_text and not reset_requested and not is_paused:
@@ -373,8 +394,11 @@ def main():
             # Sur CPU : préservé à 100% en n'exécutant l'inférence qu'à la fin de phrase
             if device == "cuda" and in_speech and not reset_requested and not is_paused and (time.time() - last_interim_time > 0.5):
                 last_interim_time = time.time()
-                if total_samples / SAMPLE_RATE >= 0.6 and peak_rms >= max(0.020, NOISE_FLOOR * 3.5):
+                if total_samples / SAMPLE_RATE >= 0.5 and peak_rms >= max(0.0045, NOISE_FLOOR * 2.2):
                     audio_data = np.concatenate(speech_blocks)
+                    peak_abs = float(np.max(np.abs(audio_data))) if len(audio_data) else 0.0
+                    if 0.001 < peak_abs < 0.45:
+                        audio_data = np.clip(audio_data * min(10.0, 0.45 / peak_abs), -0.95, 0.95).astype(np.float32)
                     try:
                         segments, _ = model.transcribe(
                             audio_data,
@@ -383,7 +407,7 @@ def main():
                             condition_on_previous_text=False,
                             beam_size=1,
                             vad_filter=True,
-                            vad_parameters={"min_silence_duration_ms": 400, "speech_pad_ms": 180}
+                            vad_parameters={"threshold": 0.25, "min_silence_duration_ms": 420, "speech_pad_ms": 240}
                         )
                         interim_text = filter_segments(segments, peak_rms)
                         if interim_text and not reset_requested and not is_paused:

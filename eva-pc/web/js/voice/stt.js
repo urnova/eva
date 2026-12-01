@@ -19,12 +19,14 @@ var _dropNextVoskFinal = false;
 
 // IPC Electron Whisper
 var _ipcSttUnsub = null;
+var _ipcSttReadyUnsub = null;
 var _ipcSttActive = false;
 
 // Audio context & stream
 var _mediaStream = null;
 var _audioCtx = null;
 var _scriptProcessor = null;
+var _voskBoostBuf = null;
 
 // MediaRecorder fallback (ex: mobile sans SpeechRecognition + clé Gemini)
 var _mediaRecorder = null;
@@ -159,24 +161,44 @@ async function _startVoskSTT(stream) {
 
     var source = _audioCtx.createMediaStreamSource(stream);
     _scriptProcessor = _audioCtx.createScriptProcessor(4096, 1, 1);
-    var _voskNoise = 0.004;
+    _voskBoostBuf = null;
+    var _voskNoise = 0.0015;
     var _voskHang = 0;
     _scriptProcessor.onaudioprocess = function(event) {
       if (!_isListening || !_voskRecognizer) return;
       try {
         var ch = event.inputBuffer.getChannelData(0);
         var sum = 0;
-        for (var k = 0; k < ch.length; k++) sum += ch[k] * ch[k];
+        var peak = 0;
+        for (var k = 0; k < ch.length; k++) {
+          var s = ch[k];
+          var a = s < 0 ? -s : s;
+          if (a > peak) peak = a;
+          sum += s * s;
+        }
         var rms = Math.sqrt(sum / (ch.length || 1));
-        var thr = Math.max(0.014, _voskNoise * 3.0);
-        if (rms > thr) {
-          _voskHang = 3;
+        var thr = Math.max(0.0028, _voskNoise * 2.2);
+        if (rms > thr || peak > 0.012) {
+          _voskHang = 5;
         } else {
-          _voskNoise = Math.min(0.04, Math.max(0.001, _voskNoise * 0.98 + rms * 0.02));
+          _voskNoise = Math.min(0.025, Math.max(0.0005, _voskNoise * 0.98 + rms * 0.02));
           if (_voskHang > 0) _voskHang--;
           else return;
         }
-        _voskRecognizer.acceptWaveform(event.inputBuffer);
+        if (peak > 0.0008 && peak < 0.35 && _audioCtx) {
+          var gain = Math.min(8.0, 0.35 / peak);
+          if (!_voskBoostBuf || _voskBoostBuf.length !== ch.length || _voskBoostBuf.sampleRate !== event.inputBuffer.sampleRate) {
+            _voskBoostBuf = _audioCtx.createBuffer(1, ch.length, event.inputBuffer.sampleRate);
+          }
+          var dst = _voskBoostBuf.getChannelData(0);
+          for (var j = 0; j < ch.length; j++) {
+            var v = ch[j] * gain;
+            dst[j] = v > 0.92 ? 0.92 : (v < -0.92 ? -0.92 : v);
+          }
+          _voskRecognizer.acceptWaveform(_voskBoostBuf);
+        } else {
+          _voskRecognizer.acceptWaveform(event.inputBuffer);
+        }
       } catch (e) {}
     };
 
@@ -352,6 +374,34 @@ async function _startGeminiRecorderFallback() {
 /* ══════════════════════════════════════════════════════════
    API PUBLIQUE
    ══════════════════════════════════════════════════════════ */
+function _stopTempFallbackForWhisper() {
+  if (_scriptProcessor) { try { _scriptProcessor.disconnect(); } catch (e) {} _scriptProcessor = null; }
+  _voskBoostBuf = null;
+  if (_audioCtx) { try { _audioCtx.close(); } catch (e) {} _audioCtx = null; }
+  if (_voskRecognizer) { try { _voskRecognizer.remove(); } catch (e) {} _voskRecognizer = null; }
+  if (_webRecognition) { try { _webRecognition.stop(); } catch (e) {} _webRecognition = null; }
+  _stopStreamOnly();
+}
+
+function _bindWhisperIpc(myGen) {
+  if (!_isListening || myGen !== _sttGen || !_isElectron()) return;
+  if (_ipcSttActive && _ipcSttUnsub) return;
+  _stopTempFallbackForWhisper();
+  _ipcSttActive = true;
+  if (_ipcSttUnsub) { try { _ipcSttUnsub(); } catch (_) {} _ipcSttUnsub = null; }
+  _ipcSttUnsub = window.eva.stt.onResult(function(result) {
+    if (!_isListening || myGen !== _sttGen || !result || !result.text) return;
+    if (result.isFinal) {
+      _committed += (_committed ? ' ' : '') + result.text.trim();
+      if (_onResultCallback) _onResultCallback(_committed, true);
+    } else {
+      var interim = _committed + (_committed ? ' ' : '') + result.text.trim();
+      if (_onResultCallback) _onResultCallback(interim, false);
+    }
+  });
+  console.log('[STT] Faster-Whisper GPU actif ✓');
+}
+
 async function startListening(onResult, onEnd, opts) {
   if (_isListening) {
     stopListening();
@@ -370,28 +420,42 @@ async function startListening(onResult, onEnd, opts) {
   _shouldKeepListening = true;
 
   try {
-    // 1. Sur Electron PC : privilégier Faster-Whisper GPU si disponible
+    // 1. Sur Electron PC : privilégier Faster-Whisper GPU sans jamais bloquer plus de 2.5s
     if (_isElectron()) {
       try {
         if (window.eva.stt && typeof window.eva.stt.reset === 'function') {
           try { await window.eva.stt.reset(); } catch (_) {}
         }
-        var stRes = await window.eva.stt.start();
-        if (stRes && stRes.success && stRes.engine === 'whisper-gpu') {
-          _ipcSttActive = true;
-          if (_ipcSttUnsub) { try { _ipcSttUnsub(); } catch (_) {} _ipcSttUnsub = null; }
-          _ipcSttUnsub = window.eva.stt.onResult(function(result) {
-            if (!_isListening || myGen !== _sttGen || !result || !result.text) return;
-            if (result.isFinal) {
-              _committed += (_committed ? ' ' : '') + result.text.trim();
-              if (_onResultCallback) _onResultCallback(_committed, true);
-            } else {
-              var interim = _committed + (_committed ? ' ' : '') + result.text.trim();
-              if (_onResultCallback) _onResultCallback(interim, false);
+        if (_ipcSttReadyUnsub) { try { _ipcSttReadyUnsub(); } catch (_) {} _ipcSttReadyUnsub = null; }
+        if (typeof window.eva.stt.onReady === 'function') {
+          _ipcSttReadyUnsub = window.eva.stt.onReady(function(info) {
+            if (_isListening && myGen === _sttGen && info && info.engine === 'whisper-gpu' && !_ipcSttActive) {
+              console.log('[STT] Faster-Whisper prêt en arrière-plan -> bascule GPU ✓');
+              _bindWhisperIpc(myGen);
             }
           });
-          console.log('[STT] Faster-Whisper GPU actif ✓');
+        }
+        var startPromise = window.eva.stt.start().catch(function(err) {
+          return { success: false, error: err && err.message ? err.message : 'STT_START_ERR' };
+        });
+        startPromise.then(function(lateRes) {
+          if (_isListening && myGen === _sttGen && !_ipcSttActive && lateRes && lateRes.success && lateRes.engine === 'whisper-gpu') {
+            _bindWhisperIpc(myGen);
+          }
+        });
+        var fastRace = await Promise.race([
+          startPromise,
+          new Promise(function(resolve) {
+            setTimeout(function() { resolve({ timeout: true }); }, 2500);
+          })
+        ]);
+        if (!_isListening || myGen !== _sttGen) return false;
+        if (fastRace && fastRace.success && fastRace.engine === 'whisper-gpu') {
+          _bindWhisperIpc(myGen);
           return true;
+        }
+        if (fastRace && fastRace.timeout) {
+          console.log('[STT] Whisper en cours de démarrage (>2.5s) -> activation Vosk immédiate');
         }
       } catch (wErr) {
         console.warn('[STT] Whisper GPU indisponible, repli Vosk:', wErr);
@@ -495,6 +559,7 @@ function stopListening() {
 
   // Nettoyage Vosk
   if (_scriptProcessor) { try { _scriptProcessor.disconnect(); } catch (e) {} _scriptProcessor = null; }
+  _voskBoostBuf = null;
   if (_audioCtx) { try { _audioCtx.close(); } catch (e) {} _audioCtx = null; }
   if (_voskRecognizer) { try { _voskRecognizer.remove(); } catch (e) {} _voskRecognizer = null; }
 
@@ -507,6 +572,7 @@ function stopListening() {
   // Nettoyage Electron IPC
   _sttGen++;
   _committed = '';
+  if (_ipcSttReadyUnsub) { try { _ipcSttReadyUnsub(); } catch (e) {} _ipcSttReadyUnsub = null; }
   if (_ipcSttUnsub) { try { _ipcSttUnsub(); } catch (e) {} _ipcSttUnsub = null; }
   if (_ipcSttActive && _isElectron()) {
     _ipcSttActive = false;
