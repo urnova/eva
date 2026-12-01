@@ -1085,6 +1085,9 @@ window._calSwitchAccount = async function(email) {
 };
 
 function _renderCalAccountsStrip(st) {
+  if (window.EVAConnectors && typeof window.EVAConnectors.mountHeaderAvatarSwitcher === 'function') {
+    window.EVAConnectors.mountHeaderAvatarSwitcher('calendar', 'viewCalendar', 'loadEvents()');
+  }
   var bento = document.querySelector('#viewCalendar .cal-bento');
   if (!bento || !bento.parentNode) return;
   var bar = document.getElementById('calAccountsBar');
@@ -1109,12 +1112,7 @@ function _renderCalAccountsStrip(st) {
       '</div>';
     return;
   }
-  if (window.EVAConnectors && typeof window.EVAConnectors.renderAccountsStripHtml === 'function') {
-    var strip = window.EVAConnectors.renderAccountsStripHtml('calendar', 'loadEvents()');
-    bar.innerHTML = strip ? ('<div style="margin-bottom:14px;">' + strip + '</div>') : '';
-  } else {
-    bar.innerHTML = '';
-  }
+  bar.innerHTML = '';
 }
 
 async function loadEvents() {

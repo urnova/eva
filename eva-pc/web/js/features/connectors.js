@@ -419,6 +419,8 @@
     var map = (st.enabledAccounts && st.enabledAccounts[section]) || {};
     var seenEmails = {};
     var combined = [];
+    var userPhoto = (w.S && w.S.user && w.S.user.photoURL) || '';
+    var userMailLow = String((w.S && w.S.user && w.S.user.email) || '').toLowerCase();
     _serverAccounts.forEach(function(acc) {
       var emailKey = String(acc.email || '').toLowerCase();
       seenEmails[emailKey] = true;
@@ -427,6 +429,8 @@
       combined.push({
         accountId: acc.id,
         email: acc.email,
+        displayName: acc.displayName || '',
+        picture: acc.picture || (emailKey && emailKey === userMailLow ? userPhoto : ''),
         isPrimary: !!acc.isPrimary,
         enabled: map[emailKey] !== false,
         status: stStatus,
@@ -479,35 +483,220 @@
     else if (section === 'gdrive' && w.EVADrive && w.EVADrive.load) w.EVADrive.load();
   }
 
-  function renderAccountsStripHtml(section, reloadExpr) {
+  function _avatarColor(seed) {
+    var palette = ['#0ea5e9', '#8b5cf6', '#10b981', '#f59e0b', '#ec4899', '#6366f1'];
+    var s = String(seed || 'eva');
+    var h = 0;
+    for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
+    return palette[h % palette.length];
+  }
+
+  function _avatarCircleHtml(acc, cls) {
+    var label = (acc && (acc.displayName || acc.name || acc.email)) || 'G';
+    var ini = String(label).trim().charAt(0).toUpperCase() || 'G';
+    var bg = _avatarColor(acc && acc.email ? acc.email : label);
+    var pic = (acc && acc.picture) ? String(acc.picture) : '';
+    var dot = acc && typeof acc.valid === 'boolean'
+      ? '<span class="gws-ava-badge ' + (acc.valid ? 'ok' : 'exp') + '"></span>'
+      : '';
+    var inner = pic
+      ? '<img src="' + _esc(pic) + '" alt="' + _esc(ini) + '" referrerpolicy="no-referrer" onerror="this.style.display=\'none\';this.nextElementSibling.style.display=\'inline\';"><span style="display:none;">' + _esc(ini) + '</span>'
+      : '<span>' + _esc(ini) + '</span>';
+    return '<span class="gws-ava-circle ' + (cls || '') + '" style="background:' + bg + ';">' + inner + dot + '</span>';
+  }
+
+  function renderAccountAvatarSwitcherHtml(section, reloadExpr) {
     var items = getAllAccountsForSection(section);
     var svcFlag = section === 'calendar' ? 'calendar' : (section === 'gdrive' ? 'gdrive' : 'gmail');
-    if (!items.length) return '';
-    var pills = items.map(function(it) {
+    var st = loadState();
+    var activeMailLow = String(st.activeGoogleEmail || '').toLowerCase();
+    var lead = items.find(function(a) { return String(a.email || '').toLowerCase() === activeMailLow; }) ||
+               items.find(function(a) { return a.isPrimary; }) ||
+               items[0] || null;
+    if (!lead) {
+      return '<button type="button" class="btn btn-secondary" style="font-size:0.78em;padding:6px 12px;" onclick="EVAConnectors.connectGoogleWorkspace({isPrimary:true,forceConsent:true}).then(function(ok){if(ok){' + reloadExpr + ';}})">Connecter Google</button>';
+    }
+    var extraCount = items.length > 1 ? ('<span class="gws-ava-more">+' + (items.length - 1) + '</span>') : '';
+    var rowsHtml = items.map(function(it) {
       var safeEmail = _esc(it.email);
       var jsEmail = safeEmail.replace(/'/g, "\\'");
       var jsAccId = _esc(it.accountId || '').replace(/'/g, "\\'");
-      var dotTitle = it.valid ? 'Connecté (renouvellement automatique)' : (it.legacyOnly ? 'Mise à jour requise' : 'Reconnexion requise');
-      var actionBtn = '';
-      if (it.reauthRequired || !it.valid) {
-        actionBtn = '<button type="button" class="gws-acc-refresh" style="font-size:0.78em;padding:2px 8px;width:auto;" title="Reconnecter ce compte Google" onclick="EVAConnectors.connectGoogleWorkspace({accountId:\'' + jsAccId + '\',loginHint:\'' + jsEmail + '\',isPrimary:' + (!!it.isPrimary) + ',secondary:' + (!it.isPrimary) + ',forceConsent:true}).then(function(ok){if(ok){' + reloadExpr + ';}})">Reconnecter</button>';
-      }
-      return '<div class="gws-acc-pill' + (it.enabled ? ' enabled' : ' disabled') + (it.isPrimary ? ' primary' : '') + '">' +
-        '<span class="gws-acc-dot ' + (it.valid ? 'ok' : 'exp') + '" title="' + dotTitle + '"></span>' +
-        '<span class="gws-acc-email" title="' + safeEmail + '">' + safeEmail + '</span>' +
-        (it.isPrimary ? '<span class="gws-acc-prio">Principal</span>' : '') +
-        actionBtn +
-        '<label class="eva-switch gws-acc-sw" title="' + (it.enabled ? 'Désactiver pour cette section' : 'Activer pour cette section') + '">' +
+      var isCurrent = String(it.email || '').toLowerCase() === String(lead.email || '').toLowerCase();
+      var stLbl = it.valid ? 'Connecté · auto' : (it.legacyOnly ? 'Mise à jour requise' : 'Reconnexion requise');
+      var reauthBtn = (it.reauthRequired || !it.valid)
+        ? '<button type="button" class="btn btn-primary" style="font-size:0.7em;padding:3px 8px;" onclick="event.stopPropagation();EVAConnectors.connectGoogleWorkspace({accountId:\'' + jsAccId + '\',loginHint:\'' + jsEmail + '\',isPrimary:' + (!!it.isPrimary) + ',secondary:' + (!it.isPrimary) + ',forceConsent:true}).then(function(ok){if(ok){' + reloadExpr + ';}})">Reconnecter</button>'
+        : '';
+      var prioBtn = (it.serverMigrated && !it.isPrimary && it.valid)
+        ? '<button type="button" class="btn btn-secondary" style="font-size:0.68em;padding:2px 7px;" onclick="event.stopPropagation();EVAConnectors.uiSetPrimaryGoogle(\'' + jsAccId + '\').then(function(){' + reloadExpr + ';})">Définir principal</button>'
+        : '';
+      var useBtn = (!isCurrent && it.valid)
+        ? '<button type="button" class="btn btn-secondary" style="font-size:0.68em;padding:2px 7px;" onclick="event.stopPropagation();EVAConnectors.setActiveGoogleAccount(\'' + jsEmail + '\').then(function(){' + reloadExpr + ';})">Actif</button>'
+        : '';
+      return '<div class="gws-avatar-item' + (it.isPrimary ? ' is-primary' : '') + '">' +
+        _avatarCircleHtml(it, 'sm') +
+        '<div class="gws-avatar-info">' +
+          '<div class="gws-avatar-name">' + _esc(it.displayName || it.email) + '</div>' +
+          (it.displayName ? '<div class="gws-avatar-email" title="' + safeEmail + '">' + safeEmail + '</div>' : '<div class="gws-avatar-email">' + _esc(stLbl) + '</div>') +
+          '<div class="gws-avatar-tags">' +
+            (it.isPrimary ? '<span class="gws-acc-prio">Principal</span>' : '') +
+            useBtn + prioBtn + reauthBtn +
+          '</div>' +
+        '</div>' +
+        '<label class="eva-switch gws-acc-sw" title="' + (it.enabled ? 'Désactiver pour cette section' : 'Activer pour cette section') + '" onclick="event.stopPropagation()">' +
           '<input type="checkbox"' + (it.enabled ? ' checked' : '') + ' onchange="EVAConnectors.toggleAccountInSection(\'' + svcFlag + '\',\'' + jsEmail + '\',this.checked)">' +
           '<span class="eva-slider"></span>' +
         '</label>' +
       '</div>';
     }).join('');
-    return '<div class="gws-accounts-strip">' +
-      '<span class="gws-strip-lbl">Comptes :</span>' +
-      pills +
-      '<button type="button" class="gws-acc-add" onclick="EVAConnectors.connectGoogleWorkspace({secondary:true,forceConsent:true}).then(function(ok){if(ok){' + reloadExpr + ';}})">+ Compte</button>' +
+
+    return '<div class="gws-avatar-wrap" id="gwsSwitcherWrap_' + section + '">' +
+      '<button type="button" class="gws-avatar-btn" title="Comptes Google (' + _esc(lead.email) + ')" onclick="event.stopPropagation();EVAConnectors.toggleAvatarMenu(\'' + section + '\')">' +
+        _avatarCircleHtml(lead, '') +
+        extraCount +
+        '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>' +
+      '</button>' +
+      '<div class="gws-avatar-menu" onclick="event.stopPropagation()">' +
+        '<div class="gws-avatar-menu-head">Comptes Google Workspace</div>' +
+        rowsHtml +
+        '<div class="gws-avatar-menu-foot">' +
+          '<button type="button" class="btn btn-secondary" style="flex:1;font-size:0.73em;padding:6px 10px;" onclick="EVAConnectors.connectGoogleWorkspace({secondary:true,forceConsent:true}).then(function(ok){if(ok){' + reloadExpr + ';}})">+ Ajouter un compte</button>' +
+          '<button type="button" class="btn btn-secondary" style="font-size:0.73em;padding:6px 10px;" onclick="if(window.openSettings)openSettings(\'connectors\')">Paramètres</button>' +
+        '</div>' +
+      '</div>' +
     '</div>';
+  }
+
+  function mountHeaderAvatarSwitcher(section, viewId, reloadExpr) {
+    try {
+      var view = document.getElementById(viewId);
+      if (!view) return;
+      var actionsBar = view.querySelector('.view-header > div:last-child');
+      if (!actionsBar) return;
+      var mountId = 'gwsAvatarMount_' + section;
+      var mount = document.getElementById(mountId);
+      if (!mount) {
+        mount = document.createElement('span');
+        mount.id = mountId;
+        mount.style.display = 'inline-flex';
+        actionsBar.appendChild(mount);
+      }
+      var st = loadState();
+      var svcMode = (st[section] && st[section].mode) || 'native';
+      if (svcMode !== 'native') {
+        mount.innerHTML = '';
+        return;
+      }
+      mount.innerHTML = renderAccountAvatarSwitcherHtml(section, reloadExpr);
+    } catch (_) {}
+  }
+
+  function toggleAvatarMenu(section) {
+    var wrap = document.getElementById('gwsSwitcherWrap_' + section);
+    if (!wrap) return;
+    var wasOpen = wrap.classList.contains('open');
+    document.querySelectorAll('.gws-avatar-wrap.open').forEach(function(el) { el.classList.remove('open'); });
+    if (!wasOpen) wrap.classList.add('open');
+  }
+
+  if (typeof document !== 'undefined' && !w._evaAvatarCloseBound) {
+    w._evaAvatarCloseBound = true;
+    document.addEventListener('click', function() {
+      document.querySelectorAll('.gws-avatar-wrap.open').forEach(function(el) { el.classList.remove('open'); });
+    });
+  }
+
+  /* ── Carnet de Contacts (100% Firebase par UID — users/{uid}.contacts) ── */
+  function _normStr(s) {
+    return String(s || '').toLowerCase()
+      .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+      .trim();
+  }
+
+  function getContacts() {
+    var list = (w.S && w.S.profile && Array.isArray(w.S.profile.contacts)) ? w.S.profile.contacts : [];
+    return list.slice().sort(function(a, b) {
+      return String((a && a.name) || '').localeCompare(String((b && b.name) || ''));
+    });
+  }
+
+  async function saveContacts(list) {
+    var clean = Array.isArray(list) ? list : [];
+    if (w.S && w.S.user) {
+      if (!w.S.profile) w.S.profile = {};
+      w.S.profile.contacts = clean;
+      if (w.db) {
+        await w.db.collection('users').doc(w.S.user.uid).set({ contacts: clean }, { merge: true });
+      }
+    }
+    return clean;
+  }
+
+  async function upsertContact(entry) {
+    if (!entry) throw new Error('Contact invalide');
+    var name = String(entry.name || '').trim();
+    var email = String(entry.email || '').trim();
+    if (!name || !email || email.indexOf('@') === -1) {
+      throw new Error('Nom et adresse e-mail valide requis');
+    }
+    var list = getContacts();
+    var id = entry.id ? String(entry.id) : '';
+    var nameKey = _normStr(name);
+    var emailKey = email.toLowerCase();
+    var idx = list.findIndex(function(c) {
+      return (id && c.id === id) ||
+             (String(c.email || '').toLowerCase() === emailKey) ||
+             (_normStr(c.name) === nameKey);
+    });
+    var item = {
+      id: (idx !== -1 && list[idx].id) ? list[idx].id : (id || ('ct_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6))),
+      name: name,
+      email: email,
+      phone: String(entry.phone || (idx !== -1 ? list[idx].phone : '') || '').trim(),
+      notes: String(entry.notes || (idx !== -1 ? list[idx].notes : '') || '').trim(),
+      updatedAt: Date.now()
+    };
+    if (idx !== -1) list[idx] = item;
+    else list.push(item);
+    await saveContacts(list);
+    return item;
+  }
+
+  async function deleteContact(idOrName) {
+    var needle = _normStr(idOrName);
+    if (!needle) return false;
+    var list = getContacts();
+    var next = list.filter(function(c) {
+      return c.id !== idOrName &&
+             _normStr(c.name) !== needle &&
+             String(c.email || '').toLowerCase() !== needle;
+    });
+    if (next.length === list.length) return false;
+    await saveContacts(next);
+    return true;
+  }
+
+  function resolveContactRecipient(raw) {
+    var val = String(raw || '').trim();
+    if (!val) return null;
+    if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val)) {
+      var byMail = getContacts().find(function(c) { return String(c.email || '').toLowerCase() === val.toLowerCase(); });
+      return { email: val, contact: byMail || null };
+    }
+    var needle = _normStr(val);
+    var contacts = getContacts();
+    var exact = contacts.find(function(c) { return _normStr(c.name) === needle; });
+    if (exact) return { email: exact.email, contact: exact };
+    var partial = contacts.find(function(c) {
+      var cn = _normStr(c.name);
+      return cn && (cn.indexOf(needle) !== -1 || needle.indexOf(cn) !== -1);
+    });
+    if (partial) return { email: partial.email, contact: partial };
+    return null;
+  }
+
+  function renderAccountsStripHtml(section, reloadExpr) {
+    // Rétrocompatibilité si appelé ailleurs : délègue au switcher avatar Google
+    return renderAccountAvatarSwitcherHtml(section, reloadExpr);
   }
 
   function resetMemoryCache() {
@@ -725,12 +914,58 @@
     var active = getActiveTokensForSection(section);
     var all = getAllAccountsForSection(section);
     if (active.length) {
-      return active.length + ' compte(s) actif(s) : ' + active.map(function(a) { return a.email; }).join(', ');
+      var pri = active.find(function(a) { return a.isPrimary; });
+      var secs = active.filter(function(a) { return !a.isPrimary; }).map(function(a) { return a.email; });
+      var desc = active.length + ' actif(s)';
+      if (pri) desc += ' | Principal : ' + pri.email;
+      if (secs.length) desc += ' | Autre(s) : ' + secs.join(', ');
+      return desc;
     }
     if (all.length) {
       return 'aucun compte actif (reconnexion requise pour ' + all.map(function(a) { return a.email; }).join(', ') + ')';
     }
     return 'aucun compte lié';
+  }
+
+  function _resolveTargetAccounts(section, action) {
+    var accs = getActiveTokensForSection(section);
+    if (!accs.length) return [];
+    action = action || {};
+    var requestedList = [];
+    if (Array.isArray(action.accountEmails)) {
+      action.accountEmails.forEach(function(e) {
+        if (e && String(e).trim()) requestedList.push(String(e).trim().toLowerCase());
+      });
+    }
+    var rawSingle = String(action.accountEmail || '').trim().toLowerCase();
+    if (rawSingle === 'primary' || rawSingle === 'principal' || action.primaryOnly === true) {
+      var pri = accs.find(function(a) { return a.isPrimary; }) || accs[0];
+      return pri ? [pri] : [];
+    }
+    if (rawSingle === 'secondary' || rawSingle === 'secondaire') {
+      var secs = accs.filter(function(a) { return !a.isPrimary; });
+      return secs.length ? secs : accs;
+    }
+    if (rawSingle && rawSingle !== 'all' && rawSingle !== 'tous' && rawSingle !== 'toutes') {
+      rawSingle.split(/[,;]+/).forEach(function(part) {
+        var clean = part.trim();
+        if (clean) requestedList.push(clean);
+      });
+    }
+    if (action.accountId) {
+      var byId = accs.filter(function(a) { return a.accountId === action.accountId; });
+      if (byId.length) return byId;
+    }
+    if (requestedList.length) {
+      var matched = accs.filter(function(a) {
+        var eLow = String(a.email || '').toLowerCase();
+        return requestedList.some(function(req) {
+          return eLow === req || (req.indexOf('@') === -1 && eLow.indexOf(req) !== -1);
+        });
+      });
+      if (matched.length) return matched;
+    }
+    return accs;
   }
 
   function buildSystemPromptAddendum() {
@@ -740,7 +975,7 @@
     if (st.calendar.mode !== 'off') {
       parts.push(
         '• Google Agenda [' + st.calendar.mode.toUpperCase() + (st.calendar.mcpUrl ? (' — ' + st.calendar.mcpUrl) : (' — ' + _describeSectionAccounts('calendar'))) + '] : ' +
-        'utilise [ACTION:{"type":"gws_calendar","op":"list|create|update|delete","query":"...","range":"recent|upcoming","title":"...","start":"ISO","end":"ISO","id":"..."}] — sans compte précisé, "list" fusionne TOUS les comptes actifs ; toute écriture exige validation humaine.'
+        'utilise [ACTION:{"type":"gws_calendar","op":"list|create|update|delete","query":"...","range":"2weeks|month|year|all","accountEmail":"optionnel: primary ou email","accountEmails":["optionnel"],"title":"...","start":"ISO","end":"ISO","id":"..."}] — par défaut "list" couvre uniquement les 14 prochains jours (utilise "range":"month"|"year"|"all" seulement si l\'utilisateur demande plus loin). Toute écriture exige validation humaine.'
       );
     } else {
       disabled.push('Google Agenda');
@@ -748,16 +983,20 @@
     if (st.gmail.mode !== 'off') {
       parts.push(
         '• Gmail [' + st.gmail.mode.toUpperCase() + (st.gmail.mcpUrl ? (' — ' + st.gmail.mcpUrl) : (' — ' + _describeSectionAccounts('gmail'))) + '] : ' +
-        'utilise [ACTION:{"type":"gws_gmail","op":"list|read|draft|send|delete","query":"is:unread|newer_than:7d","to":"...","subject":"...","body":"...","id":"..."}] — sans "accountEmail", "list"/"read" interroge TOUTES les boîtes actives ensemble (ne demande JAMAIS à l\'utilisateur de choisir une boîte). JAMAIS d\'envoi ni suppression sans confirmation humaine.'
+        'utilise [ACTION:{"type":"gws_gmail","op":"list|read|draft|send|delete","query":"is:unread|newer_than:7d","accountEmail":"optionnel: primary ou email","accountEmails":["optionnel"],"to":"nom contact ou email","subject":"...","body":"...","id":"..."}] — si l\'utilisateur vise la boîte principale mets "accountEmail":"primary" ; s\'il cite une ou deux adresses précises mets "accountEmail" ou "accountEmails" ; sinon sans ces champs toutes les boîtes actives sont interrogées ensemble. Pour "send", rédige toujours un bel e-mail structuré et personnalisé (en utilisant le Cerveau/profil et la relation du contact). JAMAIS d\'envoi ni suppression sans confirmation humaine.'
       );
     } else {
       disabled.push('Gmail');
     }
     if (st.gdrive.mode !== 'off') {
-      parts.push('• Google Drive [' + st.gdrive.mode.toUpperCase() + (st.gdrive.mcpUrl ? (' — ' + st.gdrive.mcpUrl) : (' — ' + _describeSectionAccounts('gdrive'))) + '] : [ACTION:{"type":"gdrive_query","query":"nom du fichier ou vide pour récents"}].');
+      parts.push(
+        '• Google Drive [' + st.gdrive.mode.toUpperCase() + (st.gdrive.mcpUrl ? (' — ' + st.gdrive.mcpUrl) : (' — ' + _describeSectionAccounts('gdrive'))) + '] : ' +
+        'recherche via [ACTION:{"type":"gdrive_query","query":"nom du fichier ou vide","accountEmail":"optionnel","accountEmails":["optionnel"]}] ; pour envoyer un fichier Drive par e-mail à un contact, utilise [ACTION:{"type":"gdrive_send","query":"nom du fichier","to":"nom contact ou email","subject":"...","message":"..."}].'
+      );
     } else {
       disabled.push('Google Drive');
     }
+    parts.push('• Carnet de Contacts : gère les contacts Firebase via [ACTION:{"type":"eva_contact","op":"upsert|delete|list","name":"Nom","email":"adresse@exemple.com","phone":"optionnel","notes":"relation/contexte optionnel"}].');
     if (st.spotify && st.spotify.mode !== 'off') {
       parts.push('• Spotify & Médias [' + st.spotify.mode.toUpperCase() + '] : connecté.');
     }
@@ -787,8 +1026,14 @@
     var out = '';
     if (parts.length) {
       out += '\n\n[CONNECTEURS ACTIFS — EXÉCUTION DIRECTE]\n' +
-        'RÈGLE OBLIGATOIRE : Si l\'utilisateur demande ses rendez-vous/agenda, ses e-mails ou ses fichiers Drive, inclus IMPÉRATIVEMENT le tag [ACTION:{...}] correspondant dans cette réponse (sans promettre "je vais consulter" sans tag).\n' +
+        'RÈGLE OBLIGATOIRE : Si l\'utilisateur demande ses rendez-vous/agenda, ses e-mails, ses fichiers Drive, un contact ou d\'envoyer un mail/fichier, inclus IMPÉRATIVEMENT le tag [ACTION:{...}] correspondant dans cette réponse.\n' +
         parts.join('\n');
+    }
+    var contacts = getContacts();
+    if (contacts.length) {
+      out += '\n\n[CONTACTS ENREGISTRÉS]\n' + contacts.slice(0, 35).map(function(c) {
+        return '- ' + c.name + ' <' + c.email + '>' + (c.phone ? (' · Tél: ' + c.phone) : '') + (c.notes ? (' · Note: ' + c.notes) : '');
+      }).join('\n');
     }
     if (disabled.length) {
       out += '\n[CONNECTEURS DÉSACTIVÉS PAR L\'UTILISATEUR] : ' + disabled.join(', ') + ' — indique clairement à l\'utilisateur qu\'il(s) sont désactivé(s) et peuvent être réactivés dans Paramètres → Connecteurs.';
@@ -874,21 +1119,34 @@
             : 'Connectez Google Workspace dans Paramètres → Connecteurs pour synchroniser Google Agenda.'
         };
       }
-      var daysBack = /recen|récen|hier|dernier|pass|semaine/i.test((action.query || '') + ' ' + (action.range || '') + ' ' + (action.userText || '')) ? 14 : 2;
+      var rawHint = String((action.query || '') + ' ' + (action.range || '') + ' ' + (action.userText || ''));
+      var daysBack = /recen|récen|hier|dernier|pass|semaine/i.test(rawHint) ? 7 : 1;
       var minDate = new Date(Date.now() - daysBack * 86400000);
       minDate.setHours(0, 0, 0, 0);
+
+      var targetCalAccs = _resolveTargetAccounts('calendar', action);
+      if (!targetCalAccs.length) targetCalAccs = calAccs;
+
+      var rangeVal = String(action.range || '').toLowerCase();
+      var wantsBroadRange = rangeVal === 'year' || rangeVal === 'all' ||
+        /\b(année|annee|tous\s+les\s+[ée]v[ée]nements|202\d|janvier|f[ée]vrier|mars|avril|mai|juin|juillet|ao[ûu]t|septembre|octobre|novembre|d[ée]cembre|anniversaire)\b/i.test(rawHint) ||
+        !!(action.query && String(action.query).trim());
+      var wantsMonth = rangeVal === 'month' || /\b(ce\s+mois|mois\s+(?:en\s+cours|prochain)|30\s*jours)\b/i.test(rawHint);
+      var daysAhead = wantsBroadRange ? 366 : (wantsMonth ? 35 : 14);
+      var maxDate = action.timeMax ? new Date(action.timeMax) : new Date(Date.now() + daysAhead * 86400000);
 
       var merged = [];
       var reauthEmails = [];
       var firstTransientErr = null;
-      await Promise.all(calAccs.map(async function(acc) {
+      await Promise.all(targetCalAccs.map(async function(acc) {
         try {
           var r = await callCalendarBackend({
             op: 'list',
             accountId: acc.accountId,
             accountEmail: acc.email,
-            timeMin: minDate.toISOString(),
-            maxResults: calAccs.length > 1 ? 10 : 15,
+            timeMin: action.timeMin || minDate.toISOString(),
+            ...(rangeVal !== 'all' ? { timeMax: maxDate.toISOString() } : {}),
+            maxResults: targetCalAccs.length > 1 ? 12 : 20,
             q: action.query || ''
           });
           var seenSeries = {};
@@ -928,7 +1186,8 @@
       });
       return {
         mode: 'google',
-        account: calAccs.map(function(a) { return a.email; }).join(', '),
+        account: targetCalAccs.map(function(a) { return a.email; }).join(', '),
+        windowDays: rangeVal === 'all' ? null : daysAhead,
         events: merged,
         ...(reauthEmails.length ? { partialReauthAccounts: reauthEmails } : {})
       };
@@ -1038,12 +1297,7 @@
     }
     if (op === 'list' || op === 'read') {
       var q = action.query || 'newer_than:7d';
-      var targetAccs = (action.accountEmail || action.accountId)
-        ? mailAccs.filter(function(a) {
-            return (action.accountId && a.accountId === action.accountId) ||
-                   (action.accountEmail && String(a.email || '').toLowerCase() === String(action.accountEmail).toLowerCase());
-          })
-        : mailAccs;
+      var targetAccs = _resolveTargetAccounts('gmail', action);
       if (!targetAccs.length) targetAccs = [activeAcc];
       var perLimit = targetAccs.length > 1 ? 5 : 6;
       var merged = [];
@@ -1094,34 +1348,43 @@
       };
     }
 
+    var writeAcc = _resolveTargetAccounts('gmail', action)[0] || activeAcc;
+    var resolvedTo = resolveContactRecipient(action.to || '');
+    var finalTo = (resolvedTo && resolvedTo.email) || (action.to || '');
+    var toLabel = (resolvedTo && resolvedTo.contact)
+      ? (resolvedTo.contact.name + ' <' + resolvedTo.email + '>')
+      : (finalTo || '(destinataire à confirmer)');
     var isDelete = op === 'delete';
     var mailConfirmOpts = {
       service: 'gmail',
       badge: '✉️ Agent Gmail',
       badgeCls: 'agent-gmail',
-      summary: isDelete ? ('Supprimer cet e-mail (' + (action.id || '?') + ')') : ('E-mail prêt vers ' + (action.to || '(destinataire à confirmer)') + (activeAcc.email ? (' (via ' + activeAcc.email + ')') : '')),
-      details: isDelete ? 'Suppression définitive — confirmation humaine requise.' : ('Objet : ' + (action.subject || 'Message de E.V.A') + '\nMessage : ' + (action.body || '')),
+      summary: isDelete ? ('Supprimer cet e-mail (' + (action.id || '?') + ')') : ('E-mail prêt vers ' + toLabel + (writeAcc.email ? (' (via ' + writeAcc.email + ')') : '')),
+      details: isDelete ? 'Suppression définitive — confirmation humaine requise.' : ('Objet : ' + (action.subject || 'Message de E.V.A') + '\nMessage :\n' + (action.body || '')),
       confirmLabel: isDelete ? '🗑️ Confirmer la suppression' : '✉️ Envoyer cet e-mail',
       onConfirm: async function() {
         if (isDelete && action.id) {
           if (!confirm('DOUBLE CONFIRMATION : Déplacer ce message Gmail vers la corbeille ?')) throw new Error('Annulé par l\'utilisateur');
           await callGmailBackend({
             op: 'trash',
-            accountId: action.accountId || activeAcc.accountId,
-            accountEmail: action.accountEmail || activeAcc.email,
+            accountId: action.accountId || writeAcc.accountId,
+            accountEmail: action.accountEmail || writeAcc.email,
             messageId: action.id
           });
           return 'E-mail mis à la corbeille ✓';
         }
+        if (!finalTo || finalTo.indexOf('@') === -1) {
+          throw new Error('Adresse e-mail introuvable pour « ' + (action.to || '') + ' ». Ajoutez ce contact dans Mails → Contacts.');
+        }
         await callGmailBackend({
           op: 'send',
-          accountId: action.accountId || activeAcc.accountId,
-          accountEmail: action.accountEmail || activeAcc.email,
-          to: action.to || '',
+          accountId: writeAcc.accountId,
+          accountEmail: writeAcc.email,
+          to: finalTo,
           subject: action.subject || 'Message',
           body: action.body || ''
         });
-        return 'E-mail envoyé à ' + action.to + ' ✓';
+        return 'E-mail envoyé à ' + toLabel + ' ✓';
       }
     };
     if (!action._structured) renderConfirmationCard(mailConfirmOpts);
@@ -1171,12 +1434,7 @@
       var driveQ = rawQ
         ? ("name contains '" + rawQ.replace(/'/g, "\\'") + "' and trashed = false")
         : 'trashed = false';
-      var targetDrvAccs = (action.accountEmail || action.accountId)
-        ? drvAccs.filter(function(a) {
-            return (action.accountId && a.accountId === action.accountId) ||
-                   (action.accountEmail && String(a.email || '').toLowerCase() === String(action.accountEmail).toLowerCase());
-          })
-        : drvAccs;
+      var targetDrvAccs = _resolveTargetAccounts('gdrive', action);
       if (!targetDrvAccs.length) targetDrvAccs = [drvAcc];
       var drvLimit = targetDrvAccs.length > 1 ? 6 : 10;
       var mergedFiles = [];
@@ -1302,6 +1560,69 @@
     return null;
   }
 
+  async function handleContactAction(action) {
+    var op = String(action.op || 'list').toLowerCase();
+    if (op === 'delete') {
+      var deleted = await deleteContact(action.id || action.name || action.email || '');
+      return {
+        ok: deleted,
+        op: 'delete',
+        contacts: getContacts(),
+        note: deleted ? 'Contact supprimé ✓' : 'Contact introuvable.'
+      };
+    }
+    if (op === 'upsert' || op === 'add' || op === 'update') {
+      var saved = await upsertContact({
+        id: action.id,
+        name: action.name,
+        email: action.email,
+        phone: action.phone,
+        notes: action.notes || action.relation || ''
+      });
+      return { ok: true, op: 'upsert', contact: saved, contacts: getContacts() };
+    }
+    return { ok: true, op: 'list', contacts: getContacts() };
+  }
+
+  async function handleDriveSendAction(action) {
+    var dRes = await handleConnectorAction({
+      type: 'gdrive_query',
+      query: action.query || action.fileName || '',
+      accountEmail: action.accountEmail,
+      accountEmails: action.accountEmails,
+      _structured: true
+    });
+    if (dRes && (dRes.disabled || dRes.needsAuth)) return dRes;
+    var files = (dRes && dRes.files) || [];
+    if (!files.length) {
+      return {
+        kind: 'drive',
+        data: dRes,
+        cardBlock: '```eva-drive\n' + _safeCardJson({
+          title: 'Google Drive — Aucun fichier trouvé',
+          account: (dRes && dRes.account) || '',
+          query: action.query || '',
+          files: []
+        }) + '\n```'
+      };
+    }
+    var picked = files[0];
+    var fileLine = picked.name + (picked.webViewLink ? ('\nLien Google Drive : ' + picked.webViewLink) : '');
+    var msgBody = action.message || action.body || ('Bonjour,\n\nVoici le fichier demandé depuis Google Drive :\n' + fileLine);
+    if (picked.webViewLink && msgBody.indexOf(picked.webViewLink) === -1) {
+      msgBody += '\n\nFichier : ' + picked.name + '\n' + picked.webViewLink;
+    }
+    return await handleGmailAction({
+      type: 'gws_gmail',
+      op: 'send',
+      to: action.to || '',
+      subject: action.subject || ('Partage : ' + picked.name),
+      body: msgBody,
+      accountEmail: action.senderAccountEmail || '',
+      _structured: true
+    });
+  }
+
   function _safeCardJson(obj) {
     return JSON.stringify(obj).replace(/`/g, '\\u0060');
   }
@@ -1309,6 +1630,13 @@
   async function runActionStructured(action) {
     if (!action || !action.type) return null;
     var act = Object.assign({}, action, { _structured: true });
+    if (act.type === 'eva_contact') {
+      var ctRes = await handleContactAction(act);
+      return { kind: 'contact', data: ctRes };
+    }
+    if (act.type === 'gdrive_send') {
+      return await handleDriveSendAction(act);
+    }
     if (act.type === 'gws_calendar') {
       var cRes = await handleCalendarAction(act);
       if (!cRes) return null;
@@ -1761,6 +2089,14 @@
     getActiveTokensForSection: getActiveTokensForSection,
     toggleAccountInSection: toggleAccountInSection,
     renderAccountsStripHtml: renderAccountsStripHtml,
+    renderAccountAvatarSwitcherHtml: renderAccountAvatarSwitcherHtml,
+    mountHeaderAvatarSwitcher: mountHeaderAvatarSwitcher,
+    toggleAvatarMenu: toggleAvatarMenu,
+    getContacts: getContacts,
+    saveContacts: saveContacts,
+    upsertContact: upsertContact,
+    deleteContact: deleteContact,
+    resolveContactRecipient: resolveContactRecipient,
     setServiceMode: setServiceMode,
     buildSystemPromptAddendum: buildSystemPromptAddendum,
     handleCalendarAction: handleCalendarAction,
@@ -1960,6 +2296,114 @@
   var _mailItems = [];
   var _mailSelected = null;
   var _mailLastError = null;
+  var _mailEditingContactId = '';
+
+  async function _saveContactFromUi() {
+    var nameEl = document.getElementById('ctNameInput');
+    var emailEl = document.getElementById('ctEmailInput');
+    var phoneEl = document.getElementById('ctPhoneInput');
+    var notesEl = document.getElementById('ctNotesInput');
+    var name = nameEl ? nameEl.value.trim() : '';
+    var email = emailEl ? emailEl.value.trim() : '';
+    if (!name || !email || email.indexOf('@') === -1) {
+      if (w.toast) w.toast('Nom et adresse e-mail valide requis', 'warning');
+      return;
+    }
+    try {
+      await upsertContact({
+        id: _mailEditingContactId || '',
+        name: name,
+        email: email,
+        phone: phoneEl ? phoneEl.value.trim() : '',
+        notes: notesEl ? notesEl.value.trim() : ''
+      });
+      _mailEditingContactId = '';
+      if (w.toast) w.toast('Contact enregistré sur votre profil Firebase ✓', 'success');
+      _renderMailView();
+    } catch(e) {
+      if (w.toast) w.toast('Erreur contact : ' + (e.message || e), 'error');
+    }
+  }
+
+  function _editContactFromUi(id) {
+    _mailEditingContactId = (_mailEditingContactId === id) ? '' : String(id || '');
+    _renderMailView();
+  }
+
+  function _cancelEditContactFromUi() {
+    _mailEditingContactId = '';
+    _renderMailView();
+  }
+
+  async function _deleteContactFromUi(id) {
+    if (!confirm('Supprimer ce contact de votre carnet ?')) return;
+    try {
+      await deleteContact(id);
+      if (_mailEditingContactId === id) _mailEditingContactId = '';
+      if (w.toast) w.toast('Contact supprimé', 'info');
+      _renderMailView();
+    } catch(e) {
+      if (w.toast) w.toast('Erreur suppression : ' + (e.message || e), 'error');
+    }
+  }
+
+  function _renderContactsPanelHtml() {
+    var contacts = getContacts();
+    var editing = _mailEditingContactId ? contacts.find(function(c) { return c.id === _mailEditingContactId; }) : null;
+    var q = _normStr(_mailQuery);
+    var filtered = q
+      ? contacts.filter(function(c) {
+          return _normStr(c.name).indexOf(q) !== -1 ||
+                 String(c.email || '').toLowerCase().indexOf(q) !== -1 ||
+                 _normStr(c.notes || '').indexOf(q) !== -1;
+        })
+      : contacts;
+
+    var cardsHtml = filtered.length
+      ? filtered.map(function(c) {
+          var jsId = _esc(c.id || '').replace(/'/g, "\\'");
+          var jsEmail = _esc(c.email || '').replace(/'/g, "\\'");
+          return '<div class="mail-contact-card">' +
+            '<div class="mail-contact-top">' +
+              _avatarCircleHtml({ name: c.name, email: c.email }, 'sm') +
+              '<div style="min-width:0;flex:1;">' +
+                '<div class="gws-avatar-name">' + _esc(c.name) + '</div>' +
+                '<div class="gws-avatar-email">' + _esc(c.email) + '</div>' +
+              '</div>' +
+            '</div>' +
+            (c.phone ? '<div style="font-size:0.75em;color:#cbd5e1;">Tél : ' + _esc(c.phone) + '</div>' : '') +
+            (c.notes ? '<div style="font-size:0.74em;color:#94a3b8;line-height:1.4;">' + _esc(c.notes) + '</div>' : '') +
+            '<div class="mail-contact-actions">' +
+              '<button type="button" class="btn btn-primary" style="font-size:0.73em;padding:5px 10px;" onclick="EVAMail.openCompose({to:\'' + jsEmail + '\'})">Écrire un mail</button>' +
+              '<button type="button" class="btn btn-secondary" style="font-size:0.73em;padding:5px 9px;" onclick="EVAMail.editContact(\'' + jsId + '\')">Modifier</button>' +
+              '<button type="button" class="btn btn-secondary" style="font-size:0.73em;padding:5px 9px;color:#f87171;" onclick="EVAMail.removeContact(\'' + jsId + '\')">Supprimer</button>' +
+            '</div>' +
+          '</div>';
+        }).join('')
+      : '<div style="padding:26px;text-align:center;color:#9a9aa8;font-size:0.84em;grid-column:1/-1;background:#16161c;border:1px solid rgba(255,255,255,0.07);border-radius:12px;">' +
+          (q ? 'Aucun contact ne correspond à cette recherche.' : 'Aucun contact préconfiguré. Ajoutez vos destinataires fréquents (ex : Michel) ou demandez directement à E.V.A dans le chat.') +
+        '</div>';
+
+    return '<div class="mail-contacts-panel">' +
+      '<div class="mail-contact-form">' +
+        '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">' +
+          '<div style="font-weight:700;font-size:0.88em;color:#f3f4f8;">' + (editing ? 'Modifier le contact : ' + _esc(editing.name) : 'Ajouter un contact (Mail &amp; Drive)') + '</div>' +
+          '<span style="font-size:0.72em;color:#94a3b8;">Dites par ex. à E.V.A : « Envoie un mail à Michel... »</span>' +
+        '</div>' +
+        '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:8px;">' +
+          '<input id="ctNameInput" type="text" class="form-input" placeholder="Nom * (ex: Michel)" value="' + _esc(editing ? editing.name : '') + '">' +
+          '<input id="ctEmailInput" type="email" class="form-input" placeholder="E-mail * (ex: michel@exemple.com)" value="' + _esc(editing ? editing.email : '') + '">' +
+          '<input id="ctPhoneInput" type="tel" class="form-input" placeholder="Téléphone (optionnel)" value="' + _esc(editing ? editing.phone : '') + '">' +
+          '<input id="ctNotesInput" type="text" class="form-input" placeholder="Rôle / relation (ex: Collègue, École...)" value="' + _esc(editing ? editing.notes : '') + '">' +
+        '</div>' +
+        '<div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;">' +
+          (editing ? '<button type="button" class="btn btn-secondary" style="font-size:0.76em;padding:6px 12px;" onclick="EVAMail.cancelEditContact()">Annuler</button>' : '') +
+          '<button type="button" class="btn btn-primary" style="font-size:0.78em;padding:7px 14px;" onclick="EVAMail.saveContact()">' + (editing ? 'Enregistrer les modifications' : '+ Enregistrer le contact') + '</button>' +
+        '</div>' +
+      '</div>' +
+      '<div class="mail-contact-grid">' + cardsHtml + '</div>' +
+    '</div>';
+  }
 
   function _decodeB64Url(str) {
     try {
@@ -2163,7 +2607,22 @@
     }
   }
 
+  function _mailToolbarHtml() {
+    var contactsCount = getContacts().length;
+    var ph = _mailFilter === 'contacts' ? 'Rechercher un contact...' : 'Rechercher un expéditeur, objet...';
+    return '<div class="mail-toolbar">' +
+      '<div class="mail-tabs">' +
+        '<button type="button" class="mail-tab' + (_mailFilter === 'inbox' ? ' active' : '') + '" onclick="EVAMail.setFilter(\'inbox\')">Récents</button>' +
+        '<button type="button" class="mail-tab' + (_mailFilter === 'unread' ? ' active' : '') + '" onclick="EVAMail.setFilter(\'unread\')">Non lus</button>' +
+        '<button type="button" class="mail-tab' + (_mailFilter === 'sent' ? ' active' : '') + '" onclick="EVAMail.setFilter(\'sent\')">Envoyés</button>' +
+        '<button type="button" class="mail-tab' + (_mailFilter === 'contacts' ? ' active' : '') + '" onclick="EVAMail.setFilter(\'contacts\')">Contacts' + (contactsCount ? ' (' + contactsCount + ')' : '') + '</button>' +
+      '</div>' +
+      '<input type="search" id="mailSearchInput" class="mail-search" placeholder="' + ph + '" value="' + _esc(_mailQuery) + '" onkeydown="if(event.key===\'Enter\')EVAMail.search(this.value)">' +
+    '</div>';
+  }
+
   function _renderMailView() {
+    mountHeaderAvatarSwitcher('gmail', 'viewMail', 'EVAMail.load()');
     var root = document.getElementById('mailViewBody');
     if (!root) return;
     var st = loadState();
@@ -2182,33 +2641,48 @@
       return;
     }
 
+    if (_mailFilter === 'contacts') {
+      root.innerHTML =
+        '<div class="mail-shell">' +
+          _mailToolbarHtml() +
+          _renderContactsPanelHtml() +
+        '</div>';
+      return;
+    }
+
     var allAccs = getAllAccountsForSection('gmail');
     var activeToks = getActiveTokensForSection('gmail');
-    var stripHtml = renderAccountsStripHtml('gmail', 'EVAMail.load()');
 
     if (!allAccs.length) {
       root.innerHTML =
-        '<div class="mail-onboard-card">' +
-          '<div style="width:40px;height:40px;border-radius:10px;background:rgba(0,212,255,0.1);color:#00d4ff;display:flex;align-items:center;justify-content:center;margin-bottom:12px;">' + _CONN_SVG.gmail + '</div>' +
-          '<div style="font-size:1.05em;font-weight:700;color:#f4f4f8;margin-bottom:6px;">Connectez Google Workspace à E.V.A</div>' +
-          '<p style="font-size:0.84em;color:#9a9aa8;line-height:1.6;margin-bottom:14px;">Une seule connexion synchronise Gmail, Google Agenda et Google Drive ensemble.</p>' +
-          '<div style="display:flex;gap:8px;flex-wrap:wrap;">' +
-            '<button type="button" class="btn btn-primary" onclick="EVAMail.connect()">Connecter Google (Gmail, Agenda &amp; Drive)</button>' +
-            '<button type="button" class="btn btn-secondary" onclick="EVAConnectors.connectGoogleWorkspace({secondary:true}).then(function(){EVAMail.load()})">+ Compte secondaire</button>' +
+        '<div class="mail-shell">' +
+          _mailToolbarHtml() +
+          '<div class="mail-onboard-card">' +
+            '<div style="width:40px;height:40px;border-radius:10px;background:rgba(0,212,255,0.1);color:#00d4ff;display:flex;align-items:center;justify-content:center;margin-bottom:12px;">' + _CONN_SVG.gmail + '</div>' +
+            '<div style="font-size:1.05em;font-weight:700;color:#f4f4f8;margin-bottom:6px;">Connectez Google Workspace à E.V.A</div>' +
+            '<p style="font-size:0.84em;color:#9a9aa8;line-height:1.6;margin-bottom:14px;">Une seule connexion synchronise Gmail, Google Agenda et Google Drive ensemble.</p>' +
+            '<div style="display:flex;gap:8px;flex-wrap:wrap;">' +
+              '<button type="button" class="btn btn-primary" onclick="EVAMail.connect()">Connecter Google (Gmail, Agenda &amp; Drive)</button>' +
+              '<button type="button" class="btn btn-secondary" onclick="EVAConnectors.connectGoogleWorkspace({secondary:true}).then(function(){EVAMail.load()})">+ Compte secondaire</button>' +
+            '</div>' +
+            '<div class="gws-unverified-tip">En cas d\'alerte Google « application non vérifiée », cliquez sur <strong>Paramètres avancés → Accéder</strong> et cochez toutes les cases.</div>' +
           '</div>' +
-          '<div class="gws-unverified-tip">En cas d\'alerte Google « application non vérifiée », cliquez sur <strong>Paramètres avancés → Accéder</strong> et cochez toutes les cases.</div>' +
         '</div>';
       return;
     }
 
     if (!activeToks.length) {
       var anyEnabled = allAccs.some(function(a) { return a.enabled; });
+      var prefAcc = allAccs.find(function(a) { return a.enabled && a.reauthRequired; }) || allAccs.find(function(a) { return a.isPrimary; }) || allAccs[0];
       root.innerHTML =
         '<div class="mail-shell">' +
-          stripHtml +
+          _mailToolbarHtml() +
           '<div class="mail-onboard-card">' +
             '<div style="font-size:1.02em;font-weight:700;color:#f4f4f8;margin-bottom:6px;">' + (anyEnabled ? 'Reconnexion Google requise' : 'Aucun compte mail activé') + '</div>' +
-            '<p style="font-size:0.84em;color:#9a9aa8;line-height:1.6;margin-bottom:12px;">' + (anyEnabled ? 'Cliquez sur <strong>Reconnecter</strong> sur l\'adresse souhaitée ci-dessus pour autoriser Gmail avec renouvellement automatique.' : 'Activez au moins une adresse e-mail dans la barre ci-dessus.') + '</p>' +
+            '<p style="font-size:0.84em;color:#9a9aa8;line-height:1.6;margin-bottom:12px;">' + (anyEnabled ? 'Utilisez le menu profil Google en haut à droite ou cliquez ci-dessous pour autoriser Gmail avec renouvellement automatique.' : 'Activez au moins une adresse e-mail depuis l\'avatar Google en haut à droite.') + '</p>' +
+            (anyEnabled && prefAcc
+              ? '<button type="button" class="btn btn-primary" onclick="EVAConnectors.connectGoogleWorkspace({accountId:\'' + _esc(prefAcc.accountId || '') + '\',loginHint:\'' + _esc(prefAcc.email || '') + '\',isPrimary:' + (!!prefAcc.isPrimary) + ',secondary:' + (!prefAcc.isPrimary) + ',forceConsent:true}).then(function(ok){if(ok)EVAMail.load()})">Reconnecter ' + _esc(prefAcc.email || 'Google') + '</button>'
+              : '') +
           '</div>' +
         '</div>';
       return;
@@ -2223,7 +2697,7 @@
       var firstTok = activeToks[0];
       root.innerHTML =
         '<div class="mail-shell">' +
-          stripHtml +
+          _mailToolbarHtml() +
           '<div class="mail-onboard-card">' +
             '<div style="font-size:1em;font-weight:700;color:#f87171;margin-bottom:6px;">Accès Gmail indisponible' + (err.status ? ' (HTTP ' + _esc(err.status) + ')' : '') + '</div>' +
             '<div style="font-size:0.82em;color:#d4d4dc;line-height:1.55;margin-bottom:12px;">' +
@@ -2305,15 +2779,7 @@
 
     root.innerHTML =
       '<div class="mail-shell">' +
-        stripHtml +
-        '<div class="mail-toolbar">' +
-          '<div class="mail-tabs">' +
-            '<button type="button" class="mail-tab' + (_mailFilter === 'inbox' ? ' active' : '') + '" onclick="EVAMail.setFilter(\'inbox\')">Récents</button>' +
-            '<button type="button" class="mail-tab' + (_mailFilter === 'unread' ? ' active' : '') + '" onclick="EVAMail.setFilter(\'unread\')">Non lus</button>' +
-            '<button type="button" class="mail-tab' + (_mailFilter === 'sent' ? ' active' : '') + '" onclick="EVAMail.setFilter(\'sent\')">Envoyés</button>' +
-          '</div>' +
-          '<input type="search" id="mailSearchInput" class="mail-search" placeholder="Rechercher un expéditeur, objet..." value="' + _esc(_mailQuery) + '" onkeydown="if(event.key===\'Enter\')EVAMail.search(this.value)">' +
-        '</div>' +
+        _mailToolbarHtml() +
         '<div class="mail-grid' + (_mailSelected ? ' has-selection' : '') + '">' +
           '<div class="mail-list">' + listHtml + '</div>' +
           '<div class="mail-reader">' + readerHtml + '</div>' +
@@ -2343,13 +2809,31 @@
     },
     setFilter: function(f) {
       _mailFilter = f;
+      if (f === 'contacts') {
+        _mailSelected = null;
+        _mailQuery = '';
+        _renderMailView();
+        return;
+      }
       this.load();
     },
     search: function(q) {
       _mailQuery = String(q || '').trim();
+      if (_mailFilter === 'contacts') {
+        _renderMailView();
+        return;
+      }
       this.load();
     },
+    saveContact: _saveContactFromUi,
+    editContact: _editContactFromUi,
+    cancelEditContact: _cancelEditContactFromUi,
+    removeContact: _deleteContactFromUi,
     load: async function() {
+      if (_mailFilter === 'contacts') {
+        _renderMailView();
+        return;
+      }
       var st = loadState();
       if (st.gmail && st.gmail.mode !== 'native') {
         if (st.gmail.mode === 'mcp' || st.gmail.mode === 'codemod') {
@@ -2578,22 +3062,45 @@
         if (w.toast) w.toast('Erreur suppression : ' + (e.message || e), 'error');
       }
     },
-    openCompose: function() {
-      var tok = getGoogleToken(null, 'gmail');
+    openCompose: function(prefill) {
+      var activeToks = getActiveTokensForSection('gmail');
+      var tok = (prefill && prefill.accountEmail ? getGoogleToken(prefill.accountEmail, 'gmail') : null) || activeToks[0] || getGoogleToken(null, 'gmail');
       if (!tok) { this.connect(); return; }
-      var root = document.getElementById('mailViewBody');
-      if (!root) return;
       var existing = document.getElementById('mailComposeModal');
       if (existing) existing.remove();
+      var contacts = getContacts();
+      var datalistHtml = contacts.length
+        ? '<datalist id="mcContactsList">' + contacts.map(function(c) {
+            return '<option value="' + _esc(c.email) + '">' + _esc(c.name) + (c.notes ? ' — ' + _esc(c.notes) : '') + '</option>';
+          }).join('') + '</datalist>'
+        : '';
+      var chipsHtml = contacts.length
+        ? '<div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center;"><span style="font-size:0.72em;color:#94a3b8;">Contacts :</span>' +
+            contacts.slice(0, 8).map(function(c) {
+              return '<button type="button" class="cw-btn-muted" style="font-size:0.71em;padding:3px 8px;" onclick="document.getElementById(\'mcTo\').value=\'' + _esc(c.email).replace(/'/g, "\\'") + '\'">' + _esc(c.name) + '</button>';
+            }).join('') +
+          '</div>'
+        : '';
+      var fromSelectHtml = activeToks.length > 1
+        ? '<select id="mcFromAcc" class="form-input" style="font-size:0.8em;">' +
+            activeToks.map(function(t) {
+              var sel = t.email === tok.email ? ' selected' : '';
+              return '<option value="' + _esc(t.email) + '"' + sel + '>De : ' + _esc(t.email) + (t.isPrimary ? ' (Principal)' : '') + '</option>';
+            }).join('') +
+          '</select>'
+        : '';
       var ov = document.createElement('div');
       ov.id = 'mailComposeModal';
       ov.style.cssText = 'position:fixed;inset:0;z-index:99990;background:rgba(0,0,0,0.72);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:16px;';
       ov.innerHTML =
-        '<div style="background:#18181c;border:1px solid rgba(255,255,255,0.12);border-radius:16px;max-width:480px;width:100%;padding:20px;display:flex;flex-direction:column;gap:10px;">' +
+        '<div style="background:#18181c;border:1px solid rgba(255,255,255,0.12);border-radius:16px;max-width:500px;width:100%;padding:20px;display:flex;flex-direction:column;gap:10px;">' +
           '<div style="display:flex;justify-content:space-between;align-items:center;"><strong style="color:#00d4ff;">Nouveau message</strong><button type="button" onclick="this.closest(\'#mailComposeModal\').remove()" style="background:none;border:none;color:#9a9aa8;font-size:18px;cursor:pointer;">✕</button></div>' +
-          '<input id="mcTo" type="email" class="form-input" placeholder="Destinataire (ex: contact@exemple.com)">' +
-          '<input id="mcSubj" type="text" class="form-input" placeholder="Objet">' +
-          '<textarea id="mcBody" class="form-textarea" rows="6" placeholder="Votre message..."></textarea>' +
+          fromSelectHtml +
+          chipsHtml +
+          '<input id="mcTo" type="text" list="mcContactsList" class="form-input" placeholder="Destinataire (e-mail ou nom du contact, ex : Michel)" value="' + _esc((prefill && prefill.to) || '') + '">' +
+          datalistHtml +
+          '<input id="mcSubj" type="text" class="form-input" placeholder="Objet" value="' + _esc((prefill && prefill.subject) || '') + '">' +
+          '<textarea id="mcBody" class="form-textarea" rows="6" placeholder="Votre message...">' + _esc((prefill && prefill.body) || '') + '</textarea>' +
           '<div style="display:flex;gap:8px;justify-content:flex-end;">' +
             '<button type="button" class="btn btn-secondary" onclick="this.closest(\'#mailComposeModal\').remove()">Annuler</button>' +
             '<button type="button" class="btn btn-primary" onclick="EVAMail.sendCompose()">Envoyer</button>' +
@@ -2602,25 +3109,28 @@
       document.body.appendChild(ov);
     },
     sendCompose: async function() {
-      var tok = getGoogleToken(null, 'gmail');
+      var fromEl = document.getElementById('mcFromAcc');
+      var tok = (fromEl && fromEl.value ? getGoogleToken(fromEl.value, 'gmail') : null) || getGoogleToken(null, 'gmail');
       if (!tok) return;
-      var to = (document.getElementById('mcTo') || {}).value || '';
+      var rawTo = ((document.getElementById('mcTo') || {}).value || '').trim();
       var subj = (document.getElementById('mcSubj') || {}).value || '';
       var body = (document.getElementById('mcBody') || {}).value || '';
-      if (!to.trim()) { if (w.toast) w.toast('Destinataire requis', 'warning'); return; }
+      var resolved = resolveContactRecipient(rawTo);
+      var toEmail = (resolved && resolved.email) || (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(rawTo) ? rawTo : '');
+      if (!toEmail) { if (w.toast) w.toast('Destinataire invalide ou contact introuvable', 'warning'); return; }
       try {
         await callGmailBackend({
           op: 'send',
           accountId: tok.accountId,
           accountEmail: tok.email,
-          to: to.trim(),
+          to: toEmail,
           subject: subj.trim() || 'Message',
           body: body
         });
         var m = document.getElementById('mailComposeModal');
         if (m) m.remove();
-        if (w.toast) w.toast('Message envoyé à ' + to.trim() + ' ✓', 'success');
-        this.load();
+        if (w.toast) w.toast('Message envoyé à ' + (resolved && resolved.contact ? (resolved.contact.name + ' (' + toEmail + ')') : toEmail) + ' ✓', 'success');
+        if (_mailFilter !== 'contacts') this.load();
       } catch(e) {
         if (w.toast) w.toast('Erreur envoi : ' + (e.message || e), 'error');
       }
@@ -2655,6 +3165,7 @@
   }
 
   function _renderDriveView() {
+    mountHeaderAvatarSwitcher('gdrive', 'viewDrive', 'EVADrive.load()');
     var root = document.getElementById('driveViewBody');
     if (!root) return;
     var st = loadState();
@@ -2675,7 +3186,6 @@
 
     var allAccs = getAllAccountsForSection('gdrive');
     var activeToks = getActiveTokensForSection('gdrive');
-    var stripHtml = renderAccountsStripHtml('gdrive', 'EVADrive.load()');
 
     if (!allAccs.length) {
       root.innerHTML =
@@ -2690,12 +3200,15 @@
 
     if (!activeToks.length) {
       var anyEnabled = allAccs.some(function(a) { return a.enabled; });
+      var prefAccD = allAccs.find(function(a) { return a.enabled && a.reauthRequired; }) || allAccs.find(function(a) { return a.isPrimary; }) || allAccs[0];
       root.innerHTML =
         '<div class="mail-shell">' +
-          stripHtml +
           '<div class="mail-onboard-card">' +
             '<div style="font-size:1.02em;font-weight:700;color:#f4f4f8;margin-bottom:6px;">' + (anyEnabled ? 'Reconnexion Google requise' : 'Aucun compte Drive activé') + '</div>' +
-            '<p style="font-size:0.84em;color:#9a9aa8;line-height:1.6;margin-bottom:12px;">' + (anyEnabled ? 'Cliquez sur <strong>Reconnecter</strong> sur l\'adresse souhaitée ci-dessus pour autoriser Google Drive avec renouvellement automatique.' : 'Activez au moins un compte Google dans la barre ci-dessus.') + '</p>' +
+            '<p style="font-size:0.84em;color:#9a9aa8;line-height:1.6;margin-bottom:12px;">' + (anyEnabled ? 'Utilisez le menu profil Google en haut à droite ou cliquez ci-dessous pour autoriser Google Drive avec renouvellement automatique.' : 'Activez au moins un compte Google depuis l\'avatar en haut à droite.') + '</p>' +
+            (anyEnabled && prefAccD
+              ? '<button type="button" class="btn btn-primary" onclick="EVAConnectors.connectGoogleWorkspace({accountId:\'' + _esc(prefAccD.accountId || '') + '\',loginHint:\'' + _esc(prefAccD.email || '') + '\',isPrimary:' + (!!prefAccD.isPrimary) + ',secondary:' + (!prefAccD.isPrimary) + ',forceConsent:true}).then(function(ok){if(ok)EVADrive.load()})">Reconnecter ' + _esc(prefAccD.email || 'Google') + '</button>'
+              : '') +
           '</div>' +
         '</div>';
       return;
@@ -2707,7 +3220,6 @@
       var drvReauth = _driveError.code === 'GOOGLE_REAUTH_REQUIRED';
       root.innerHTML =
         '<div class="mail-shell">' +
-          stripHtml +
           '<div class="mail-onboard-card">' +
             '<div style="font-size:1em;font-weight:700;color:#f87171;margin-bottom:6px;">Accès Google Drive indisponible (' + _esc(_driveError.detail || _driveError) + ')</div>' +
             '<p style="font-size:0.82em;color:#d4d4dc;line-height:1.55;margin-bottom:12px;">' +
@@ -2722,7 +3234,7 @@
     }
 
     var filesHtml = _driveFiles.length
-      ? _driveFiles.map(function(f) {
+      ? _driveFiles.map(function(f, idx) {
           var meta = _driveKindMeta(f.mimeType);
           var dt = f.modifiedTime ? new Date(f.modifiedTime).toLocaleDateString('fr-FR', { day:'2-digit', month:'short', year:'numeric' }) : '';
           var sz = _formatBytes(f.size);
@@ -2731,14 +3243,15 @@
               '<div class="drive-file-icon ' + meta.cls + '">' + meta.icon + '</div>' +
               '<div style="min-width:0;flex:1;">' +
                 '<div class="drive-file-name" title="' + _esc(f.name) + '">' + _esc(f.name) + '</div>' +
-                '<div class="drive-file-meta">' + _esc(meta.label) + (sz ? ' · ' + sz : '') + (dt ? ' · ' + _esc(dt) : '') + '</div>' +
+                '<div class="drive-file-meta">' + _esc(meta.label) + (sz ? ' · ' + sz : '') + (dt ? ' · ' + dt : '') + '</div>' +
               '</div>' +
             '</div>' +
             '<div class="drive-file-foot">' +
               (f.accountEmail ? '<span class="drive-acc-tag">' + _esc(f.accountEmail) + '</span>' : '<span></span>') +
               '<div class="drive-file-actions">' +
                 (f.webViewLink ? '<a class="btn btn-secondary" style="font-size:0.74em;padding:5px 10px;text-decoration:none;" href="' + _esc(f.webViewLink) + '" target="_blank" rel="noopener noreferrer">Ouvrir</a>' : '') +
-                '<button type="button" class="btn btn-primary" style="font-size:0.74em;padding:5px 10px;" onclick="EVADrive.askEva(\'' + _esc(f.name).replace(/'/g, "\\'") + '\')">Demander à EVA</button>' +
+                '<button type="button" class="btn btn-secondary" style="font-size:0.74em;padding:5px 10px;" onclick="EVADrive.sendByMail(' + idx + ')">Envoyer</button>' +
+                '<button type="button" class="btn btn-primary" style="font-size:0.74em;padding:5px 10px;" onclick="EVADrive.askEvaByIdx(' + idx + ')">Demander à EVA</button>' +
               '</div>' +
             '</div>' +
           '</div>';
@@ -2747,7 +3260,6 @@
 
     root.innerHTML =
       '<div class="mail-shell">' +
-        stripHtml +
         '<div class="mail-toolbar">' +
           '<div class="mail-tabs">' +
             '<button type="button" class="mail-tab' + (_driveFilter === 'all' ? ' active' : '') + '" onclick="EVADrive.setFilter(\'all\')">Tous</button>' +
@@ -2771,6 +3283,23 @@
       if (inp) {
         inp.value = 'Cherche et détaille mon fichier Google Drive « ' + name + ' »';
         if (w.handleSend) w.handleSend();
+      }
+    },
+    askEvaByIdx: function(idx) {
+      var f = _driveFiles[idx];
+      if (f && f.name) this.askEva(f.name);
+    },
+    sendByMail: function(idx) {
+      var f = _driveFiles[idx];
+      if (!f) return;
+      var link = f.webViewLink || (f.id ? ('https://drive.google.com/file/d/' + f.id + '/view') : '');
+      if (w.setView) w.setView('mail');
+      if (w.EVAMail && w.EVAMail.openCompose) {
+        w.EVAMail.openCompose({
+          accountEmail: f.accountEmail || '',
+          subject: 'Partage Google Drive : ' + (f.name || 'Document'),
+          body: 'Bonjour,\n\nVoici le lien vers le document Google Drive « ' + (f.name || 'Document') + ' » :\n' + link + '\n\nBien cordialement,'
+        });
       }
     },
     load: async function() {

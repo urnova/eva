@@ -159,7 +159,7 @@ export async function markAccountReauthRequired(uid, accId, reason = 'invalid_gr
   });
 }
 
-export async function saveLinkedAccountTokens({ uid, googleSub, email, isPrimary, tokens }) {
+export async function saveLinkedAccountTokens({ uid, googleSub, email, displayName, picture, isPrimary, tokens }) {
   const emailLower = email.trim().toLowerCase();
   const accId = stableAccountIdFromGoogleSub(googleSub);
 
@@ -253,6 +253,8 @@ export async function saveLinkedAccountTokens({ uid, googleSub, email, isPrimary
     googleSub,
     email,
     emailLower,
+    displayName: displayName || existingPubData?.displayName || '',
+    picture: picture || existingPubData?.picture || '',
     isPrimary: finalIsPrimary,
     status: 'active',
     errorCode: null,
@@ -503,6 +505,8 @@ export async function handleOAuthCallback(req, res) {
       uid: String(stateDoc.uid),
       googleSub: String(userInfo.id),
       email: String(userInfo.email),
+      displayName: userInfo.name ? String(userInfo.name) : '',
+      picture: userInfo.picture ? String(userInfo.picture) : '',
       isPrimary: typeof stateDoc.isPrimary === 'boolean' ? stateDoc.isPrimary : undefined,
       tokens
     });

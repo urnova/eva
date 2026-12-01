@@ -2017,3 +2017,184 @@ body[data-view="cloudworks"] .eva-panel {
     grid-template-columns: minmax(0, 1fr) !important;
   }
 }
+
+/* ═══ GOOGLE AVATAR SWITCHER (HEADER DROPDOWN) & CONTACTS MANAGER ═══ */
+.gws-avatar-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+.gws-avatar-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 8px 3px 3px;
+  border-radius: 999px;
+  background: #1b1c23;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #f3f4f8;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+}
+.gws-avatar-btn:hover {
+  border-color: rgba(0, 212, 255, 0.45);
+  background: #23242e;
+}
+.gws-ava-circle {
+  position: relative;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 0.78em;
+  color: #fff;
+  overflow: hidden;
+  flex-shrink: 0;
+  border: 1.5px solid rgba(255, 255, 255, 0.18);
+}
+.gws-ava-circle.sm {
+  width: 34px;
+  height: 34px;
+  font-size: 0.84em;
+}
+.gws-ava-circle img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.gws-ava-badge {
+  position: absolute;
+  right: -1px;
+  bottom: -1px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  border: 2px solid #1b1c23;
+}
+.gws-ava-badge.ok { background: #34d399; }
+.gws-ava-badge.exp { background: #f59e0b; }
+.gws-ava-more {
+  font-size: 0.7em;
+  font-weight: 700;
+  color: #38bdf8;
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.14);
+}
+.gws-avatar-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  width: 320px;
+  max-width: min(340px, 88vw);
+  background: #1a1b22;
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  border-radius: 16px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65);
+  z-index: 99990;
+  padding: 10px;
+  display: none;
+  flex-direction: column;
+  gap: 6px;
+}
+.gws-avatar-wrap.open .gws-avatar-menu {
+  display: flex;
+}
+.gws-avatar-menu-head {
+  font-size: 0.72em;
+  font-weight: 700;
+  color: #94a3b8;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  padding: 4px 6px 2px;
+}
+.gws-avatar-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px;
+  border-radius: 11px;
+  background: #13141a;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+}
+.gws-avatar-item.is-primary {
+  border-color: rgba(56, 189, 248, 0.35);
+  background: rgba(56, 189, 248, 0.06);
+}
+.gws-avatar-info {
+  flex: 1;
+  min-width: 0;
+}
+.gws-avatar-name {
+  font-size: 0.8em;
+  font-weight: 600;
+  color: #f4f4f8;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.gws-avatar-email {
+  font-size: 0.71em;
+  color: #9a9aa8;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.gws-avatar-tags {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 3px;
+  flex-wrap: wrap;
+}
+.gws-avatar-menu-foot {
+  display: flex;
+  gap: 6px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  flex-wrap: wrap;
+}
+.mail-contacts-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.mail-contact-form {
+  background: #16161c;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 13px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+.mail-contact-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 10px;
+}
+.mail-contact-card {
+  background: #16161c;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 12px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.mail-contact-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.mail-contact-actions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding-top: 6px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+}

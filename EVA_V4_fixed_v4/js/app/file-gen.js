@@ -135,7 +135,7 @@ function parseEvaActions(content, opts) {
 
   /* ── Exécuter les actions détectées ── */
   var _fileActionTypes = ['pdf','excel','pptx','txt','csv','pdf_repair'];
-  var _connectorActionTypes = ['gws_calendar','gws_gmail','gdrive_query','github_query','mcp_call','codemod_call','slack_query','generate_image','generate_media'];
+  var _connectorActionTypes = ['gws_calendar','gws_gmail','gdrive_query','gdrive_send','eva_contact','github_query','mcp_call','codemod_call','slack_query','generate_image','generate_media'];
   /* Actions CloudWorks nécessitant confirmation avant exécution */
   var _cwActionTypes = ['agentic_task','screenshot','sysinfo','run_script','lock','sleep','shutdown','open_ide_file'];
   var _collectedConnectors = [];
@@ -252,10 +252,40 @@ window.evaProcessConnectorActions = async function(userText, cleanContent) {
   var uTxt = String(userText || '').trim();
   if (!actions.length && uTxt) {
     var mailAddrMatch = uTxt.match(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/);
+    var wantsSaveContact = /\b(ajoute|enregistre|cr[ée]e|mets?|sauvegarde|modifie)\b/i.test(uTxt) && /\bcontacts?\b/i.test(uTxt) && !!mailAddrMatch;
+    var wantsSendDrive = /\b(envoi(?:e|er)?|partage(?:r)?)\b/i.test(uTxt) && /\b(drive|fichier|document)\b/i.test(uTxt);
     var wantsSendMail = /\b(envoi(?:e|er)?|[ée]cri(?:s|re)|r[ée]dige|envo[iy])\b/i.test(uTxt) && (/\b(mails?|e-?mails?|gmail|message)\b/i.test(uTxt) || !!mailAddrMatch);
     var wantsCreateCal = /\b(ajoute|cr[ée]e|planifie|programme|mets?)\b/i.test(uTxt) && /\b(agenda|calendrier|rendez[-\s]?vous|rdv|[ée]v[ée]nement|r[ée]union)\b/i.test(uTxt);
+    var toNameMatch = uTxt.match(/(?:^|\s)(?:à|a|pour)\s+([A-Za-zÀ-ÿ][A-Za-zÀ-ÿ0-9'_-]{1,38})(?=$|[\s,.!?])/i);
 
-    if (wantsSendMail) {
+    if (wantsSaveContact) {
+      var phoneMatch = uTxt.match(/(?:\+?\d[\d\s.-]{7,16}\d)/);
+      var nameGuess = uTxt
+        .replace(mailAddrMatch[0], '')
+        .replace(phoneMatch ? phoneMatch[0] : '', '')
+        .replace(/^(?:ajoute|enregistre|cr[ée]e|mets?|sauvegarde|modifie)\s+(?:le\s+contact\s+|un\s+contact\s+|en\s+contact\s+)?/i, '')
+        .replace(/\b(?:dans\s+(?:mes\s+)?contacts?|avec\s+(?:l[' ]?adresse|le\s+mail)|e?-?mail|num[ée]ro|t[ée]l(?:[ée]phone)?)\b/gi, '')
+        .replace(/[(),:]+/g, ' ')
+        .trim();
+      actions.push({
+        type: 'eva_contact',
+        op: 'upsert',
+        name: nameGuess || mailAddrMatch[0].split('@')[0],
+        email: mailAddrMatch[0],
+        phone: phoneMatch ? phoneMatch[0].trim() : ''
+      });
+    } else if (wantsSendDrive) {
+      var fileGuess = uTxt
+        .replace(/^(?:envoi(?:e|er)?|partage(?:r)?)\s+(?:ce|le|mon|un)?\s*(?:fichier|document)?\s*(?:google\s+)?(?:drive)?\s*/i, '')
+        .replace(/\s+(?:à|a|pour)\s+[A-Za-zÀ-ÿ0-9._%+-]+(?:@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,})?[\s\S]*$/i, '')
+        .trim();
+      actions.push({
+        type: 'gdrive_send',
+        to: mailAddrMatch ? mailAddrMatch[0] : (toNameMatch ? toNameMatch[1] : ''),
+        query: fileGuess,
+        userText: uTxt
+      });
+    } else if (wantsSendMail) {
       var bodyGuess = uTxt
         .replace(/^(?:envoi(?:e|er)?|[ée]cri(?:s|re)|r[ée]dige|envo[iy])\s+(?:un\s+(?:e-?)?mail\s+(?:disant|avec)?\s*)?/i, '')
         .replace(/\s*(?:par\s+)?(?:e-?)?mail\s+(?:[àa]\s*)?[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/i, '')
@@ -265,7 +295,7 @@ window.evaProcessConnectorActions = async function(userText, cleanContent) {
       actions.push({
         type: 'gws_gmail',
         op: 'send',
-        to: mailAddrMatch ? mailAddrMatch[0] : '',
+        to: mailAddrMatch ? mailAddrMatch[0] : (toNameMatch ? toNameMatch[1] : ''),
         subject: bodyGuess ? bodyGuess.slice(0, 48) : 'Message',
         body: bodyGuess || 'Bonjour,'
       });
@@ -327,6 +357,8 @@ window.evaProcessConnectorActions = async function(userText, cleanContent) {
           gws_gmail:    ['Consultation Gmail...', 'Récupération des e-mails...'],
           gws_calendar: ['Consultation Agenda...', 'Lecture de vos événements...'],
           gdrive_query: ['Recherche Google Drive...', 'Exploration de vos fichiers...'],
+          gdrive_send:  ['Partage Drive → Mail...', 'Recherche du fichier et préparation du mail...'],
+          eva_contact:  ['Carnet de contacts...', 'Mise à jour de vos contacts...'],
           github_query: ['Consultation GitHub...', 'Interrogation des dépôts...'],
           mcp_call:     ['Outil connecté...', 'Appel au serveur MCP...'],
           codemod_call: ['Outil connecté...', 'Exécution du connecteur...']
@@ -387,14 +419,26 @@ window.evaProcessConnectorActions = async function(userText, cleanContent) {
           : ('Aucun e-mail récent trouvé' + accStr + '.'));
       } else if (entry.kind === 'agenda') {
         var evs = d.events || [];
+        var winTxt = d.windowDays ? (' dans les **' + d.windowDays + ' prochains jours**') : ' pour cette période';
         fallbackLines.push(evs.length
-          ? ('Voici vos **' + evs.length + '** prochains événements' + (d.account ? (' (' + d.account + ')') : '') + ' :')
-          : 'Aucun événement trouvé dans votre agenda pour cette période.');
+          ? ('Voici vos **' + evs.length + '** prochains événements' + winTxt + (d.account ? (' (' + d.account + ')') : '') + ' :')
+          : ('Aucun événement prévu' + winTxt + (d.account ? (' (' + d.account + ')') : '') + '.'));
       } else if (entry.kind === 'drive') {
         var fs = d.files || [];
         fallbackLines.push(fs.length
           ? ('Voici **' + fs.length + '** fichier(s) Google Drive trouvé(s)' + (d.account ? (' (' + d.account + ')') : '') + ' :')
           : 'Aucun fichier Google Drive trouvé.');
+      } else if (entry.kind === 'contact') {
+        if (d.op === 'upsert' && d.contact) {
+          fallbackLines.push('Contact enregistré dans votre profil : **' + d.contact.name + '** (' + d.contact.email + ').');
+        } else if (d.op === 'delete') {
+          fallbackLines.push(d.note || 'Contact mis à jour.');
+        } else {
+          var cts = d.contacts || [];
+          fallbackLines.push(cts.length
+            ? ('Vos contacts enregistrés (' + cts.length + ') : ' + cts.map(function(c) { return '**' + c.name + '** (' + c.email + ')'; }).join(', ') + '.')
+            : 'Aucun contact enregistré pour le moment. Vous pouvez en ajouter dans **Mails → Contacts**.');
+        }
       }
     });
     if (fallbackLines.length) out = fallbackLines.join('\n');
