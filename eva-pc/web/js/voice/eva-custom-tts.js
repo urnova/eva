@@ -196,22 +196,11 @@ async function speakEvaCustom(text, config, onStart, onEnd) {
 
   if (onStart) try { onStart(); } catch(e) {}
 
-  /* ── Priorité 1 : Piper TTS (qualité + cross-browser) ── */
+  /* ── Priorité 1 : Piper TTS (aucun fallback vers Web Speech) ── */
   try {
     await _speakPiper(text);
-    if (onEnd) try { onEnd(); } catch(e) {}
-    return;
   } catch(e) {
-    console.warn('[EVA-Voice] Piper échoué, fallback Web Speech:', e && e.message);
-  }
-
-  /* ── Priorité 2 : Web Speech API (fallback) ── */
-  await _waitForVoices();
-  if (_cancelled) { if (onEnd) onEnd(); return; }
-  try {
-    await _speakWebSpeech(text, config);
-  } catch(e) {
-    console.warn('[EVA-Voice] Web Speech aussi échoué:', e && e.message);
+    console.warn('[EVA-Voice] Piper échoué (aucun fallback TTS):', e && e.message);
   }
 
   if (onEnd) try { onEnd(); } catch(e) {}

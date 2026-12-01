@@ -277,7 +277,7 @@
         var timeoutMsg = "Le modèle met trop de temps à répondre. Veuillez réessayer votre question.";
         window._jarvisState = 'answering';
         if (window.eva && window.eva.overlay) {
-          window.eva.overlay.setState('speaking', timeoutMsg);
+          window.eva.overlay.show('speaking', timeoutMsg);
         }
         if (typeof window.saveEvaOnlyMsg === 'function') {
           window.saveEvaOnlyMsg(timeoutMsg).catch(function(){});
@@ -465,7 +465,7 @@
   // Écouter les étapes d'actions CloudWorks/QuickWorks pour mettre à jour l'overlay en temps réel
   window.addEventListener('cw:step', function(e) {
     if (window._isJarvisActive && window.eva && window.eva.overlay && e && e.detail && e.detail.step) {
-      window.eva.overlay.setState('cloudworks', e.detail.step);
+      window.eva.overlay.show('cloudworks', e.detail.step);
     }
   });
 
@@ -593,7 +593,7 @@
     console.log('[Jarvis] Début fenêtre écoute réponse utilisateur (7s)...');
 
     if (window.eva && window.eva.overlay) {
-      window.eva.overlay.setState('listening', 'Je vous écoute...');
+      window.eva.overlay.show('listening', 'Je vous écoute...');
     }
 
     window._jarvisListener = function(text, isFinal) {

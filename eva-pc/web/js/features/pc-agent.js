@@ -11,15 +11,24 @@ function showOverlay(state,text,data){
 }
 function updateOverlay(state,text,data){
  try{
+  clearTimeout(overlayHideTimer);overlayHideTimer=null;
   if(w.eva?.overlay?.show)w.eva.overlay.show(state,String(text||'').slice(0,140),data);
   else if(w.eva?.overlay?.setState)w.eva.overlay.setState(state,String(text||'').slice(0,140),data);
  }catch(_){}
 }
 function hideOverlaySoon(state,text){
  try{
+  if(w._isJarvisActive){
+   clearTimeout(overlayHideTimer);overlayHideTimer=null;
+   return;
+  }
   updateOverlay(state,text);
   clearTimeout(overlayHideTimer);
-  overlayHideTimer=setTimeout(()=>{try{if(w.eva?.overlay?.hide)w.eva.overlay.hide();}catch(_){}},3500);
+  overlayHideTimer=setTimeout(()=>{
+   try{
+    if(!w._isJarvisActive&&w.eva?.overlay?.hide)w.eva.overlay.hide();
+   }catch(_){}
+  },3500);
  }catch(_){}
 }
 
@@ -175,7 +184,7 @@ async function consume(uid,id,epoch){
    if(overlayShown){
     hideOverlaySoon(status==='done'?'done':'error',safe.output||safe.error||(status==='done'?'Action terminée':'Échec de la tâche'));
    }
-  }else if(overlayShown){
+  }else if(overlayShown&&!w._isJarvisActive){
    try{w.eva?.overlay?.hide?.();}catch(_){}
   }
   current=null;

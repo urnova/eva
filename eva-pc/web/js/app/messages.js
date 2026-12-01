@@ -1354,7 +1354,7 @@ function streamEvaMsg(content) {
       window._jarvisState = 'answering';
       var preview = plain.substring(0, 100) + (plain.length > 100 ? '...' : '');
       if (window.eva && window.eva.overlay) {
-        window.eva.overlay.setState('speaking', preview);
+        window.eva.overlay.show('speaking', preview);
       } else if (window.eva && window.eva.jarvis) {
         window.eva.jarvis.setState('speaking', preview, true);
       }

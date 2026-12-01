@@ -69,20 +69,17 @@ function _pcm16B64ToAudioBlob(b64, mimeType) {
 }
 var _streamTimer = null;
 
-/* ── Helper de secours vocal gratuit (EvaCustomTTS / Web Speech / SAPI) sans jamais bloquer le cycle ── */
+/* ── Notification sans fallback vers un autre moteur TTS (débloque simplement le cycle vocal) ── */
 var _lastTtsWarningTime = 0;
-function _notifyTtsFallback(toastMsg, vocalNotice, originalText, cfg, onStart, onEnd) {
-  if (window.toast) {
+function _failTtsNoFallback(toastMsg, reason, onEnd) {
+  var now = Date.now();
+  if (toastMsg && window.toast && (now - _lastTtsWarningTime > 15000)) {
+    _lastTtsWarningTime = now;
     try { window.toast(toastMsg, 'warning'); } catch(_) {}
   }
-  var now = Date.now();
-  var textToSpeak = originalText;
-  // Ne vocaliser l'avertissement qu'une fois toutes les 5 minutes pour ne pas saturer l'écoute
-  if (now - _lastTtsWarningTime > 5 * 60 * 1000) {
-    _lastTtsWarningTime = now;
-    textToSpeak = vocalNotice ? (vocalNotice + ' ' + originalText) : originalText;
-  }
-  _speakFallback(textToSpeak, cfg, onStart, onEnd);
+  if (reason) console.warn('[EVA TTS] Aucun fallback TTS — échec:', reason);
+  window._lastTtsEndTime = Date.now();
+  if (onEnd) onEnd();
 }
 
 function _splitTtsChunks(text, firstMax, nextMax) {
@@ -235,13 +232,9 @@ function _getEngine(config) {
             finishEdge(_edgeAbort || myGen !== _ttsGen);
           };
           _edgeAudio.play().catch(function(err) {
-            console.warn('[EVA TTS Edge] Lecture bloquée:', err);
+            console.warn('[EVA TTS Edge] Lecture bloquée (aucun fallback):', err);
             if (isBlob) try { URL.revokeObjectURL(src); } catch(_) {}
-            if (_edgeAbort || myGen !== _ttsGen) { finishEdge(true); return; }
-            if (window.eva && window.eva.tts && window.eva.tts.setMicPaused) {
-              try { window.eva.tts.setMicPaused(false); } catch(_) {}
-            }
-            _speakFallback(text, cfg, null, function() { if (myGen === _ttsGen && onEnd) onEnd(); });
+            finishEdge(_edgeAbort || myGen !== _ttsGen);
           });
         };
 
@@ -255,11 +248,8 @@ function _getEngine(config) {
             }
           }).catch(function(err) {
             if (_edgeAbort || myGen !== _ttsGen) { finishEdge(true); return; }
-            console.warn('[EVA TTS Edge PC] Fallback local:', err);
-            if (window.eva && window.eva.tts && window.eva.tts.setMicPaused) {
-              try { window.eva.tts.setMicPaused(false); } catch(_) {}
-            }
-            _speakFallback(text, cfg, null, function() { if (myGen === _ttsGen && onEnd) onEnd(); });
+            console.warn('[EVA TTS Edge PC] Indisponible (aucun fallback):', err);
+            finishEdge(false);
           });
         } else {
           fetch('/api/tts', {
@@ -275,8 +265,8 @@ function _getEngine(config) {
             playBlobOrB64(URL.createObjectURL(blob), true);
           }).catch(function(err) {
             if (_edgeAbort || myGen !== _ttsGen || (err && err.name === 'AbortError')) { finishEdge(true); return; }
-            console.warn('[EVA TTS Edge API] Fallback local:', err);
-            _speakFallback(text, cfg, onStart, function() { if (myGen === _ttsGen && onEnd) onEnd(); });
+            console.warn('[EVA TTS Edge API] Indisponible (aucun fallback):', err);
+            finishEdge(false);
           });
         }
       },
@@ -304,20 +294,11 @@ function _getEngine(config) {
                         (window.S && window.S.config && window.S.config.geminiTtsVoice) ||
                         'Aoede';
         if (!key) {
-          _notifyTtsFallback(
-            'Clé Gemini manquante — Voix Edge active',
-            'La clé Google Gemini n\'est pas configurée. Je bascule sur la voix gratuite.',
-            text, cfg, onStart, onEnd
-          );
+          _failTtsNoFallback('Clé Gemini manquante pour Gemini TTS', 'MISSING_GEMINI_KEY', onEnd);
           return;
         }
-        var chunks = _splitTtsChunks(text, 85, 200);
+        var chunks = _splitTtsChunks(text, 180, 420);
         if (!chunks.length) { if (onEnd) onEnd(); return; }
-        // Gemini TTS preview est trop lent sur les réponses > 240 car. : Edge Neural démarre en < 0.5s
-        if (String(text || '').length > 240 || chunks.length > 3) {
-          _speakEdgeFallback(text, cfg, onStart, onEnd);
-          return;
-        }
 
         _geminiAbort = false;
         var myGen = _ttsGen;
@@ -335,7 +316,7 @@ function _getEngine(config) {
         var fetchChunk = function(chunkText, isFirstChunk) {
           var ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
           var timedOut = false;
-          var timeoutMs = isFirstChunk ? 2000 : 4000;
+          var timeoutMs = isFirstChunk ? 15000 : 25000;
           var timer = ctrl ? setTimeout(function() { timedOut = true; try { ctrl.abort(); } catch(_) {} }, timeoutMs) : null;
           var onMasterAbort = function() { if (ctrl) try { ctrl.abort(); } catch(_) {} };
           if (sig && typeof sig.addEventListener === 'function') {
@@ -417,21 +398,14 @@ function _getEngine(config) {
             finishGem(true);
             return;
           }
-          console.warn('[EVA TTS Gemini] Bascule rapide Edge Neural:', (err && err.message) || err);
+          console.warn('[EVA TTS Gemini] Erreur (aucun fallback):', (err && err.message) || err);
           _geminiAudio = null;
-          if (window.eva && window.eva.tts && window.eva.tts.setMicPaused) {
-            try { window.eva.tts.setMicPaused(false); } catch(_) {}
+          if (!started && window.toast) {
+            try {
+              window.toast(err && err.isTimeout ? 'Gemini TTS : délai dépassé' : 'Gemini TTS indisponible', 'warning');
+            } catch(_) {}
           }
-          if (!started) {
-            if (window.toast) {
-              try {
-                window.toast(err && err.isTimeout ? 'Gemini TTS trop lent — Voix Edge activée' : 'Gemini TTS indisponible — Voix Edge activée', 'info');
-              } catch(_) {}
-            }
-            _speakEdgeFallback(text, cfg, onStart, function() { if (myGen === _ttsGen && onEnd) onEnd(); });
-          } else {
-            finishGem(false);
-          }
+          finishGem(false);
         });
       },
       stop: function() {
@@ -478,15 +452,13 @@ function _getEngine(config) {
             _pollinationsAudio.onerror = function() { try { URL.revokeObjectURL(bUrl); } catch(_) {} finishPoli(_poliAbort || myGen !== _ttsGen); };
             _pollinationsAudio.play().catch(function() {
               try { URL.revokeObjectURL(bUrl); } catch(_) {}
-              if (_poliAbort || myGen !== _ttsGen) { finishPoli(true); return; }
-              _pollinationsAudio = null;
-              _speakFallback(text, cfg, onStart, function() { if (myGen === _ttsGen && onEnd) onEnd(); });
+              finishPoli(_poliAbort || myGen !== _ttsGen);
             });
           })
           .catch(function(err) {
             if (_poliAbort || myGen !== _ttsGen || (err && err.name === 'AbortError')) { finishPoli(true); return; }
-            _pollinationsAudio = null;
-            _speakFallback(text, cfg, onStart, function() { if (myGen === _ttsGen && onEnd) onEnd(); });
+            console.warn('[EVA TTS Pollinations] Erreur (aucun fallback):', err);
+            finishPoli(false);
           });
       },
       stop: function() {
@@ -504,10 +476,10 @@ function _getEngine(config) {
     return window.EvaCustomTTS || null;
   }
   if (prov === 'kokoro' || prov === 'eva') {
-    return window.KokoroTTS || window.EvaCustomTTS || null;
+    return window.KokoroTTS || null;
   }
   if (prov === 'piper') {
-    return window.PiperTTS || window.EvaCustomTTS || null;
+    return window.PiperTTS || null;
   }
   if (prov === 'sapi') {
     if (window.eva && window.eva.tts) {
@@ -542,12 +514,7 @@ function _getEngine(config) {
                       '21m00Tcm4TlvDq8ikWAM'; /* Rachel par défaut */
 
         if (!key) {
-          console.warn('[EVA TTS] ElevenLabs : clé API manquante, bascule sur synthèse gratuite.');
-          _notifyTtsFallback(
-            "Clé ElevenLabs manquante — Voix gratuite active",
-            "La clé ElevenLabs n'est pas configurée. Je bascule sur la voix gratuite.",
-            text, cfg, onStart, onEnd
-          );
+          _failTtsNoFallback("Clé ElevenLabs manquante", 'MISSING_ELEVENLABS_KEY', onEnd);
           return;
         }
 
@@ -604,23 +571,11 @@ function _getEngine(config) {
           _elevenlabsAudio = null;
           var msg = (e && e.message) ? e.message : String(e);
           if (msg.includes('QUOTA_EXCEEDED') || msg.includes('429') || msg.includes('quota') || msg.includes('credit')) {
-            _notifyTtsFallback(
-              "Quota vocal ElevenLabs atteint",
-              "Votre quota ElevenLabs est épuisé. Je bascule sur la voix gratuite.",
-              text, cfg, onStart, function() { if (myGenEleven === _ttsGen && onEnd) onEnd(); }
-            );
+            _failTtsNoFallback("Quota vocal ElevenLabs atteint", msg, function() { if (myGenEleven === _ttsGen && onEnd) onEnd(); });
           } else if (msg.includes('INVALID_KEY') || msg.includes('401') || msg.includes('403')) {
-            _notifyTtsFallback(
-              "Clé ElevenLabs invalide",
-              "Votre clé ElevenLabs est invalide. Je bascule sur la voix gratuite.",
-              text, cfg, onStart, function() { if (myGenEleven === _ttsGen && onEnd) onEnd(); }
-            );
+            _failTtsNoFallback("Clé ElevenLabs invalide", msg, function() { if (myGenEleven === _ttsGen && onEnd) onEnd(); });
           } else {
-            _notifyTtsFallback(
-              "ElevenLabs indisponible — Voix gratuite active",
-              "Le service ElevenLabs est indisponible. Je bascule sur la voix gratuite.",
-              text, cfg, onStart, function() { if (myGenEleven === _ttsGen && onEnd) onEnd(); }
-            );
+            _failTtsNoFallback("ElevenLabs indisponible", msg, function() { if (myGenEleven === _ttsGen && onEnd) onEnd(); });
           }
         });
       },
@@ -643,12 +598,7 @@ function _getEngine(config) {
         var voice = (cfg && cfg.openAITTSVoice) ||
                     (window.S && window.S.config && window.S.config.openAITTSVoice) || 'nova';
         if (!key) {
-          console.warn('[EVA TTS] OpenAI TTS : clé API manquante, fallback gratuit.');
-          _notifyTtsFallback(
-            "Clé OpenAI TTS manquante",
-            "La clé OpenAI n'est pas configurée. Je bascule sur la voix gratuite.",
-            text, cfg, onStart, onEnd
-          );
+          _failTtsNoFallback("Clé OpenAI TTS manquante", 'MISSING_OPENAI_KEY', onEnd);
           return;
         }
         _openaiAbort = false;
@@ -691,17 +641,9 @@ function _getEngine(config) {
           window._openaiAudio = null;
           var msg = (e && e.message) ? e.message : String(e);
           if (msg.includes('QUOTA_EXCEEDED') || msg.includes('429') || msg.includes('quota')) {
-            _notifyTtsFallback(
-              "Quota vocal OpenAI atteint",
-              "Votre quota OpenAI est épuisé. Je bascule sur la voix gratuite.",
-              text, cfg, onStart, function() { if (myGenOai === _ttsGen && onEnd) onEnd(); }
-            );
+            _failTtsNoFallback("Quota vocal OpenAI atteint", msg, function() { if (myGenOai === _ttsGen && onEnd) onEnd(); });
           } else {
-            _notifyTtsFallback(
-              "OpenAI TTS indisponible",
-              "Le service OpenAI TTS est indisponible. Je bascule sur la voix gratuite.",
-              text, cfg, onStart, function() { if (myGenOai === _ttsGen && onEnd) onEnd(); }
-            );
+            _failTtsNoFallback("OpenAI TTS indisponible", msg, function() { if (myGenOai === _ttsGen && onEnd) onEnd(); });
           }
         });
       },
@@ -928,6 +870,9 @@ window.EVATTS = {
     _currentText = clean;
     var myGen = _ttsGen;
 
+    var prov = (config && config.voiceProvider) ||
+               (window.S && window.S.config && window.S.config.voiceProvider) ||
+               'edge-neural';
     var engine = _getEngine(config);
     if (engine && typeof engine.speak === 'function') {
       _speaking = true;
@@ -949,24 +894,26 @@ window.EVATTS = {
         );
         if (ret && typeof ret.catch === 'function') {
           ret.catch(function(asyncErr) {
-            console.warn('[EVA TTS] Engine async error, fallback natif:', asyncErr);
+            console.warn('[EVA TTS] Engine async error (aucun fallback):', asyncErr);
             if (myGen !== _ttsGen) return;
-            _speakFallback(clean, config,
-              function() { _speaking = true; _updateSkipBtn(); },
-              function() { if (myGen === _ttsGen) { _speaking = false; _updateSkipBtn(); _onSpeakEnd(); } }
-            );
+            _speaking = false;
+            _updateSkipBtn();
+            _onSpeakEnd();
           });
         }
       } catch(engineErr) {
-        console.warn('[EVA TTS] Engine custom error, fallback natif:', engineErr);
-        _speakFallback(clean, config,
-          function() { _speaking = true; _updateSkipBtn(); },
-          function() { if (myGen === _ttsGen) { _speaking = false; _updateSkipBtn(); _onSpeakEnd(); } }
-        );
+        console.warn('[EVA TTS] Engine custom error (aucun fallback):', engineErr);
+        _speaking = false;
+        _updateSkipBtn();
+        _onSpeakEnd();
       }
-    } else {
-      /* Fallback Web Speech */
+    } else if (prov === 'native' || prov === 'webspeech' || prov === 'browser') {
       _speakNative(clean, config);
+    } else {
+      console.warn('[EVA TTS] Moteur vocal indisponible (aucun fallback):', prov);
+      _speaking = false;
+      _updateSkipBtn();
+      _onSpeakEnd();
     }
   },
 
