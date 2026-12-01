@@ -4218,6 +4218,25 @@ html.eva-pwa .sb-footer {
   background: #121216;
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
 }
+.eva-media-card.eva-media-card-audio {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: min(100%, 380px);
+  min-width: 260px;
+  padding: 10px 12px;
+  overflow: visible;
+}
+.eva-media-card-audio audio {
+  width: 100%;
+  min-width: 210px;
+  height: 38px;
+  display: block;
+}
+.eva-media-card-audio .eva-media-save-btn {
+  position: static;
+  flex-shrink: 0;
+}
 .eva-media-img {
   display: block;
   width: 100%;

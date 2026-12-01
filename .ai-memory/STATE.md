@@ -1,7 +1,19 @@
 ﻿# STATE — E.V.A Multiplateforme
 
-- **Phase actuelle** : **V4.13 / Desktop v5.6.54 publiée** (`eva-pc` **v5.6.54** compilée et publiée sur GitHub Releases `E.V.A-Setup-5.6.54.exe`, tag `v5.6.54`, et `EVA_V4_fixed_v4/` + `eva-pc/` poussés sur `origin/main`).
-- **Correctifs v5.6.54** :
+- **Phase actuelle** : **V4.14 / Desktop v5.6.56 publiée** (`eva-pc` **v5.6.56** compilée et publiée sur GitHub Releases `E.V.A-Setup-5.6.56.exe`, tag `v5.6.56`, et `EVA_V4_fixed_v4/` + `eva-pc/` poussés sur `origin/main`).
+- **Correctifs v5.6.55–v5.6.56** :
+  - **Cerveau sans bouton manuel (`auth.js`, `settings-panel.js`)** : suppression du bouton manuel et de l'alerte jaune dans **Paramètres → Cerveau**, avec récupération silencieuse au login si besoin (`!memoryResetAt`).
+  - **Audit complet modèles IA / Image / Audio / Vidéo / TTS (`providers.js`, `tts.js`, `chat-session.js`, `settings-panel.js`, `core.js`, `file-gen.js`, `chat.css`)** :
+    - Gemini : support `gemini-3.8-flash` + repli auto sur HTTP `404` / dépréciation ; Claude : `claude-sonnet-5-5`, `claude-haiku-5-5`, `claude-opus-5-5`, `claude-sonnet-4-6` (repli transparent des anciens IDs 2024) ; OpenAI : ajout `gpt-4.1`, `gpt-4.1-mini`, `o4-mini` ; Pollinations : clé optionnelle `pollinationsApiKey` vers `gen.pollinations.ai` et repli `openai-fast` sur `text.pollinations.ai`.
+    - Audio & Musique : retrait de l'endpoint mort `text.pollinations.ai/?model=openai-audio` (`404`), ajout de `eva-edge-audio` (`/api/tts` & `edgeSpeak` gratuit sans clé), `puter-audio`, `pollinations-music` (`music`), `pollinations-lyria` (`lyria`), `huggingface-music` (`facebook/musicgen-small`), en-tête RIFF/WAV ajouté au PCM16 Gemini (`_pcmBase64ToWavDataUrl`), et classe `.eva-media-card-audio` empêchant l'écrasement du lecteur `<audio>`.
+    - Vidéo : remplacement de l'alias invalide `seedance` par `seedance-2.0` (`wan2.7`, `p-video`, `grok-imagine-video` sur `gen.pollinations.ai/video`), ajout `puter-video` (`wan-ai/wan2.7-i2v`), séparation des cooldowns Pollinations par modalité (`image`/`audio`/`video`).
+  - **Compteurs sidebar `Chats` / `Vocal` (`conversations.js`)** : suppression du plafond `.limit(50)` dans `loadConvs()` et nettoyage immédiat de `_convsPinnedMap`/`_convsRecentMap` dans `delConv()` afin qu'une suppression dans `Vocal` ne gonfle plus `Chats` et qu'une suppression dans `Chats` décrémente bien le compteur.
+- **Vérifications exécutées (v5.6.56)** :
+  - `node --check` sur tous les fichiers JS modifiés (`EVA_V4_fixed_v4/` + `eva-pc/web/`) : OK ;
+  - `npx tsc --noEmit` (`eva-pc/`) : exit `0` ;
+  - Suite VM comportementale (`verify_fixes.cjs`) : `7/7` passés ;
+  - `node deploy.js` (`eva-pc` v5.6.56) : compilé + `E.V.A-Setup-5.6.56.exe` publié sur GitHub Releases (`tag=v5.6.56`).
+- **Historique v5.6.54** (`bbd50ad`, `E.V.A-Setup-5.6.54.exe`) :
   - **Quotas 24h / 1h / 1min & Utilisation (`providers.js`, `chat-handler.js`, `auth.js`, `chat-session.js`, `settings-panel.js`, `live-mode.js`)** : passage direct de la référence `S.config` (fin des copies figées), priorité à `S.config` dans `EVAQuotas._readLimitField`, suivi par timestamps glissants 24h/1h/1min (`dailyQuotaLimit`, `hourlyQuotaLimit`, `minuteQuotaLimit`), déplacement de `Contexte mémorisé (sContextLen)` dans **Utilisation**, et retrait du mot « CloudWorks » des statistiques d'utilisation.
   - **Récupération Mémoire Neuronale / Cerveau (`firestore.rules`, `auth.js`, `memory.js`, `settings-panel.js`)** : ajout des règles Firestore `users/{userId}/brain/{docId}` et `users/{userId}/memory/{docId}`, normalisation objet/tableau dans `renderBrainMap`, récupération multi-sources (`evaMemory`, `resume`, `brain/*`, `memory/*`), diagnostics de permissions (`_evaBrainDiagnostics`), et reconstruction complète via `recoverEvaMemoryFromHistory()`.
   - **Paramètres IA, Logos SVG & Séparation Image / Audio / Vidéo (`settings-panel.js`, `providers.js`, `messages.js`, `file-gen.js`, `core.js`)** : section **Officiel Astral (E.V.A)**, logos vectoriels de marque sur IA & Voix, séparation en 3 sections indépendantes (**Génération Image**, **Génération Audio**, **Génération Vidéo**) avec leurs modèles et état désactivé propagé au prompt d'Eva, correctifs `ai-horde` (`r2: false`), `gemini-imagen` (`gemini-2.5-flash-image`), `huggingface-flux`, et rendu `![alt](url)` en `<img>` dans `core.js`.

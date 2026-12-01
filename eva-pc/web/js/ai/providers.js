@@ -458,38 +458,51 @@ class ClaudeProvider {
       return { success: false, error: 'Claude API key not configured' };
     }
 
-    try {
-      const model = this.config.claudeModel || 'claude-3-5-sonnet-20241022';
+    const legacyMap = {
+      'claude-3-opus-20240229': 'claude-opus-5-5',
+      'claude-3-5-sonnet-20241022': 'claude-sonnet-5-5',
+      'claude-3-5-haiku-20241022': 'claude-haiku-5-5'
+    };
+    const rawM = this.config.claudeModel || 'claude-sonnet-5-5';
+    const primary = legacyMap[rawM] || rawM;
+    const pool = [primary].concat(['claude-sonnet-5-5', 'claude-haiku-5-5', 'claude-3-5-sonnet-20241022'].filter(m => m !== primary));
 
-      const response = await fetch('https://api.anthropic.com/v1/messages', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-api-key': this.apiKey,
-          'anthropic-version': '2023-06-01',
-          'anthropic-dangerous-direct-browser-access': 'true'
-        },
-        body: JSON.stringify({
-          model,
-          system: systemPrompt,
-          messages,
-          max_tokens: 8000
-        })
-      });
+    let lastErr = 'Erreur Claude';
+    for (const model of pool) {
+      try {
+        const response = await fetch('https://api.anthropic.com/v1/messages', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-api-key': this.apiKey,
+            'anthropic-version': '2023-06-01',
+            'anthropic-dangerous-direct-browser-access': 'true'
+          },
+          body: JSON.stringify({
+            model,
+            system: systemPrompt,
+            messages,
+            max_tokens: 8000
+          })
+        });
 
-      const data = await response.json();
+        const data = await response.json();
+        if (data.error) {
+          lastErr = data.error.message || ('Claude HTTP ' + response.status);
+          if (response.status === 404 || /not_found|model/i.test(lastErr)) continue;
+          throw new Error(lastErr);
+        }
 
-      if (data.error) {
-        throw new Error(data.error.message);
+        return {
+          success: true,
+          content: data.content[0].text,
+          modelUsed: model
+        };
+      } catch (error) {
+        return { success: false, error: error.message };
       }
-
-      return {
-        success: true,
-        content: data.content[0].text
-      };
-    } catch (error) {
-      return { success: false, error: error.message };
     }
+    return { success: false, error: lastErr };
   }
 }
 
@@ -804,28 +817,36 @@ class PollinationsProvider {
   async sendMessage(messages, systemPrompt) {
     if (systemPrompt === undefined) systemPrompt = window.EVA_SYSTEM_PROMPT || 'Tu es Eva, une assistante IA bienveillante.';
     const model = this.config.pollinationsModel || 'openai-fast';
+    const pKey = (this.config.pollinationsApiKey || '').trim();
     const allMessages = [{ role: 'system', content: systemPrompt }, ...messages];
 
     /* Modèles de raisonnement (exposent leurs vraies pensées) */
     const isReasoningModel = (model === 'gemini-thinking' || model === 'deepseek-reasoning' ||
                               model === 'deepseek-r1' || model.includes('thinking') || model.includes('-r1'));
 
-    /* Endpoints Pollinations compatibles CORS navigateur */
-    const ENDPOINTS = [
-      'https://text.pollinations.ai/openai',
-      'https://gen.pollinations.ai/v1/chat/completions'
-    ];
+    const attempts = pKey
+      ? [
+          { url: 'https://gen.pollinations.ai/v1/chat/completions', model, key: pKey },
+          { url: 'https://text.pollinations.ai/openai', model: 'openai-fast', key: '' }
+        ]
+      : (model === 'openai-fast' || model === 'openai')
+        ? [{ url: 'https://text.pollinations.ai/openai', model, key: '' }]
+        : [
+            { url: 'https://text.pollinations.ai/openai', model, key: '' },
+            { url: 'https://text.pollinations.ai/openai', model: 'openai-fast', key: '' }
+          ];
 
-    /* Fonction d'appel avec timeout via AbortController */
-    const _fetchEndpoint = async (url, mdl, timeoutMs) => {
+    const _fetchEndpoint = async (att, timeoutMs) => {
       const ctrl = new AbortController();
       const timer = setTimeout(() => ctrl.abort(), timeoutMs);
       try {
-        const response = await fetch(url, {
+        const headers = { 'Content-Type': 'application/json' };
+        if (att.key) headers['Authorization'] = 'Bearer ' + att.key;
+        const response = await fetch(att.url, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers,
           signal: ctrl.signal,
-          body: JSON.stringify({ model: mdl, messages: allMessages, stream: false })
+          body: JSON.stringify({ model: att.model, messages: allMessages, stream: false })
         });
         clearTimeout(timer);
         return response;
@@ -835,41 +856,35 @@ class PollinationsProvider {
       }
     };
 
-    /* ── Tentative 1 & 2 : nouveau domaine puis legacy ── */
     let response = null;
+    let modelUsed = model;
     let lastError = null;
 
-    for (const endpoint of ENDPOINTS) {
+    for (let ai = 0; ai < attempts.length; ai++) {
+      const att = attempts[ai];
+      const hasNext = ai < attempts.length - 1;
       try {
-        const r = await _fetchEndpoint(endpoint, model, 40000);
-        /* Succès HTTP ou erreur récupérable */
-        if (r.ok) { response = r; break; }
+        const r = await _fetchEndpoint(att, 40000);
+        if (r.ok) { response = r; modelUsed = att.model; break; }
 
-        /* Erreur serveur (500, ENOSPC, etc.) → essayer l'endpoint suivant */
         const errText = await r.text().catch(() => '');
         const isServerErr = r.status >= 500;
-        const isEnospc    = errText.includes('ENOSPC') || errText.includes('no space left');
+        const isFreeLimit = r.status === 402 || r.status === 401 || r.status === 404;
 
+        if ((isFreeLimit || isServerErr) && hasNext) {
+          console.warn('[EVA Pollinations] ' + att.url + ' (' + att.model + ') → HTTP ' + r.status + ' — tentative repli...');
+          continue;
+        }
         if (r.status === 429) {
-          return { success: false, error: 'Pollinations — trop de requêtes. Réessaie dans quelques secondes.' };
+          return { success: false, error: 'Pollinations — trop de requêtes. Réessayez dans quelques secondes.' };
         }
-        if (isServerErr && endpoint === ENDPOINTS[ENDPOINTS.length - 1]) {
-          /* Dernier endpoint aussi en erreur */
-          lastError = isEnospc
-            ? 'Serveurs Pollinations saturés (ENOSPC). Bascule automatique en cours...'
-            : 'Pollinations erreur ' + r.status + '. Nouvelle tentative...';
-          break;
+        if (r.status === 402) {
+          return { success: false, error: 'Ce modèle Pollinations est limité sans clé API (ajoutez une clé Pollinations ou utilisez openai-fast).' };
         }
-        if (isServerErr) {
-          console.warn('[EVA Pollinations] ' + endpoint + ' → ' + r.status + (isEnospc ? ' (ENOSPC)' : '') + ' — essai endpoint suivant…');
-          continue; /* Essayer l'endpoint suivant */
-        }
-        /* Autre erreur HTTP non-5xx */
-        lastError = 'Pollinations erreur ' + r.status;
+        lastError = 'Pollinations erreur ' + r.status + (errText ? ' : ' + errText.slice(0, 120) : '');
         break;
       } catch(e) {
         if (e.name === 'AbortError') {
-          console.warn('[EVA Pollinations] Timeout sur ' + endpoint + ' — essai suivant…');
           lastError = 'Délai dépassé';
         } else {
           lastError = e.message;
@@ -877,12 +892,10 @@ class PollinationsProvider {
       }
     }
 
-    /* ── Aucune réponse Pollinations (jamais d'appel Puter silencieux ici) ── */
     if (!response) {
       return { success: false, error: lastError || 'Pollinations inaccessible. Vérifiez votre connexion ou changez de provider IA.' };
     }
 
-    /* ── Lecture de la réponse ── */
     let data;
     try {
       data = await response.json();
@@ -897,7 +910,6 @@ class PollinationsProvider {
     let rawContent = data.choices[0].message.content || '';
     let thinkingContent = null;
 
-    /* Extraire le vrai bloc <think>...</think> des modèles de raisonnement */
     if (isReasoningModel) {
       const thinkMatch = rawContent.match(/<think>([\s\S]*?)<\/think>/i);
       if (thinkMatch) {
@@ -913,7 +925,8 @@ class PollinationsProvider {
       success: true,
       content: rawContent.trim(),
       thinking: thinkingContent,
-      isReasoning: !!thinkingContent
+      isReasoning: !!thinkingContent,
+      modelUsed
     };
   }
 }
@@ -1125,8 +1138,8 @@ class GeminiProvider {
     const apiKey = (this.config.geminiApiKey || '').trim();
     if (!apiKey) return { success: false, error: 'Clé API Google Gemini manquante.' };
     const rawPrimary = this.config.geminiModel || 'gemini-2.5-flash';
-    const primaryModel = /^gemini-2\.0-flash/i.test(rawPrimary) ? 'gemini-2.5-flash' : rawPrimary;
-    const fallbackPool = ['gemini-2.5-flash', 'gemini-2.5-flash-lite'];
+    const primaryModel = /^gemini-2\.0-flash/i.test(rawPrimary) ? 'gemini-3.8-flash' : rawPrimary;
+    const fallbackPool = ['gemini-3.8-flash', 'gemini-2.5-flash', 'gemini-2.5-flash-lite'];
     const modelsToTry = [primaryModel].concat(fallbackPool.filter(m => m !== primaryModel));
     const contents = (messages || []).map(m => ({
       role: m.role === 'assistant' ? 'model' : 'user',
@@ -1143,6 +1156,8 @@ class GeminiProvider {
     const isTransientStatus = (st, msg) =>
       st === 429 || st === 500 || st === 502 || st === 503 || st === 504 ||
       /high demand|overloaded|temporarily unavailable|resource_exhausted|try again/i.test(String(msg || ''));
+    const isModelGone = (st, msg) =>
+      (st === 404 || st === 400) && /no longer available|not found|not supported|deprecated|unknown model/i.test(String(msg || ''));
 
     let lastError = 'Serveurs Google Gemini temporairement indisponibles.';
     for (let mi = 0; mi < modelsToTry.length; mi++) {
@@ -1165,6 +1180,10 @@ class GeminiProvider {
             lastError = isTransientStatus(r.status, rawMsg)
               ? 'Serveurs Google Gemini temporairement saturés (HTTP ' + r.status + ').'
               : rawMsg;
+            if (isModelGone(r.status, rawMsg)) {
+              console.warn('[GeminiProvider] ' + mName + ' indisponible (' + r.status + '), repli vers modèle suivant...');
+              break;
+            }
             if (!isTransientStatus(r.status, rawMsg)) {
               return { success: false, error: lastError };
             }
@@ -1206,9 +1225,9 @@ const EVAMedia = {
   isEnabled(cfg) {
     return this.isImageEnabled(cfg) || this.isAudioEnabled(cfg) || this.isVideoEnabled(cfg);
   },
-  getPollinationsRemainingSec() {
+  getPollinationsRemainingSec(modality) {
     try {
-      const uid = (window.S && window.S.user && window.S.user.uid) || 'anon';
+      const uid = ((window.S && window.S.user && window.S.user.uid) || 'anon') + ':' + (modality || 'image');
       const last = this._cooldownByUid[uid] || 0;
       const diff = Date.now() - last;
       if (diff >= 0 && diff < this.POLLINATIONS_COOLDOWN_MS) {
@@ -1217,11 +1236,42 @@ const EVAMedia = {
     } catch (_) {}
     return 0;
   },
-  _markPollinationsUsed() {
+  _markPollinationsUsed(modality) {
     try {
-      const uid = (window.S && window.S.user && window.S.user.uid) || 'anon';
+      const uid = ((window.S && window.S.user && window.S.user.uid) || 'anon') + ':' + (modality || 'image');
       this._cooldownByUid[uid] = Date.now();
     } catch (_) {}
+  },
+  _pcmBase64ToWavDataUrl(b64, sampleRate = 24000, channels = 1) {
+    const bin = atob(b64);
+    const pcmLen = bin.length;
+    if (pcmLen >= 4 && bin.slice(0, 4) === 'RIFF') {
+      return 'data:audio/wav;base64,' + b64;
+    }
+    const header = new ArrayBuffer(44);
+    const v = new DataView(header);
+    const ws = (off, s) => { for (let i = 0; i < s.length; i++) v.setUint8(off + i, s.charCodeAt(i)); };
+    ws(0, 'RIFF');
+    v.setUint32(4, 36 + pcmLen, true);
+    ws(8, 'WAVE');
+    ws(12, 'fmt ');
+    v.setUint32(16, 16, true);
+    v.setUint16(20, 1, true);
+    v.setUint16(22, channels, true);
+    v.setUint32(24, sampleRate, true);
+    v.setUint32(28, sampleRate * channels * 2, true);
+    v.setUint16(32, channels * 2, true);
+    v.setUint16(34, 16, true);
+    ws(36, 'data');
+    v.setUint32(40, pcmLen, true);
+    const out = new Uint8Array(44 + pcmLen);
+    out.set(new Uint8Array(header), 0);
+    for (let i = 0; i < pcmLen; i++) out[44 + i] = bin.charCodeAt(i);
+    let b = '';
+    for (let i = 0; i < out.length; i += 8192) {
+      b += String.fromCharCode.apply(null, out.subarray(i, i + 8192));
+    }
+    return 'data:audio/wav;base64,' + btoa(b);
   },
   async _blobToDataUrl(blob) {
     return await new Promise((resolve, reject) => {
@@ -1303,29 +1353,24 @@ const EVAMedia = {
       return { success: false, disabled: true, error: 'Génération d\'images désactivée par défaut. Activez-la dans Paramètres → IA.' };
     }
     const prov = c.mediaImageProvider || 'pollinations-flux';
+    if (prov === 'puter-image') {
+      if (typeof puter === 'undefined' || !puter?.ai?.txt2img) {
+        return { success: false, error: 'SDK Puter non disponible. Connectez-vous à Puter dans Paramètres → IA.' };
+      }
+      try {
+        const imgEl = await puter.ai.txt2img(prompt);
+        const rawSrc = imgEl && (imgEl.src || imgEl.url || (typeof imgEl === 'string' ? imgEl : ''));
+        if (!rawSrc) return { success: false, error: 'Aucune image retournée par Puter.' };
+        const compressed = await this.compressImageForFirestore(rawSrc);
+        return { success: true, type: 'image', url: compressed, provider: 'Puter Image' };
+      } catch (e) { return { success: false, error: e?.message || 'Erreur Puter Image' }; }
+    }
     if (prov === 'gemini-imagen') {
       const gKey = (c.geminiApiKey || '').trim();
       if (!gKey) return { success: false, error: 'Clé Google Gemini manquante dans Paramètres → IA.' };
       let lastErr = '';
-      /* 1. Imagen 4 / 3 (comptes facturés) */
-      for (const mdl of ['imagen-4.0-generate-001', 'imagen-3.0-generate-002']) {
-        try {
-          const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + mdl + ':predict?key=' + encodeURIComponent(gKey), {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ instances: [{ prompt }], parameters: { sampleCount: 1 } })
-          });
-          const j = await r.json().catch(() => ({}));
-          const b64 = j?.predictions?.[0]?.bytesBase64Encoded;
-          if (b64) {
-            const compressed = await this.compressImageForFirestore('data:image/png;base64,' + b64);
-            return { success: true, type: 'image', url: compressed, provider: 'Google Imagen' };
-          }
-          lastErr = j?.error?.message || ('Imagen HTTP ' + r.status);
-        } catch (e) { lastErr = e.message; }
-      }
-      /* 2. Gemini native image generation (compatible clés gratuites AI Studio) */
-      for (const gMdl of ['gemini-2.5-flash-image', 'gemini-2.0-flash-exp-image-generation']) {
+      /* 1. Gemini native image generation (compatible clés AI Studio standard) */
+      for (const gMdl of ['gemini-3.1-flash-image', 'gemini-2.5-flash-image']) {
         try {
           const r2 = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + gMdl + ':generateContent?key=' + encodeURIComponent(gKey), {
             method: 'POST',
@@ -1346,30 +1391,52 @@ const EVAMedia = {
           if (j2?.error?.message) lastErr = j2.error.message;
         } catch (e2) { lastErr = e2.message; }
       }
-      return { success: false, error: lastErr || 'Google Imagen indisponible pour cette clé API.' };
+      /* 2. Imagen 4 / 3 (comptes facturés Vertex / Gemini) */
+      for (const mdl of ['imagen-4.0-generate-001', 'imagen-3.0-generate-002']) {
+        try {
+          const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + mdl + ':predict?key=' + encodeURIComponent(gKey), {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ instances: [{ prompt }], parameters: { sampleCount: 1 } })
+          });
+          const j = await r.json().catch(() => ({}));
+          const b64 = j?.predictions?.[0]?.bytesBase64Encoded;
+          if (b64) {
+            const compressed = await this.compressImageForFirestore('data:image/png;base64,' + b64);
+            return { success: true, type: 'image', url: compressed, provider: 'Google Imagen' };
+          }
+          if (j?.error?.message) lastErr = j.error.message;
+        } catch (e) { lastErr = e.message; }
+      }
+      return { success: false, error: lastErr || 'Google Gemini Image / Imagen indisponible pour cette clé API.' };
     }
     if (prov === 'openai-image') {
       const oKey = (c.openaiApiKey || '').trim();
       if (!oKey) return { success: false, error: 'Clé API OpenAI manquante dans Paramètres → IA.' };
-      try {
-        const r = await fetch('https://api.openai.com/v1/images/generations', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + oKey },
-          body: JSON.stringify({ model: 'gpt-image-1', prompt, size: '1024x1024' })
-        });
-        const j = await r.json().catch(() => ({}));
-        const b64 = j?.data?.[0]?.b64_json;
-        const imgUrl = j?.data?.[0]?.url;
-        if (b64) {
-          const compressed = await this.compressImageForFirestore('data:image/png;base64,' + b64);
-          return { success: true, type: 'image', url: compressed, provider: 'OpenAI Image' };
-        }
-        if (imgUrl) {
-          const compressed = await this.compressImageForFirestore(imgUrl);
-          return { success: true, type: 'image', url: compressed, provider: 'OpenAI Image' };
-        }
-        return { success: false, error: j?.error?.message || ('OpenAI HTTP ' + r.status) };
-      } catch (e) { return { success: false, error: e.message }; }
+      let lastOaiErr = '';
+      for (const om of ['gpt-image-1', 'dall-e-3']) {
+        try {
+          const r = await fetch('https://api.openai.com/v1/images/generations', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + oKey },
+            body: JSON.stringify({ model: om, prompt, size: '1024x1024' })
+          });
+          const j = await r.json().catch(() => ({}));
+          const b64 = j?.data?.[0]?.b64_json;
+          const imgUrl = j?.data?.[0]?.url;
+          if (b64) {
+            const compressed = await this.compressImageForFirestore('data:image/png;base64,' + b64);
+            return { success: true, type: 'image', url: compressed, provider: 'OpenAI Image' };
+          }
+          if (imgUrl) {
+            const compressed = await this.compressImageForFirestore(imgUrl);
+            return { success: true, type: 'image', url: compressed, provider: 'OpenAI Image' };
+          }
+          lastOaiErr = j?.error?.message || ('OpenAI HTTP ' + r.status);
+          if (r.status === 401) break;
+        } catch (e) { lastOaiErr = e.message; }
+      }
+      return { success: false, error: lastOaiErr || 'OpenAI Image indisponible.' };
     }
     if (prov === 'huggingface-flux') {
       const hfKey = (c.hfApiKey || '').trim();
@@ -1433,45 +1500,89 @@ const EVAMedia = {
         return { success: false, error: 'Délai AI Horde dépassé — réessayez.' };
       } catch (e) { return { success: false, error: e.message }; }
     }
-    /* Pollinations Flux / Turbo / ZImage — régulation stricte 1 image / 45s */
-    const remSec = this.getPollinationsRemainingSec();
-    if (remSec > 0) {
-      return {
-        success: false,
-        cooldownSec: remSec,
-        error: 'Régulation Pollinations (1 image gratuite / 45s) : patientez encore ' + remSec + ' seconde' + (remSec > 1 ? 's' : '') + ' ou sélectionnez AI Horde dans Paramètres → IA.'
-      };
+    /* Pollinations Image : avec clé Pollinations -> gen.pollinations.ai (zimage/flux), sans clé -> image.pollinations.ai (sana/flux) */
+    const pKey = (c.pollinationsApiKey || '').trim();
+    if (!pKey) {
+      const remSec = this.getPollinationsRemainingSec('image');
+      if (remSec > 0) {
+        return {
+          success: false,
+          cooldownSec: remSec,
+          error: 'Régulation Pollinations Image (1 image / 45s) : patientez encore ' + remSec + ' seconde' + (remSec > 1 ? 's' : '') + ' ou sélectionnez AI Horde.'
+        };
+      }
+      this._markPollinationsUsed('image');
     }
-    this._markPollinationsUsed();
-    const pModel = prov === 'pollinations-turbo' ? 'turbo' : (prov === 'pollinations-zimage' ? 'zimage' : 'flux');
     const seed = Date.now() % 999999;
-    const candidates = [
-      'https://image.pollinations.ai/prompt/' + encodeURIComponent(prompt) + '?model=' + pModel + '&width=1024&height=1024&nologo=true&seed=' + seed,
-      'https://image.pollinations.ai/prompt/' + encodeURIComponent(prompt) + '?model=flux&width=1024&height=1024&nologo=true&seed=' + seed
-    ];
-    for (const rawUrl of candidates) {
+    const pModel = prov === 'pollinations-zimage' ? 'zimage' : (prov === 'pollinations-turbo' ? 'sana' : 'flux');
+    const attempts = [];
+    if (pKey) {
+      attempts.push({ url: 'https://gen.pollinations.ai/image/' + encodeURIComponent(prompt) + '?model=' + encodeURIComponent(pModel) + '&width=1024&height=1024&nologo=true&seed=' + seed, key: pKey });
+    }
+    attempts.push({ url: 'https://image.pollinations.ai/prompt/' + encodeURIComponent(prompt) + '?model=flux&width=1024&height=1024&nologo=true&seed=' + seed, key: '' });
+    attempts.push({ url: 'https://image.pollinations.ai/prompt/' + encodeURIComponent(prompt) + '?model=sana&width=1024&height=1024&nologo=true&seed=' + seed, key: '' });
+
+    let lastImgErr = 'Pollinations Image momentanément indisponible.';
+    for (const att of attempts) {
       try {
-        const res = await fetch(rawUrl);
+        const headers = att.key ? { 'Authorization': 'Bearer ' + att.key } : {};
+        const res = await fetch(att.url, { headers });
         const ct = String(res.headers.get('content-type') || '').toLowerCase();
-        if (res.ok && (!ct || ct.startsWith('image/'))) {
+        if (res.ok && ct.startsWith('image/')) {
           const blob = await res.blob();
           if (blob && blob.size > 512) {
             const dataUrl = await this._blobToDataUrl(blob);
             const savedUrl = await this.compressImageForFirestore(dataUrl);
-            return { success: true, type: 'image', url: savedUrl, provider: prov === 'pollinations-turbo' ? 'Pollinations Turbo' : 'Pollinations Flux' };
+            return { success: true, type: 'image', url: savedUrl, provider: 'Pollinations' };
           }
+        } else {
+          lastImgErr = 'Pollinations HTTP ' + res.status;
         }
-      } catch (_) {}
+      } catch (e) { lastImgErr = e.message; }
     }
-    const fallbackUrl = await this.compressImageForFirestore(candidates[0]);
-    return { success: true, type: 'image', url: fallbackUrl, provider: prov === 'pollinations-turbo' ? 'Pollinations Turbo' : 'Pollinations Flux' };
+    return { success: false, error: lastImgErr };
   },
   async generateAudio(prompt, cfg) {
     const c = cfg || (window.S && window.S.config) || {};
     if (!this.isAudioEnabled(c)) {
       return { success: false, disabled: true, error: 'Génération audio désactivée par défaut. Activez-la dans Paramètres → IA → Génération Audio.' };
     }
-    const aProv = c.mediaAudioProvider || 'pollinations-audio';
+    const aProv = c.mediaAudioProvider || 'eva-edge-audio';
+    if (aProv === 'eva-edge-audio') {
+      try {
+        if (typeof window !== 'undefined' && window.eva?.tts?.edgeSpeak) {
+          const rPc = await window.eva.tts.edgeSpeak(String(prompt).slice(0, 1500), c.edgeVoice || 'fr-FR-DeniseNeural');
+          if (rPc && rPc.success && rPc.audioBase64) {
+            return { success: true, type: 'audio', url: 'data:audio/mpeg;base64,' + rPc.audioBase64, provider: 'E.V.A Audio HD' };
+          }
+        }
+        const rWeb = await fetch('/api/tts', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ text: String(prompt).slice(0, 1500), voice: c.edgeVoice || 'fr-FR-DeniseNeural' })
+        });
+        const ctWeb = String(rWeb.headers.get('content-type') || '').toLowerCase();
+        if (!rWeb.ok || (!ctWeb.startsWith('audio/') && ctWeb.includes('json'))) {
+          const ej = await rWeb.json().catch(() => ({}));
+          return { success: false, error: ej?.error || ('Service Edge Audio indisponible (HTTP ' + rWeb.status + ').') };
+        }
+        const blob = await rWeb.blob();
+        if (!blob || blob.size < 128) return { success: false, error: 'Flux audio vide.' };
+        const dataUrl = await this._blobToDataUrl(blob);
+        return { success: true, type: 'audio', url: dataUrl, provider: 'E.V.A Audio HD' };
+      } catch (e) { return { success: false, error: e.message }; }
+    }
+    if (aProv === 'puter-audio') {
+      if (typeof puter === 'undefined' || !puter?.ai?.txt2speech) {
+        return { success: false, error: 'SDK Puter non disponible. Connectez-vous à Puter dans Paramètres → IA.' };
+      }
+      try {
+        const aud = await puter.ai.txt2speech(String(prompt).slice(0, 1500));
+        const rawSrc = aud && (aud.src || aud.url || '');
+        if (!rawSrc) return { success: false, error: 'Aucun flux audio retourné par Puter.' };
+        return { success: true, type: 'audio', url: rawSrc, provider: 'Puter Audio' };
+      } catch (e) { return { success: false, error: e?.message || 'Erreur Puter Audio' }; }
+    }
     if (aProv === 'openai-audio') {
       const oKey = (c.openaiApiKey || '').trim();
       if (!oKey) return { success: false, error: 'Clé OpenAI manquante dans Paramètres → IA.' };
@@ -1479,9 +1590,13 @@ const EVAMedia = {
         const r = await fetch('https://api.openai.com/v1/audio/speech', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + oKey },
-          body: JSON.stringify({ model: 'tts-1', input: String(prompt).slice(0, 4000), voice: c.mediaAudioVoice || 'nova', response_format: 'mp3' })
+          body: JSON.stringify({ model: 'tts-1', input: String(prompt).slice(0, 4000), voice: c.openAITTSVoice || 'nova', response_format: 'mp3' })
         });
-        if (!r.ok) return { success: false, error: 'OpenAI Audio HTTP ' + r.status };
+        const ct = String(r.headers.get('content-type') || '').toLowerCase();
+        if (!r.ok || ct.includes('json')) {
+          const ej = await r.json().catch(() => ({}));
+          return { success: false, error: ej?.error?.message || ('OpenAI Audio HTTP ' + r.status) };
+        }
         const dataUrl = await this._blobToDataUrl(await r.blob());
         return { success: true, type: 'audio', url: dataUrl, provider: 'OpenAI Audio' };
       } catch (e) { return { success: false, error: e.message }; }
@@ -1489,20 +1604,30 @@ const EVAMedia = {
     if (aProv === 'gemini-audio') {
       const gKey = (c.geminiApiKey || '').trim();
       if (!gKey) return { success: false, error: 'Clé Google Gemini manquante dans Paramètres → IA.' };
-      try {
-        const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent?key=' + encodeURIComponent(gKey), {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            contents: [{ parts: [{ text: String(prompt).slice(0, 2000) }] }],
-            generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: c.geminiTtsVoice || 'Aoede' } } } }
-          })
-        });
-        const j = await r.json().catch(() => ({}));
-        const aPart = (j?.candidates?.[0]?.content?.parts || []).find(p => p?.inlineData?.data);
-        if (!aPart) return { success: false, error: j?.error?.message || 'Audio Gemini indisponible.' };
-        return { success: true, type: 'audio', url: 'data:audio/wav;base64,' + aPart.inlineData.data, provider: 'Gemini Audio' };
-      } catch (e) { return { success: false, error: e.message }; }
+      let lastGemErr = 'Audio Gemini indisponible.';
+      for (const gm of ['gemini-2.5-flash-preview-tts', 'gemini-3.8-flash-tts']) {
+        try {
+          const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + gm + ':generateContent?key=' + encodeURIComponent(gKey), {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              contents: [{ parts: [{ text: String(prompt).slice(0, 2000) }] }],
+              generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: c.geminiTtsVoice || 'Aoede' } } } }
+            })
+          });
+          const j = await r.json().catch(() => ({}));
+          const aPart = (j?.candidates?.[0]?.content?.parts || []).find(p => p?.inlineData?.data);
+          if (aPart) {
+            const mime = String(aPart.inlineData.mimeType || '').toLowerCase();
+            const audioUrl = (mime.includes('mp3') || mime.includes('mpeg'))
+              ? ('data:' + mime + ';base64,' + aPart.inlineData.data)
+              : this._pcmBase64ToWavDataUrl(aPart.inlineData.data, 24000, 1);
+            return { success: true, type: 'audio', url: audioUrl, provider: 'Gemini Audio' };
+          }
+          if (j?.error?.message) lastGemErr = j.error.message;
+        } catch (e) { lastGemErr = e.message; }
+      }
+      return { success: false, error: lastGemErr };
     }
     if (aProv === 'elevenlabs-audio') {
       const elKey = (c.elevenLabsApiKey || '').trim();
@@ -1513,60 +1638,121 @@ const EVAMedia = {
           headers: { 'Content-Type': 'application/json', 'xi-api-key': elKey },
           body: JSON.stringify({ text: String(prompt).slice(0, 450), duration_seconds: 8 })
         });
-        if (!r.ok) return { success: false, error: 'ElevenLabs Sound HTTP ' + r.status };
+        if (!r.ok) {
+          const ej = await r.json().catch(() => ({}));
+          return { success: false, error: ej?.detail?.message || ('ElevenLabs Sound HTTP ' + r.status) };
+        }
         const dataUrl = await this._blobToDataUrl(await r.blob());
         return { success: true, type: 'audio', url: dataUrl, provider: 'ElevenLabs SFX' };
       } catch (e) { return { success: false, error: e.message }; }
     }
-    const remSec = this.getPollinationsRemainingSec();
-    if (remSec > 0) {
+    if (aProv === 'huggingface-music') {
+      const hfKey = (c.hfApiKey || '').trim();
+      if (!hfKey) return { success: false, error: 'Token Hugging Face (hf_...) requis pour MusicGen dans Paramètres → IA.' };
+      let lastHfErr = 'Erreur Hugging Face MusicGen';
+      for (const hm of ['facebook/musicgen-small', 'facebook/musicgen-medium']) {
+        try {
+          const r = await fetch('https://router.huggingface.co/hf-inference/models/' + hm, {
+            method: 'POST',
+            headers: { 'Authorization': 'Bearer ' + hfKey, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ inputs: String(prompt).slice(0, 300) })
+          });
+          const ct = String(r.headers.get('content-type') || '').toLowerCase();
+          if (!r.ok || ct.includes('json')) {
+            const ej = await r.json().catch(() => ({}));
+            lastHfErr = ej?.error || ('Hugging Face Audio HTTP ' + r.status);
+            continue;
+          }
+          const blob = await r.blob();
+          if (!blob || blob.size < 256) continue;
+          const dataUrl = await this._blobToDataUrl(blob);
+          return { success: true, type: 'audio', url: dataUrl, provider: 'Hugging Face MusicGen' };
+        } catch (e) { lastHfErr = e.message; }
+      }
+      return { success: false, error: lastHfErr };
+    }
+    /* Pollinations Audio / Musique / Lyria (gen.pollinations.ai — nécessite une clé Pollinations enter.pollinations.ai) */
+    const pKey = (c.pollinationsApiKey || '').trim();
+    if (!pKey) {
       return {
         success: false,
-        cooldownSec: remSec,
-        error: 'Régulation Pollinations : patientez encore ' + remSec + ' seconde' + (remSec > 1 ? 's' : '') + '.'
+        error: 'Ce modèle audio/musique Pollinations nécessite une clé API Pollinations (enter.pollinations.ai/keys) dans Paramètres → IA, ou utilisez « Parole HD E.V.A (Gratuit sans clé) ».'
       };
     }
-    this._markPollinationsUsed();
-    const voice = c.mediaAudioVoice || 'nova';
-    const rawUrl = 'https://text.pollinations.ai/' + encodeURIComponent(prompt) + '?model=openai-audio&voice=' + encodeURIComponent(voice);
     try {
-      const r = await fetch(rawUrl);
-      if (r.ok) {
-        const dataUrl = await this._blobToDataUrl(await r.blob());
-        if (dataUrl && dataUrl.length <= 450000) return { success: true, type: 'audio', url: dataUrl, provider: 'Pollinations Audio' };
+      let r;
+      if (aProv === 'pollinations-music' || aProv === 'pollinations-lyria') {
+        const pm = aProv === 'pollinations-lyria' ? 'lyria' : 'music';
+        r = await fetch('https://gen.pollinations.ai/audio/' + encodeURIComponent(String(prompt).slice(0, 500)) + '?model=' + pm, {
+          headers: { 'Authorization': 'Bearer ' + pKey }
+        });
+      } else {
+        r = await fetch('https://gen.pollinations.ai/v1/audio/speech', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + pKey },
+          body: JSON.stringify({ model: 'openai/tts-1', input: String(prompt).slice(0, 1500), voice: c.pollinationsAudioVoice || 'nova', response_format: 'mp3' })
+        });
       }
-    } catch (_) {}
-    return { success: true, type: 'audio', url: rawUrl, provider: 'Pollinations Audio' };
+      const ct = String(r.headers.get('content-type') || '').toLowerCase();
+      if (!r.ok || (!ct.startsWith('audio/') && ct.includes('json'))) {
+        const ej = await r.json().catch(() => ({}));
+        return { success: false, error: ej?.error?.message || ej?.message || ('Pollinations Audio HTTP ' + r.status) };
+      }
+      const blob = await r.blob();
+      if (!blob || blob.size < 256) return { success: false, error: 'Fichier audio vide retourné par Pollinations.' };
+      const dataUrl = await this._blobToDataUrl(blob);
+      return { success: true, type: 'audio', url: dataUrl, provider: 'Pollinations Audio' };
+    } catch (e) { return { success: false, error: e.message }; }
   },
   async generateVideo(prompt, cfg) {
     const c = cfg || (window.S && window.S.config) || {};
     if (!this.isVideoEnabled(c)) {
       return { success: false, disabled: true, error: 'Génération vidéo désactivée par défaut. Activez-la dans Paramètres → IA → Génération Vidéo.' };
     }
-    const vProv = c.mediaVideoProvider || 'pollinations-seedance';
+    const rawProv = c.mediaVideoProvider || 'pollinations-seedance';
+    const vProv = rawProv === 'pollinations-veo' ? 'pollinations-seedance' : rawProv;
+    if (vProv === 'puter-video') {
+      if (typeof puter === 'undefined' || !puter?.ai?.txt2vid) {
+        return { success: false, error: 'SDK Puter Vidéo non disponible. Connectez-vous à Puter dans Paramètres → IA.' };
+      }
+      try {
+        const vEl = await puter.ai.txt2vid(prompt, { model: 'wan-ai/wan2.7-i2v' });
+        const vUrl = vEl && (vEl.src || vEl.url || (typeof vEl === 'string' ? vEl : ''));
+        if (!vUrl) return { success: false, error: 'Aucune vidéo retournée par Puter.' };
+        return { success: true, type: 'video', url: vUrl, provider: 'Puter Wan 2.7' };
+      } catch (e) { return { success: false, error: e?.message || 'Erreur Puter Vidéo' }; }
+    }
     if (vProv === 'gemini-veo') {
       const gKey = (c.geminiApiKey || '').trim();
       if (!gKey) return { success: false, error: 'Clé Google Gemini requise pour Veo (Paramètres → IA).' };
-      try {
-        const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/veo-2.0-generate-001:predictLongRunning?key=' + encodeURIComponent(gKey), {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ instances: [{ prompt }], parameters: { aspectRatio: '16:9', durationSeconds: 5 } })
-        });
-        const j = await r.json().catch(() => ({}));
-        if (!r.ok || !j.name) return { success: false, error: j?.error?.message || ('Google Veo HTTP ' + r.status + ' (facturation Gemini requise)') };
-        for (let i = 0; i < 24; i++) {
-          await new Promise(res => setTimeout(res, 5000));
-          const p = await fetch('https://generativelanguage.googleapis.com/v1beta/' + j.name + '?key=' + encodeURIComponent(gKey));
-          const pj = await p.json().catch(() => ({}));
-          if (pj.done) {
-            const vidUri = pj?.response?.generateVideoResponse?.generatedSamples?.[0]?.video?.uri;
-            if (vidUri) return { success: true, type: 'video', url: vidUri + (vidUri.includes('?') ? '&' : '?') + 'key=' + encodeURIComponent(gKey), provider: 'Google Veo' };
-            return { success: false, error: pj?.error?.message || 'Vidéo Veo vide.' };
+      let lastVeoErr = '';
+      for (const vm of ['veo-3.0-generate-001', 'veo-2.0-generate-001']) {
+        try {
+          const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + vm + ':predictLongRunning?key=' + encodeURIComponent(gKey), {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ instances: [{ prompt }], parameters: { aspectRatio: '16:9', durationSeconds: 5 } })
+          });
+          const j = await r.json().catch(() => ({}));
+          if (!r.ok || !j.name) {
+            lastVeoErr = j?.error?.message || ('Google Veo HTTP ' + r.status + ' (facturation Gemini requise)');
+            if (r.status === 404) continue;
+            return { success: false, error: lastVeoErr };
           }
-        }
-        return { success: false, error: 'Délai Google Veo dépassé.' };
-      } catch (e) { return { success: false, error: e.message }; }
+          for (let i = 0; i < 24; i++) {
+            await new Promise(res => setTimeout(res, 5000));
+            const p = await fetch('https://generativelanguage.googleapis.com/v1beta/' + j.name + '?key=' + encodeURIComponent(gKey));
+            const pj = await p.json().catch(() => ({}));
+            if (pj.done) {
+              const vidUri = pj?.response?.generateVideoResponse?.generatedSamples?.[0]?.video?.uri;
+              if (vidUri) return { success: true, type: 'video', url: vidUri + (vidUri.includes('?') ? '&' : '?') + 'key=' + encodeURIComponent(gKey), provider: 'Google Veo' };
+              return { success: false, error: pj?.error?.message || 'Vidéo Veo vide.' };
+            }
+          }
+          return { success: false, error: 'Délai Google Veo dépassé.' };
+        } catch (e) { lastVeoErr = e.message; }
+      }
+      return { success: false, error: lastVeoErr || 'Google Veo indisponible.' };
     }
     if (vProv === 'huggingface-wan') {
       const hfKey = (c.hfApiKey || '').trim();
@@ -1583,6 +1769,7 @@ const EVAMedia = {
           return { success: false, error: ej?.error || ('Hugging Face Vidéo HTTP ' + r.status) };
         }
         const blob = await r.blob();
+        if (!blob || blob.size < 1024) return { success: false, error: 'Vidéo Hugging Face vide.' };
         const url = URL.createObjectURL(blob);
         return { success: true, type: 'video', url, provider: 'Hugging Face Wan 2.1' };
       } catch (e) { return { success: false, error: e.message }; }
@@ -1614,21 +1801,32 @@ const EVAMedia = {
         return { success: false, error: 'Délai OpenAI Sora dépassé.' };
       } catch (e) { return { success: false, error: e.message }; }
     }
-    /* Pollinations Seedance / Veo */
-    const remSec = this.getPollinationsRemainingSec();
-    if (remSec > 0) {
-      return { success: false, cooldownSec: remSec, error: 'Régulation Pollinations : patientez encore ' + remSec + ' seconde' + (remSec > 1 ? 's' : '') + '.' };
+    /* Pollinations Seedance 2.0 / Wan 2.7 / P-Video / Grok Imagine Video — nécessite clé Pollinations */
+    const pKey = (c.pollinationsApiKey || '').trim();
+    const aliasMap = {
+      'pollinations-seedance': 'seedance-2.0',
+      'pollinations-wan': 'wan2.7',
+      'pollinations-pvideo': 'p-video',
+      'pollinations-grok': 'grok-imagine-video'
+    };
+    const pv = aliasMap[vProv] || 'seedance-2.0';
+    if (!pKey) {
+      return {
+        success: false,
+        error: 'La génération vidéo (' + pv + ') nécessite une clé API Pollinations (enter.pollinations.ai/keys) dans Paramètres → IA, ou un compte Puter / OpenAI Sora / Google Veo.'
+      };
     }
-    this._markPollinationsUsed();
-    const pv = vProv === 'pollinations-veo' ? 'veo' : 'seedance';
-    const vUrl = 'https://gen.pollinations.ai/image/' + encodeURIComponent(prompt) + '?model=' + pv + '&duration=4&seed=' + (Date.now() % 999999);
+    const vUrl = 'https://gen.pollinations.ai/video/' + encodeURIComponent(prompt) + '?model=' + encodeURIComponent(pv) + '&duration=4&seed=' + (Date.now() % 999999);
     try {
-      const r = await fetch(vUrl);
-      if (!r.ok) {
+      const r = await fetch(vUrl, { headers: { 'Authorization': 'Bearer ' + pKey } });
+      const ct = String(r.headers.get('content-type') || '').toLowerCase();
+      if (!r.ok || (!ct.startsWith('video/') && ct.includes('json'))) {
         const ej = await r.json().catch(() => ({}));
-        return { success: false, error: ej?.error?.message || ('Vidéo ' + pv + ' HTTP ' + r.status + ' (clé/crédits requis sur ce modèle)') };
+        return { success: false, error: ej?.error?.message || ej?.message || ('Vidéo ' + pv + ' HTTP ' + r.status) };
       }
-      const url = URL.createObjectURL(await r.blob());
+      const blob = await r.blob();
+      if (!blob || blob.size < 1024) return { success: false, error: 'Flux vidéo vide retourné par Pollinations.' };
+      const url = URL.createObjectURL(blob);
       return { success: true, type: 'video', url, provider: 'Pollinations ' + pv };
     } catch (e) { return { success: false, error: e.message }; }
   }

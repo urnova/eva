@@ -164,28 +164,30 @@ var CONV_MODELS = {
   ],
   gemini: [
     { id:'gemini-2.5-flash',      label:'Gemini 2.5 Flash — Rapide & Gratuit' },
+    { id:'gemini-3.8-flash',      label:'Gemini 3.8 Flash — Nouvelle génération' },
     { id:'gemini-2.5-flash-lite', label:'Gemini 2.5 Flash-Lite — Ultra-rapide' },
     { id:'gemini-2.5-pro',        label:'Gemini 2.5 Pro — Raisonnement' }
   ],
   pollinations: [
-    { id:'openai',          label:'GPT-4o Mini — Rapide' },
-    { id:'openai-fast',     label:'GPT-4o — Expert' },
-    { id:'mistral',         label:'Mistral Nemo — Puissant' },
-    { id:'llama',           label:'Llama 3.3 70B — Open Source' },
-    { id:'deepseek',        label:'DeepSeek-V3 — Très performant' },
-    { id:'gemini',          label:'Gemini Flash 2.0 — Google' },
-    { id:'gemini-thinking', label:'Gemini 2.0 Thinking — Raisonnement' }
+    { id:'openai-fast',     label:'GPT-5 Nano — Rapide & Sans clé' },
+    { id:'openai',          label:'GPT-5.4 Nano — Polyvalent' },
+    { id:'deepseek-v4',     label:'DeepSeek V4 (Clé Pollinations)' },
+    { id:'grok',            label:'Grok 4.20 (Clé Pollinations)' },
+    { id:'llama',           label:'Llama 3.3 70B (Clé Pollinations)' },
+    { id:'mistral-large-3', label:'Mistral Large 3 (Clé Pollinations)' }
   ],
   openai: [
     { id:'gpt-4o-mini', label:'GPT-4o Mini — Rapide' },
-    { id:'gpt-4o', label:'GPT-4o — Expert' },
-    { id:'gpt-4-turbo', label:'GPT-4 Turbo' },
-    { id:'gpt-3.5-turbo', label:'GPT-3.5 — Économique (sans vision)' }
+    { id:'gpt-4o',      label:'GPT-4o — Expert' },
+    { id:'gpt-4.1',     label:'GPT-4.1 — Avancé' },
+    { id:'gpt-4.1-mini',label:'GPT-4.1 Mini — Économique' },
+    { id:'o4-mini',     label:'o4-mini — Raisonnement' }
   ],
   claude: [
-    { id:'claude-3-5-haiku-20241022', label:'Haiku — Rapide' },
-    { id:'claude-3-5-sonnet-20241022', label:'Sonnet — Expert' },
-    { id:'claude-3-opus-20240229', label:'Opus — Ultra' }
+    { id:'claude-sonnet-5-5', label:'Claude Sonnet 5.5 — Équilibré' },
+    { id:'claude-haiku-5-5',  label:'Claude Haiku 5.5 — Ultra-rapide' },
+    { id:'claude-opus-5-5',   label:'Claude Opus 5.5 — Expert' },
+    { id:'claude-sonnet-4-6', label:'Claude Sonnet 4.6 — Stable' }
   ],
   qwen: [
     { id:'Qwen2.5-1.5B-Instruct-q4f16_1-MLC', label:'Qwen2.5 1.5B — Léger (~900 MB)' },
@@ -318,7 +320,7 @@ function changeConvModel(modelId) {
   var mk = {eva:'evaModel',puter:'puterModel',pollinations:'pollinationsModel',gemini:'geminiModel',openai:'openaiModel',claude:'claudeModel',qwen:'qwenModel'}[prov];
   if (mk) S.config[mk] = modelId;
   if (window.EVAChatHandler) {
-    window.EVAChatHandler.initChatHandler(Object.assign({aiProvider:prov},S.config));
+    window.EVAChatHandler.initChatHandler(S.config);
   }
   /* Mettre à jour les capacités d'attachement pour le nouveau modèle */
   updateAttachCapabilities(prov, modelId);

@@ -639,7 +639,7 @@ async function executeEvaAction(action) {
           if (mRes.type === 'video') {
             lb.innerHTML += '<div class="eva-media-card"><video controls playsinline src="' + mRes.url + '" style="width:100%;max-width:420px;border-radius:10px;display:block;"></video></div>';
           } else if (mRes.type === 'audio') {
-            lb.innerHTML += '<div class="eva-media-card"><audio controls src="' + mRes.url + '" style="width:100%;max-width:340px;display:block;"></audio></div>';
+            lb.innerHTML += '<div class="eva-media-card eva-media-card-audio"><audio controls preload="metadata" src="' + mRes.url + '"></audio><a href="' + mRes.url + '" download="eva-audio.mp3" class="eva-media-save-btn" title="Télécharger l\'audio"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></a></div>';
           } else {
             lb.innerHTML += '<div class="eva-media-card"><img src="' + mRes.url + '" alt="Illustration" class="eva-media-img" onclick="if(window.openDocumentViewer)openDocumentViewer({name:\'illustration.jpg\',ext:\'png\',url:this.src})"><a href="' + mRes.url + '" download="eva-illustration.jpg" class="eva-media-save-btn" title="Enregistrer"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></a></div>';
           }

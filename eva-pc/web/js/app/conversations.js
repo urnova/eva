@@ -77,7 +77,7 @@ async function loadConvs() {
       console.warn('loadConvs pinned onSnapshot:', e);
     });
 
-    _convsRecentUnsub = col.orderBy('updatedAt', 'desc').limit(50).onSnapshot(function(snap) {
+    _convsRecentUnsub = col.orderBy('updatedAt', 'desc').onSnapshot(function(snap) {
       var nextRecent = {};
       snap.forEach(function(d) { nextRecent[d.id] = Object.assign({ id: d.id }, d.data()); });
       _convsRecentMap = nextRecent;
@@ -213,8 +213,6 @@ function renderConvs(filter) {
 function filterConvs(q) { renderConvs(q); }
 
 async function newConv() {
-  if (window.S) { window.S.busy = false; window.S.cwRunning = false; }
-  if (typeof window.evaResetWakeWordState === 'function') window.evaResetWakeWordState();
   S.convId = null; S.messages = []; S.conv = {};
   if (window.EVAChatHandler) window.EVAChatHandler.clearContext();
   document.getElementById('messagesList').innerHTML = '';
@@ -228,8 +226,6 @@ async function newConv() {
 }
 
 async function loadConv(id) {
-  if (window.S) { window.S.busy = false; window.S.cwRunning = false; }
-  if (typeof window.evaResetWakeWordState === 'function') window.evaResetWakeWordState();
   S.convId = id;
   var expWrap = document.getElementById('hdrExportWrap');
   if (expWrap) expWrap.style.display = id ? '' : 'none';
@@ -278,8 +274,10 @@ async function delConv(id) {
   if (!confirm('Supprimer cette conversation ?')) return;
   try {
     await db.collection('users').doc(S.user.uid).collection('conversations').doc(id).delete();
+    delete _convsPinnedMap[id];
+    delete _convsRecentMap[id];
     if (S.convId === id) newConv();
-    S.convs = S.convs.filter(function(c){return c.id!==id;});
+    S.convs = (S.convs || []).filter(function(c){ return c.id !== id; });
     renderConvs();
   } catch(e) { toast('Erreur suppression','error'); }
 }

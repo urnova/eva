@@ -764,11 +764,19 @@ function renderMdDom(text, container) {
           vid.style.cssText = 'width:100%;max-width:420px;border-radius:10px;display:block;';
           mediaWrap.appendChild(vid);
         } else if (mData.type === 'audio' && mData.url) {
+          mediaWrap.className = 'eva-media-card eva-media-card-audio';
           var aud = document.createElement('audio');
           aud.controls = true;
+          aud.preload = 'metadata';
           aud.src = mData.url;
-          aud.style.cssText = 'width:100%;max-width:340px;display:block;';
+          var dlAudBtn = document.createElement('a');
+          dlAudBtn.href = mData.url;
+          dlAudBtn.download = 'eva-audio.mp3';
+          dlAudBtn.className = 'eva-media-save-btn';
+          dlAudBtn.title = 'Télécharger l\'audio';
+          dlAudBtn.innerHTML = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>';
           mediaWrap.appendChild(aud);
+          mediaWrap.appendChild(dlAudBtn);
         } else if (mData.url) {
           var img = document.createElement('img');
           img.src = mData.url;

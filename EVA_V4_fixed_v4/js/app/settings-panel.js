@@ -119,10 +119,10 @@ function renderSettings(section) {
     var provDefs = {
       eva:      { label:'E.V.A', icon:'', tag:'LOCAL', tagColor:'#a855f7', desc:'Modèles officiels E.V.A par Astral Technologie. 100% local, 100% privé.', models:[{id:'EVA-Expert',label:'EVA Expert — 3B · Meilleure qualité'},{id:'EVA-Codeur',label:'EVA Codeur — 1.5B · Code & Scripts'},{id:'EVA-Rapide',label:'EVA Rapide — 1B · Ultra-rapide'}], modelKey:'evaModel' },
       puter:    { label:'Puter Cloud', icon:'☁️', tag:'GRATUIT', tagColor:'#06b6d4', desc:'Accès gratuit via Puter.com. Modèles GPT-4o disponibles. Quota : ~50 à 100 messages par jour et par compte.', models:[{id:'gpt-4o-mini',label:'GPT-4o Mini — Rapide'},{id:'gpt-4o',label:'GPT-4o — Expert'}], modelKey:'puterModel' },
-      gemini:       { label:'Google Gemini', icon:'💎', tag:'GRATUIT', tagColor:'#38bdf8', desc:'API officielle Google Gemini (Flash 2.5, Flash-Lite 2.5, Pro 2.5). Nécessite une clé gratuite Google AI Studio (aistudio.google.com).', models:[{id:'gemini-2.5-flash',label:'Gemini 2.5 Flash — Rapide & Gratuit'},{id:'gemini-2.5-flash-lite',label:'Gemini 2.5 Flash-Lite — Ultra-rapide'},{id:'gemini-2.5-pro',label:'Gemini 2.5 Pro — Raisonnement'}], modelKey:'geminiModel' },
-      pollinations: { label:'Pollinations', icon:'🌸', tag:'GRATUIT', tagColor:'#06b6d4', desc:'100% gratuit, sans compte ni clé API. Accès à GPT-4o, Gemini, DeepSeek, Llama. Quota : 1 message toutes les 10 secondes environ.', models:[{id:'openai',label:'GPT-4o Mini — Rapide'},{id:'openai-fast',label:'GPT-4o — Expert'},{id:'mistral',label:'Mistral Nemo — Puissant'},{id:'llama',label:'Llama 3.3 70B — Open Source'},{id:'deepseek',label:'DeepSeek-V3 — Très performant'},{id:'gemini',label:'Gemini Flash — Google'},{id:'gemini-thinking',label:'Gemini Thinking — Raisonnement'}], modelKey:'pollinationsModel' },
-      openai:   { label:'OpenAI',      icon:'🤖', tag:'PAYANT',  tagColor:'#10b981', desc:'GPT-4o, GPT-4 Turbo. Nécessite une clé API OpenAI. Supporte la vision (analyse d\'images).', models:[{id:'gpt-4o-mini',label:'GPT-4o Mini — Rapide'},{id:'gpt-4o',label:'GPT-4o — Expert'},{id:'gpt-4-turbo',label:'GPT-4 Turbo — Puissant'},{id:'gpt-3.5-turbo',label:'GPT-3.5 Turbo — Économique'}], modelKey:'openaiModel' },
-      claude:   { label:'Claude',      icon:'🧠', tag:'PAYANT',  tagColor:'#10b981', desc:'Claude Haiku et Opus d\'Anthropic. Excellent pour le raisonnement et l\'analyse. Supporte la vision.', models:[{id:'claude-3-5-haiku-20241022',label:'Haiku — Rapide'},{id:'claude-3-opus-20240229',label:'Opus — Ultra'}], modelKey:'claudeModel' },
+      gemini:       { label:'Google Gemini', icon:'💎', tag:'GRATUIT', tagColor:'#38bdf8', desc:'API officielle Google Gemini (3.8 Flash, 2.5 Flash, Pro). Nécessite une clé gratuite Google AI Studio (aistudio.google.com).', models:[{id:'gemini-2.5-flash',label:'Gemini 2.5 Flash — Rapide & Gratuit'},{id:'gemini-3.8-flash',label:'Gemini 3.8 Flash — Nouvelle génération'},{id:'gemini-2.5-flash-lite',label:'Gemini 2.5 Flash-Lite — Ultra-rapide'},{id:'gemini-2.5-pro',label:'Gemini 2.5 Pro — Raisonnement'}], modelKey:'geminiModel' },
+      pollinations: { label:'Pollinations', icon:'🌸', tag:'GRATUIT', tagColor:'#06b6d4', desc:'Gratuit sans compte avec openai-fast / openai. Ajoutez une clé Pollinations (enter.pollinations.ai) pour débloquer DeepSeek V4, Grok, Musique et Vidéo.', models:[{id:'openai-fast',label:'GPT-5 Nano — Rapide & Sans clé'},{id:'openai',label:'GPT-5.4 Nano — Polyvalent'},{id:'deepseek-v4',label:'DeepSeek V4 (Clé Pollinations)'},{id:'grok',label:'Grok 4.20 (Clé Pollinations)'},{id:'llama',label:'Llama 3.3 70B (Clé Pollinations)'},{id:'mistral-large-3',label:'Mistral Large 3 (Clé Pollinations)'}], modelKey:'pollinationsModel' },
+      openai:   { label:'OpenAI',      icon:'🤖', tag:'PAYANT',  tagColor:'#10b981', desc:'GPT-4o, GPT-4.1, o4-mini. Nécessite une clé API OpenAI. Supporte la vision (analyse d\'images).', models:[{id:'gpt-4o-mini',label:'GPT-4o Mini — Rapide'},{id:'gpt-4o',label:'GPT-4o — Expert'},{id:'gpt-4.1',label:'GPT-4.1 — Avancé'},{id:'gpt-4.1-mini',label:'GPT-4.1 Mini — Économique'},{id:'o4-mini',label:'o4-mini — Raisonnement'}], modelKey:'openaiModel' },
+      claude:   { label:'Claude',      icon:'🧠', tag:'PAYANT',  tagColor:'#10b981', desc:'Claude Sonnet 5.5, Haiku 5.5 et Opus 5.5 d\'Anthropic. Supporte la vision et les documents.', models:[{id:'claude-sonnet-5-5',label:'Claude Sonnet 5.5 — Équilibré'},{id:'claude-haiku-5-5',label:'Claude Haiku 5.5 — Rapide'},{id:'claude-opus-5-5',label:'Claude Opus 5.5 — Ultra'},{id:'claude-sonnet-4-6',label:'Claude Sonnet 4.6 — Stable'}], modelKey:'claudeModel' },
       qwen:     { label:'Local Privé', icon:'🖥️', tag:'LOCAL',   tagColor:'#f59e0b', desc:'Modèle IA local, 100% privé. Fonctionne sans internet. ⚠️ Performances limitées selon le modèle choisi.', models:[{id:'Qwen2.5-1.5B-Instruct-q4f16_1-MLC',label:'Qwen2.5 1.5B — Léger (~900 MB)'},{id:'Qwen2.5-3B-Instruct-q4f16_1-MLC',label:'Qwen2.5 3B — Équilibré (~1.8 GB)'},{id:'Llama-3.2-3B-Instruct-q4f16_1-MLC',label:'Llama 3.2 3B — Recommandé (~1.8 GB)'},{id:'Phi-3.5-mini-instruct-q4f16_1-MLC',label:'Phi 3.5 Mini — Meilleur (~2.2 GB)'},{id:'Qwen2.5-7B-Instruct-q4f16_1-MLC',label:'Qwen2.5 7B — Puissant (~4 GB)'}], modelKey:'qwenModel' },
       lmstudio: { label:'LM Studio',  icon:'💻', tag:'LOCAL',   tagColor:'#f59e0b', desc:'Serveur local via LM Studio. Nécessite LM Studio installé sur votre machine.', models:[], modelKey:'customModel' },
       ollama:   { label:'Ollama',      icon:'🦙', tag:'LOCAL',   tagColor:'#f59e0b', desc:'Serveur local Ollama. Complètement privé, fonctionne sans internet.', models:[], modelKey:'ollamaModel' }
@@ -325,12 +325,12 @@ function renderSettings(section) {
         '<div style="font-size:0.7em;color:var(--text-muted);margin-bottom:10px;line-height:1.45;">Désactivée par défaut. Si coupée, E.V.A sait qu\'elle ne peut pas créer d\'images.</div>' +
         '<div class="form-field" style="margin-bottom:8px;"><label class="form-label">Modèle de génération d\'image</label>' +
           '<select class="form-select" id="sMediaImageProvider" onchange="if(window._syncMediaKeyFields)window._syncMediaKeyFields();">' +
-            '<option value="pollinations-flux"'+((cfg.mediaImageProvider||'pollinations-flux')==='pollinations-flux'?' selected':'')+'>Pollinations Flux (Gratuit · 1 image / 45s)</option>' +
-            '<option value="pollinations-turbo"'+(cfg.mediaImageProvider==='pollinations-turbo'?' selected':'')+'>Pollinations Turbo (Gratuit · rapide)</option>' +
-            '<option value="pollinations-zimage"'+(cfg.mediaImageProvider==='pollinations-zimage'?' selected':'')+'>Pollinations Z-Image (Gratuit)</option>' +
+            '<option value="pollinations-flux"'+((cfg.mediaImageProvider||'pollinations-flux')==='pollinations-flux'?' selected':'')+'>Pollinations Flux / Sana (Gratuit sans clé)</option>' +
             '<option value="ai-horde"'+(cfg.mediaImageProvider==='ai-horde'?' selected':'')+'>AI Horde / Stable Diffusion (Gratuit sans clé)</option>' +
-            '<option value="gemini-imagen"'+(cfg.mediaImageProvider==='gemini-imagen'?' selected':'')+'>Google Imagen 4 / Gemini Image (Clé Gemini)</option>' +
-            '<option value="openai-image"'+(cfg.mediaImageProvider==='openai-image'?' selected':'')+'>OpenAI GPT-Image-1 (Clé OpenAI requise)</option>' +
+            '<option value="pollinations-zimage"'+(cfg.mediaImageProvider==='pollinations-zimage'?' selected':'')+'>Pollinations Z-Image Turbo (Clé Pollinations recommandée)</option>' +
+            '<option value="puter-image"'+(cfg.mediaImageProvider==='puter-image'?' selected':'')+'>Puter Image (Compte Puter connecté)</option>' +
+            '<option value="gemini-imagen"'+(cfg.mediaImageProvider==='gemini-imagen'?' selected':'')+'>Google Gemini 3.1 / 2.5 Image &amp; Imagen (Clé Gemini)</option>' +
+            '<option value="openai-image"'+(cfg.mediaImageProvider==='openai-image'?' selected':'')+'>OpenAI GPT-Image-1 / DALL-E 3 (Clé OpenAI)</option>' +
             '<option value="huggingface-flux"'+(cfg.mediaImageProvider==='huggingface-flux'?' selected':'')+'>Hugging Face FLUX.1 (Token hf_...)</option>' +
           '</select>' +
         '</div>' +
@@ -339,13 +339,18 @@ function renderSettings(section) {
       /* === 2. GÉNÉRATION AUDIO === */
       '<div style="background:var(--surface2);border:1px solid var(--border);border-radius:12px;padding:14px;margin:10px 0;">' +
         '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">' +
-          '<div style="font-size:0.72em;font-weight:700;color:#67e8f9;letter-spacing:0.06em;text-transform:uppercase;">🎵 Génération Audio</div>' +
+          '<div style="font-size:0.72em;font-weight:700;color:#67e8f9;letter-spacing:0.06em;text-transform:uppercase;">🎵 Génération Audio &amp; Musique</div>' +
           '<label class="eva-switch"><input type="checkbox" id="sMediaAudioEnabled" '+(_audGenOn?'checked':'')+'><span class="eva-switch-track"></span></label>' +
         '</div>' +
-        '<div style="font-size:0.7em;color:var(--text-muted);margin-bottom:10px;line-height:1.45;">Génération de clips vocaux, bruitages ou ambiances audio dans le chat.</div>' +
+        '<div style="font-size:0.7em;color:var(--text-muted);margin-bottom:10px;line-height:1.45;">Parole HD gratuite sans clé, ou génération musicale/SFX avec clé dédiée.</div>' +
         '<div class="form-field" style="margin-bottom:0;"><label class="form-label">Modèle de génération audio</label>' +
-          '<select class="form-select" id="sMediaAudioProvider">' +
-            '<option value="pollinations-audio"'+((cfg.mediaAudioProvider||'pollinations-audio')==='pollinations-audio'?' selected':'')+'>Pollinations OpenAI Audio (Gratuit sans clé)</option>' +
+          '<select class="form-select" id="sMediaAudioProvider" onchange="if(window._syncMediaKeyFields)window._syncMediaKeyFields();">' +
+            '<option value="eva-edge-audio"'+((!cfg.mediaAudioProvider||cfg.mediaAudioProvider==='eva-edge-audio')?' selected':'')+'>Parole HD E.V.A (100% Gratuit sans clé)</option>' +
+            '<option value="puter-audio"'+(cfg.mediaAudioProvider==='puter-audio'?' selected':'')+'>Puter Speech (Compte Puter connecté)</option>' +
+            '<option value="pollinations-music"'+(cfg.mediaAudioProvider==='pollinations-music'?' selected':'')+'>Musique ElevenLabs v2 (Clé Pollinations)</option>' +
+            '<option value="pollinations-lyria"'+(cfg.mediaAudioProvider==='pollinations-lyria'?' selected':'')+'>Musique Google Lyria 3 (Clé Pollinations)</option>' +
+            '<option value="pollinations-audio"'+(cfg.mediaAudioProvider==='pollinations-audio'?' selected':'')+'>Pollinations OpenAI TTS-1 (Clé Pollinations)</option>' +
+            '<option value="huggingface-music"'+(cfg.mediaAudioProvider==='huggingface-music'?' selected':'')+'>Hugging Face MusicGen (Token hf_...)</option>' +
             '<option value="gemini-audio"'+(cfg.mediaAudioProvider==='gemini-audio'?' selected':'')+'>Google Gemini 2.5 Audio (Clé Gemini)</option>' +
             '<option value="openai-audio"'+(cfg.mediaAudioProvider==='openai-audio'?' selected':'')+'>OpenAI TTS-1 HD (Clé OpenAI)</option>' +
             '<option value="elevenlabs-audio"'+(cfg.mediaAudioProvider==='elevenlabs-audio'?' selected':'')+'>ElevenLabs Sound Effects (Clé ElevenLabs)</option>' +
@@ -359,18 +364,25 @@ function renderSettings(section) {
           '<div style="font-size:0.72em;font-weight:700;color:#c4b5fd;letter-spacing:0.06em;text-transform:uppercase;">🎬 Génération Vidéo</div>' +
           '<label class="eva-switch"><input type="checkbox" id="sMediaVideoEnabled" '+(_vidGenOn?'checked':'')+'><span class="eva-switch-track"></span></label>' +
         '</div>' +
-        '<div style="font-size:0.7em;color:var(--text-muted);margin-bottom:10px;line-height:1.45;">Désactivée par défaut. Utilise les modèles vidéo dédiés ci-dessous lorsque activée.</div>' +
+        '<div style="font-size:0.7em;color:var(--text-muted);margin-bottom:10px;line-height:1.45;">Désactivée par défaut. Tous les générateurs vidéo actuels nécessitent un compte/clé API.</div>' +
         '<div class="form-field" style="margin-bottom:8px;"><label class="form-label">Modèle de génération vidéo</label>' +
           '<select class="form-select" id="sMediaVideoProvider" onchange="if(window._syncMediaKeyFields)window._syncMediaKeyFields();">' +
-            '<option value="pollinations-seedance"'+((cfg.mediaVideoProvider||'pollinations-seedance')==='pollinations-seedance'?' selected':'')+'>Seedance (Pollinations · Génération vidéo)</option>' +
-            '<option value="pollinations-veo"'+(cfg.mediaVideoProvider==='pollinations-veo'?' selected':'')+'>Google Veo via Pollinations</option>' +
-            '<option value="gemini-veo"'+(cfg.mediaVideoProvider==='gemini-veo'?' selected':'')+'>Google Veo 2 (Clé Gemini facturée)</option>' +
+            '<option value="pollinations-seedance"'+((!cfg.mediaVideoProvider||cfg.mediaVideoProvider==='pollinations-seedance'||cfg.mediaVideoProvider==='pollinations-veo')?' selected':'')+'>Seedance 2.0 (Clé Pollinations · enter.pollinations.ai)</option>' +
+            '<option value="pollinations-wan"'+(cfg.mediaVideoProvider==='pollinations-wan'?' selected':'')+'>Wan 2.7 Vidéo (Clé Pollinations)</option>' +
+            '<option value="pollinations-pvideo"'+(cfg.mediaVideoProvider==='pollinations-pvideo'?' selected':'')+'>Pruna Video (Clé Pollinations)</option>' +
+            '<option value="pollinations-grok"'+(cfg.mediaVideoProvider==='pollinations-grok'?' selected':'')+'>Grok Imagine Video (Clé Pollinations)</option>' +
+            '<option value="puter-video"'+(cfg.mediaVideoProvider==='puter-video'?' selected':'')+'>Puter Wan 2.7 Vidéo (Compte Puter connecté)</option>' +
+            '<option value="gemini-veo"'+(cfg.mediaVideoProvider==='gemini-veo'?' selected':'')+'>Google Veo 3 / 2 (Clé Gemini facturée)</option>' +
             '<option value="openai-sora"'+(cfg.mediaVideoProvider==='openai-sora'?' selected':'')+'>OpenAI Sora 2 (Clé OpenAI)</option>' +
             '<option value="huggingface-wan"'+(cfg.mediaVideoProvider==='huggingface-wan'?' selected':'')+'>Wan 2.1 T2V 14B (Token Hugging Face hf_...)</option>' +
           '</select>' +
         '</div>' +
-        '<div class="form-field" id="apiKeyFieldHf" style="margin-bottom:0;'+(cfg.mediaImageProvider==='huggingface-flux'||cfg.mediaVideoProvider==='huggingface-wan'?'':'display:none')+'">' +
-          '<label class="form-label">Token Hugging Face (Image Flux / Vidéo Wan)</label>' +
+        '<div class="form-field" id="apiKeyFieldPollinations" style="margin-bottom:8px;'+((cur==='pollinations'||(cfg.mediaImageProvider==='pollinations-zimage')||/^pollinations-/.test(cfg.mediaAudioProvider||'')||/^pollinations-/.test(cfg.mediaVideoProvider||'seedance'))?'':'display:none')+'">' +
+          '<label class="form-label" style="display:flex;justify-content:space-between;align-items:center;"><span>Clé API Pollinations (Image HD / Musique / Vidéo)</span><a href="https://enter.pollinations.ai/keys" target="_blank" rel="noopener" style="font-size:0.85em;color:var(--cyan);text-decoration:underline;">Obtenir une clé</a></label>' +
+          '<input type="password" class="form-input" id="sApiKeyPollinations" placeholder="pk_... ou sk_..." value="'+esc(cfg.pollinationsApiKey||'')+'">' +
+        '</div>' +
+        '<div class="form-field" id="apiKeyFieldHf" style="margin-bottom:0;'+(cfg.mediaImageProvider==='huggingface-flux'||cfg.mediaAudioProvider==='huggingface-music'||cfg.mediaVideoProvider==='huggingface-wan'?'':'display:none')+'">' +
+          '<label class="form-label">Token Hugging Face (FLUX / MusicGen / Wan)</label>' +
           '<input type="password" class="form-input" id="sApiKeyHf" placeholder="hf_..." value="'+esc(cfg.hfApiKey||'')+'">' +
         '</div>' +
       '</div>' +
@@ -381,11 +393,18 @@ function renderSettings(section) {
     setTimeout(function() {
       window._syncMediaKeyFields = function() {
         var imgSel = document.getElementById('sMediaImageProvider');
+        var audSel = document.getElementById('sMediaAudioProvider');
         var vidSel = document.getElementById('sMediaVideoProvider');
+        var pCur = (document.getElementById('sProvider') && document.getElementById('sProvider').value) || cur;
         var hf = document.getElementById('apiKeyFieldHf');
         if (hf) {
-          var showHf = (imgSel && imgSel.value === 'huggingface-flux') || (vidSel && vidSel.value === 'huggingface-wan');
+          var showHf = (imgSel && imgSel.value === 'huggingface-flux') || (audSel && audSel.value === 'huggingface-music') || (vidSel && vidSel.value === 'huggingface-wan');
           hf.style.display = showHf ? '' : 'none';
+        }
+        var pol = document.getElementById('apiKeyFieldPollinations');
+        if (pol) {
+          var showPol = (pCur === 'pollinations') || (imgSel && imgSel.value === 'pollinations-zimage') || (audSel && /^pollinations-/.test(audSel.value)) || (vidSel && /^pollinations-/.test(vidSel.value));
+          pol.style.display = showPol ? '' : 'none';
         }
       };
 
@@ -438,6 +457,7 @@ function renderSettings(section) {
           if (modelField) modelField.style.display = 'none';
         }
         if (v==='puter') refreshPuterStatusUI();
+        if (window._syncMediaKeyFields) window._syncMediaKeyFields();
         if (window._refreshAICapsBadge) window._refreshAICapsBadge(v);
       };
 
@@ -1412,6 +1432,7 @@ async function saveAISettings() {
     k = document.getElementById('sMediaEnabled'); if(k) S.config.mediaEnabled = !!k.checked;
   }
   k = document.getElementById('sApiKeyHf'); if(k) S.config.hfApiKey = k.value.trim();
+  k = document.getElementById('sApiKeyPollinations'); if(k) S.config.pollinationsApiKey = k.value.trim();
   k = document.getElementById('sApiKeyOpenAI'); if(k) S.config.openaiApiKey = k.value.trim();
   k = document.getElementById('sApiKeyClaude'); if(k) S.config.claudeApiKey = k.value.trim();
   k = document.getElementById('sLMStudioURL'); if(k && k.value.trim()) S.config.lmstudioUrl = k.value.trim();
@@ -1495,6 +1516,7 @@ function renderTTSProvOpts(provider) {
 
   } else if (provider === 'pollinations-audio') {
     var paVoice = c.pollinationsAudioVoice || 'nova';
+    var paKey = c.pollinationsApiKey || '';
     var paVoices = [
       { id: 'nova', label: 'Nova (Féminine naturelle)' },
       { id: 'shimmer', label: 'Shimmer (Féminine douce)' },
@@ -1504,7 +1526,11 @@ function renderTTSProvOpts(provider) {
     ];
     el.innerHTML =
       '<div style="background:rgba(6,182,212,0.08);border:1px solid rgba(6,182,212,0.28);border-radius:8px;padding:10px 12px;margin-bottom:10px;font-size:0.69em;color:rgba(165,243,252,0.95);line-height:1.5;">' +
-      '<strong>Pollinations Audio (OpenAI Audio)</strong> — Synthèse vocale cloud HD <strong>100% gratuite et sans clé API</strong>, avec bascule locale automatique si indisponible.' +
+      '<strong>Pollinations Audio (OpenAI TTS-1)</strong> — Requiert désormais une <strong>clé Pollinations</strong> (<a href="https://enter.pollinations.ai/keys" target="_blank" rel="noopener" style="color:#67e8f9;text-decoration:underline;">enter.pollinations.ai</a>). Sans clé, la lecture bascule automatiquement sur <strong>Edge Neural</strong>.' +
+      '</div>' +
+      '<div class="form-field">' +
+      '<label class="form-label">Clé API Pollinations <span style="color:var(--cyan);font-size:0.8em">'+(paKey?'✓ configurée':'✗ sans clé → Edge Neural')+'</span></label>' +
+      '<input type="text" class="form-input" id="sPollinationsTtsKey" style="'+keyInputStyle+'" value="'+esc(paKey)+'" placeholder="pk_... ou sk_... (optionnel)" autocomplete="off" spellcheck="false">' +
       '</div>' +
       '<div class="form-field"><label class="form-label">Voix Pollinations Audio</label>' +
       '<select class="form-select" id="sPollinationsAudioVoice">' +
@@ -1688,6 +1714,8 @@ async function saveVoiceSettings() {
 
   k = document.getElementById('sPollinationsAudioVoice');
   if (k && k.value) S.config.pollinationsAudioVoice = k.value;
+  k = document.getElementById('sPollinationsTtsKey');
+  if (k) S.config.pollinationsApiKey = k.value.trim();
 
   /* Google Gemini Voice (TTS) */
   k = document.getElementById('sGeminiTtsKey');
@@ -2809,6 +2837,7 @@ function testVoice() {
   k = document.getElementById('sOpenAITTSVoice'); if(k) testCfg.openAITTSVoice = k.value;
   k = document.getElementById('sEdgeVoice');      if(k) testCfg.edgeVoice = k.value;
   k = document.getElementById('sPollinationsAudioVoice'); if(k) testCfg.pollinationsAudioVoice = k.value;
+  k = document.getElementById('sPollinationsTtsKey'); if(k) testCfg.pollinationsApiKey = k.value.trim();
   k = document.getElementById('sGeminiTtsKey');   if(k) testCfg.geminiTtsApiKey = k.value.trim();
   k = document.getElementById('sGeminiTtsVoice'); if(k) testCfg.geminiTtsVoice = k.value;
   k = document.getElementById('sEvaVoice');      if(k) testCfg.evaVoice = k.value;

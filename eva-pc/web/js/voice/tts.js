@@ -430,6 +430,17 @@ function _getEngine(config) {
     return {
       speak: function(text, cfg, onStart, onEnd) {
         var voice = (cfg && cfg.pollinationsAudioVoice) || (window.S && window.S.config && window.S.config.pollinationsAudioVoice) || 'nova';
+        var pKey = ((cfg && cfg.pollinationsApiKey) || (window.S && window.S.config && window.S.config.pollinationsApiKey) || '').trim();
+        if (!pKey) {
+          /* Classic text.pollinations.ai/?model=openai-audio n'existe plus (404). Sans clé Pollinations, basculer proprement sur Edge Neural gratuit. */
+          var edgeFallback = getTTSEngine('edge-neural');
+          if (edgeFallback && edgeFallback.speak) {
+            edgeFallback.speak(text, cfg, onStart, onEnd);
+            return;
+          }
+          _failTtsNoFallback('Clé API Pollinations requise pour Pollinations Audio', 'MISSING_POLLINATIONS_KEY', onEnd);
+          return;
+        }
         _poliAbort = false;
         var myGen = _ttsGen;
         if (onStart) onStart();
@@ -444,9 +455,17 @@ function _getEngine(config) {
           window._lastTtsEndTime = Date.now();
           if (!aborted && myGen === _ttsGen && onEnd) onEnd();
         };
-        var url = 'https://text.pollinations.ai/' + encodeURIComponent(text) + '?model=openai-audio&voice=' + encodeURIComponent(voice);
-        fetch(url, { signal: _newSignal() })
-          .then(function(r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.blob(); })
+        fetch('https://gen.pollinations.ai/v1/audio/speech', {
+          method: 'POST',
+          signal: _newSignal(),
+          headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + pKey },
+          body: JSON.stringify({ model: 'openai/tts-1', input: String(text || '').slice(0, 1500), voice: voice, response_format: 'mp3' })
+        })
+          .then(function(r) {
+            var ct = String(r.headers.get('content-type') || '').toLowerCase();
+            if (!r.ok || ct.includes('json') || ct.includes('text')) throw new Error('HTTP ' + r.status);
+            return r.blob();
+          })
           .then(function(blob) {
             if (_poliAbort || myGen !== _ttsGen) { finishPoli(true); return; }
             var bUrl = URL.createObjectURL(blob);
@@ -460,7 +479,7 @@ function _getEngine(config) {
           })
           .catch(function(err) {
             if (_poliAbort || myGen !== _ttsGen || (err && err.name === 'AbortError')) { finishPoli(true); return; }
-            console.warn('[EVA TTS Pollinations] Erreur (aucun fallback):', err);
+            console.warn('[EVA TTS Pollinations] Erreur:', err);
             finishPoli(false);
           });
       },
