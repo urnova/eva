@@ -747,7 +747,11 @@ async function handleSend(customText) {
   var _now = new Date();
   var _dateStr = _now.toLocaleDateString('fr-FR', { weekday:'long', day:'numeric', month:'long', year:'numeric' });
   var _timeStr = _now.getHours().toString().padStart(2,'0') + ':' + _now.getMinutes().toString().padStart(2,'0');
-  var _mediaOn = !!(window.EVAProviders && window.EVAProviders.EVAMedia && window.EVAProviders.EVAMedia.isEnabled(S.config));
+  var _mediaMod = window.EVAProviders && window.EVAProviders.EVAMedia;
+  var _imgOn = !!(_mediaMod && typeof _mediaMod.isImageEnabled === 'function' ? _mediaMod.isImageEnabled(S.config) : (_mediaMod && _mediaMod.isEnabled(S.config)));
+  var _audOn = !!(_mediaMod && typeof _mediaMod.isAudioEnabled === 'function' && _mediaMod.isAudioEnabled(S.config));
+  var _vidOn = !!(_mediaMod && typeof _mediaMod.isVideoEnabled === 'function' && _mediaMod.isVideoEnabled(S.config));
+  var _mediaOn = _imgOn || _audOn || _vidOn;
   var _deepOn = !!window._evaDeepSearch;
   var _actProvForCaps = (window.getActiveProvider && window.getActiveProvider()) || (S.config && S.config.aiProvider) || 'gemini';
   var _actModelForCaps = (window.getActiveModel && window.getActiveModel()) || '';
@@ -755,9 +759,16 @@ async function handleSend(customText) {
   var _connAddendum = (window.EVAConnectors && typeof window.EVAConnectors.buildSystemPromptAddendum === 'function')
     ? window.EVAConnectors.buildSystemPromptAddendum() : '';
   var _capsCtx = '\n\n[ CAPACITÉS EN TEMPS RÉEL ]\n' +
-    '- Génération d\'images / Studio Média : ' + (_mediaOn
-      ? 'ACTIVÉ (utilise [ACTION:{"type":"generate_image","prompt":"detailed visual prompt in English"}] quand l\'utilisateur demande une image/illustration/logo).'
-      : 'DÉSACTIVÉ (indique poliment qu\'on peut l\'activer dans Paramètres → IA).') + '\n' +
+    '- Génération d\'images : ' + (_imgOn
+      ? 'ACTIVÉE (utilise [ACTION:{"type":"generate_image","prompt":"detailed visual prompt in English"}] quand l\'utilisateur demande une image/illustration/logo).'
+      : 'DÉSACTIVÉE (dis clairement à l\'utilisateur que la génération d\'images est désactivée et activable dans Paramètres → IA → Génération Image).') + '\n' +
+    '- Génération audio / musique : ' + (_audOn
+      ? 'ACTIVÉE (utilise [ACTION:{"type":"generate_audio","prompt":"audio or speech prompt"}]).'
+      : 'DÉSACTIVÉE (dis clairement que la génération audio est désactivée et activable dans Paramètres → IA → Génération Audio).') + '\n' +
+    '- Génération vidéo : ' + (_vidOn
+      ? 'ACTIVÉE (utilise [ACTION:{"type":"generate_video","prompt":"detailed English video prompt"}]).'
+      : 'DÉSACTIVÉE (dis clairement que la génération vidéo est désactivée et activable dans Paramètres → IA → Génération Vidéo).') + '\n' +
+    '- Rapport développeurs : ACTIVÉ (si l\'utilisateur te signale un bug ou te demande d\'envoyer un rapport aux développeurs, génère [ACTION:{"type":"send_report","reportType":"bug-general","priority":"high","description":"Résumé technique détaillé du bug","includeExcerpt":true}]).\n' +
     '- Analyse d\'images / photos (' + _attachCaps.label + ') : ' + (_attachCaps.image
       ? 'ACTIVÉE (tu vois et analyses directement les photos/captures jointes par l\'utilisateur).'
       : 'INDISPONIBLE avec le modèle actuel (dis-le honnêtement si l\'utilisateur demande d\'analyser une photo).') + '\n' +
@@ -798,7 +809,10 @@ async function handleSend(customText) {
       '\nACTIONS DISPONIBLES — utilise-les dès que l\'utilisateur le demande :\n' +
       '- Note → [ACTION:{"type":"note","title":"Titre","body":"Contenu"}]\n' +
       '- Agenda interne → [ACTION:{"type":"event","title":"Titre","date":"YYYY-MM-DD","time":"HH:MM"}]\n' +
-      (_mediaOn ? '- Image → écris une phrase courte sans citer le moteur technique, puis [ACTION:{"type":"generate_image","prompt":"detailed English image prompt"}]\n' : '') +
+      (_imgOn ? '- Image → écris une phrase courte sans citer le moteur technique, puis [ACTION:{"type":"generate_image","prompt":"detailed English image prompt"}]\n' : '') +
+      (_audOn ? '- Audio → écris une phrase courte puis [ACTION:{"type":"generate_audio","prompt":"audio or speech prompt"}]\n' : '') +
+      (_vidOn ? '- Vidéo → écris une phrase courte puis [ACTION:{"type":"generate_video","prompt":"detailed English video prompt"}]\n' : '') +
+      '- Rapport de bug développeurs → [ACTION:{"type":"send_report","reportType":"bug-general","priority":"high","description":"Résumé du bug","includeExcerpt":true}]\n' +
       '- Tâche PC (créer fichier, dossier, renommer, rechercher, exécuter) → [ACTION:{"type":"agentic_task","prompt":"Instructions complètes et précises..."}]\n' +
       '- Excel → [ACTION:{"type":"excel","filename":"data.xlsx","headers":["Col1","Col2"],"rows":[["val1","val2"]]}]\n' +
       '- R\u00C8GLE IMPORTANTE : Toujours \u00E9crire une r\u00E9ponse textuelle amicale avant le bloc ACTION (ex: Voici le document)\n' +
@@ -821,45 +835,52 @@ async function handleSend(customText) {
       sysPrompt = SYS + (userCtx ? '\n\n' + userCtx.trim() : '') + _dateCtx + toneInstruction;
     }
   }
-  // Handle media intent cleanly (D2: disabled by default until enabled in Settings)
-  var _isMediaAsk = /(?:^|\b)(?:g[eé]n[eè]re|cr[eé]e|dessine|fais|imagine|produis)(?:-moi|\s+moi)?\s+(?:une?|des?|l['’]|un)?\s*(?:image|photo|illustration|dessin|logo|avatar|tableau|affiche|fond d['’]écran|audio|musique|vid[eé]o)\b/i.test(text || '');
-  if (_isMediaAsk && (!window.EVAProviders?.EVAMedia || !window.EVAProviders.EVAMedia.isEnabled(S.config))) {
-    var noMediaMsg = "La génération d'images, d'audio et de vidéo est **désactivée par défaut** dans E.V.A.\n\nVous pouvez l'activer et choisir votre fournisseur média dans **Paramètres → IA**.";
-    appendMsg('eva', noMediaMsg);
-    var _lastB = document.querySelectorAll('.message.eva .msg-bubble');
-    var _b = _lastB[_lastB.length - 1];
-    if (_b) {
-      var btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'btn btn-primary';
-      btn.style.cssText = 'margin-top:8px;font-size:0.78em;padding:6px 14px;';
-      btn.textContent = '⚙️ Activer dans Paramètres IA';
-      btn.onclick = function() { openSettings('ai'); };
-      _b.appendChild(btn);
+  // Handle media intent cleanly per modality (Image / Audio / Video disabled by default)
+  var _isMediaAsk = /(?:^|\b)(?:g[eé]n[eè]r(?:e|er)|cr[eé](?:e|er)|dessin(?:e|er)|fais|faire|imagin(?:e|er)|produi(?:s|re))(?:-moi|\s+moi)?\s+(?:une?|des?|l['’]|un)?\s*(?:[a-zà-ÿ0-9_-]+\s+){0,2}(?:images?|photos?|illustrations?|dessins?|logos?|avatars?|tableaux?|affiches?|fonds? d['’]écran|audios?|musiques?|sons?|chansons?|vid[eé]os?|clips?)\b/i.test(text || '');
+  if (_isMediaAsk) {
+    var _wantsVid = /\b(vid[eé]os?|clips?)\b/i.test(text || '');
+    var _wantsAud = !_wantsVid && /\b(audios?|musiques?|sons?|chansons?)\b/i.test(text || '');
+    var _evaMedia = window.EVAProviders && window.EVAProviders.EVAMedia;
+    var _modalityEnabled = !_evaMedia ? false : (_wantsVid ? _evaMedia.isVideoEnabled(S.config) : (_wantsAud ? _evaMedia.isAudioEnabled(S.config) : _evaMedia.isImageEnabled(S.config)));
+    var _modalityLabel = _wantsVid ? 'Génération Vidéo' : (_wantsAud ? 'Génération Audio' : 'Génération Image');
+    if (!_modalityEnabled) {
+      var noMediaMsg = 'La **' + _modalityLabel + '** est **désactivée par défaut** dans E.V.A.\n\nVous pouvez l\'activer et choisir son modèle dédié dans **Paramètres → IA → ' + _modalityLabel + '**.';
+      appendMsg('eva', noMediaMsg);
+      var _lastB = document.querySelectorAll('.message.eva .msg-bubble');
+      var _b = _lastB[_lastB.length - 1];
+      if (_b) {
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'btn btn-primary';
+        btn.style.cssText = 'margin-top:8px;font-size:0.78em;padding:6px 14px;';
+        btn.textContent = '⚙️ Activer dans Paramètres IA';
+        btn.onclick = function() { openSettings('ai'); };
+        _b.appendChild(btn);
+      }
+      if (typeof saveConvMsg === 'function') await saveConvMsg(text, noMediaMsg);
+      return;
     }
-    if (typeof saveConvMsg === 'function') await saveConvMsg(text, noMediaMsg);
-    return;
-  }
-  if (_isMediaAsk && window.EVAProviders?.EVAMedia?.isEnabled(S.config)) {
-    window._lastAgentMeta = { key: 'media', label: 'Studio Média', icon: '🎨' };
+    window._lastAgentMeta = { key: 'media', label: _modalityLabel, icon: _wantsVid ? '🎬' : (_wantsAud ? '🎵' : '🎨') };
     showTyping(text);
-    window.setThinkingPhase(_SVG_THINK_SPARK, 'Création en cours...', 'Réalisation de votre demande...');
-    var mRes = /audio|musique/i.test(text)
-      ? await window.EVAProviders.EVAMedia.generateAudio(text, S.config)
-      : await window.EVAProviders.EVAMedia.generateImage(text, S.config);
+    window.setThinkingPhase(_SVG_THINK_SPARK, 'Création en cours...', _modalityLabel + '...');
+    var mRes = _wantsVid
+      ? await _evaMedia.generateVideo(text, S.config)
+      : (_wantsAud ? await _evaMedia.generateAudio(text, S.config) : await _evaMedia.generateImage(text, S.config));
     hideTyping();
     if (mRes && mRes.success && mRes.url) {
       var _nickM = (S.profile && (S.profile.nickname || S.profile.displayName))
         ? ' ' + (S.profile.nickname || S.profile.displayName).split(' ')[0] : '';
-      var _introM = mRes.type === 'audio'
-        ? ('Voici l\'audio que j\'ai préparé pour toi' + _nickM + ' :')
-        : ('Voici l\'image que j\'ai créée pour toi' + _nickM + ' :');
+      var _introM = mRes.type === 'video'
+        ? ('Voici la vidéo générée pour toi' + _nickM + ' :')
+        : (mRes.type === 'audio'
+          ? ('Voici l\'audio que j\'ai préparé pour toi' + _nickM + ' :')
+          : ('Voici l\'image que j\'ai créée pour toi' + _nickM + ' :'));
       var _mediaBlock = '\n\n```eva-media\n' + JSON.stringify({ type: mRes.type || 'image', url: mRes.url, alt: String(text || 'Illustration').slice(0, 120) }) + '\n```';
       var _fullMediaMsg = _introM + _mediaBlock;
       appendMsg('eva', _fullMediaMsg);
       if (typeof saveConvMsg === 'function') await saveConvMsg(text, _fullMediaMsg);
     } else {
-      appendMsg('eva', '⚠️ Impossible de générer le média pour le moment : ' + (mRes?.error || 'erreur'));
+      appendMsg('eva', '⚠️ Impossible de générer ce média pour le moment : ' + (mRes?.error || 'erreur'));
     }
     return;
   }
@@ -1369,7 +1390,7 @@ function streamEvaMsg(content) {
       window._jarvisState = 'answering';
       var preview = plain.substring(0, 100) + (plain.length > 100 ? '...' : '');
       if (window.eva && window.eva.overlay) {
-        window.eva.overlay.show('speaking', preview);
+        window.eva.overlay.setState('speaking', preview);
       } else if (window.eva && window.eva.jarvis) {
         window.eva.jarvis.setState('speaking', preview, true);
       }

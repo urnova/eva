@@ -238,6 +238,16 @@ window._cwWebRunAgentic = async function() {
     window.appendCloudWorksTracker?.(cmdId, prompt, statusEl || undefined);
     var res = await window.CWBus.wait(cmdId);
     if (res && res.success) promptEl.value = '';
+    if (typeof window.evaShowNotification === 'function' && (document.hidden || res?.error)) {
+      var prefs = typeof window.getNotifPrefs === 'function' ? window.getNotifPrefs() : { cloudworks: true };
+      if (prefs.cloudworks !== false) {
+        window.evaShowNotification(
+          res && res.success ? '☁️ CloudWorks — Tâche terminée' : '☁️ CloudWorks — Erreur',
+          String(res && (res.message || res.error || prompt)).slice(0, 140),
+          { category: 'cloudworks' }
+        );
+      }
+    }
   } catch(e) {
     if (statusEl) {
       statusEl.style.display = 'block';
@@ -260,6 +270,18 @@ async function cwCmd(deviceId, type, payload) {
       statusEl.style.display = 'block';
     }
     window.appendCloudWorksTracker?.(cmdId, (payload && payload.prompt) || type, statusEl || undefined);
+    if (typeof window.CWBus.wait === 'function' && typeof window.evaShowNotification === 'function') {
+      window.CWBus.wait(cmdId).then(function(res) {
+        var prefs = typeof window.getNotifPrefs === 'function' ? window.getNotifPrefs() : { cloudworks: true };
+        if (prefs.cloudworks !== false && (document.hidden || (res && !res.success))) {
+          window.evaShowNotification(
+            res && res.success ? '☁️ CloudWorks — Action exécutée' : '☁️ CloudWorks — Action échouée',
+            ((payload && payload.prompt) || type) + (res && res.error ? ' : ' + res.error : ''),
+            { category: 'cloudworks' }
+          );
+        }
+      }).catch(function(){});
+    }
   } catch(e) {
     window.toast?.('Erreur : ' + e.message, 'error');
   }

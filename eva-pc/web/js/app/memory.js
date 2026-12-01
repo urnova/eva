@@ -342,3 +342,213 @@ async function extractUserInsights(lastUserMsg, lastEvaMsg) {
   }
 }
 window.extractUserInsights = extractUserInsights;
+
+/* ── Récupération / Reconstruction complète depuis Firestore (collections + historique conversations) ── */
+async function recoverEvaMemoryFromHistory(opts) {
+  opts = opts || {};
+  if (!S.user || typeof db === 'undefined') {
+    return { success: false, error: 'Utilisateur non connecté' };
+  }
+  var uid = S.user.uid;
+  var currentMem = (S.evaMemory && typeof S.evaMemory === 'object')
+    ? { nodes: Array.isArray(S.evaMemory.nodes) ? S.evaMemory.nodes.slice() : [], links: Array.isArray(S.evaMemory.links) ? S.evaMemory.links.slice() : [] }
+    : { nodes: [], links: [] };
+  var initialCount = currentMem.nodes.length;
+  var sourcesFound = [];
+  var permErrors = [];
+
+  var addOrMergeNode = function(nid, label, details, type) {
+    if (!nid) return false;
+    var cleanId = String(nid).trim();
+    var lbl = String(label || cleanId).trim();
+    var det = String(details || '').trim();
+    var ex = currentMem.nodes.find(function(n) { return n.id === cleanId || (n.label && lbl && n.label.toLowerCase() === lbl.toLowerCase()); });
+    if (!ex) {
+      currentMem.nodes.push({ id: cleanId, label: lbl, type: type || 'concept', details: det, group: cleanId === 'utilisateur' ? 1 : 2 });
+      return true;
+    }
+    var isPlace = function(s) {
+      var low = String(s || '').trim().toLowerCase();
+      return !low || low === "l'utilisateur du compte." || low === 'profil principal.' || low === 'aucune information.';
+    };
+    if (isPlace(ex.details) && det && !isPlace(det)) { ex.details = det; return true; }
+    if (det && !isPlace(det)) {
+      var m = _mergeNodeDetails(ex.details, det);
+      if (m !== ex.details) { ex.details = m; return true; }
+    }
+    return false;
+  };
+  var addOrMergeLink = function(src, tgt, label) {
+    if (!src || !tgt || src === tgt) return false;
+    var hasSrc = currentMem.nodes.some(function(n) { return n.id === src; });
+    var hasTgt = currentMem.nodes.some(function(n) { return n.id === tgt; });
+    if (!hasSrc || !hasTgt) return false;
+    var lbl = String(label || 'lié à').trim().slice(0, 32);
+    var ex = currentMem.links.some(function(l) {
+      return ((l.source === src && l.target === tgt) || (l.source === tgt && l.target === src)) &&
+        String(l.label || '').toLowerCase().trim() === lbl.toLowerCase();
+    });
+    if (!ex) {
+      currentMem.links.push({ source: src, target: tgt, label: lbl });
+      return true;
+    }
+    return false;
+  };
+
+  /* 1. Re-scanner le doc utilisateur + sous-collections brain/* et memory/* */
+  try {
+    var uSnap = await db.collection('users').doc(uid).get();
+    var uData = (uSnap && uSnap.exists) ? (uSnap.data() || {}) : {};
+    S.profile = Object.assign(S.profile || {}, uData);
+    ['evaMemory', 'brain', 'memory', 'brainMap', 'knowledgeGraph'].forEach(function(k) {
+      var v = uData[k];
+      if (!v || typeof v !== 'object') return;
+      var ns = Array.isArray(v.nodes) ? v.nodes : (v.nodes && typeof v.nodes === 'object' ? Object.values(v.nodes) : []);
+      var ls = Array.isArray(v.links) ? v.links : (v.links && typeof v.links === 'object' ? Object.values(v.links) : []);
+      if (ns.length) sourcesFound.push('users/{uid}.' + k + ' (' + ns.length + ')');
+      ns.forEach(function(n) { if (n) addOrMergeNode(n.id || n.label, n.label, n.details, n.type); });
+      ls.forEach(function(l) {
+        if (!l) return;
+        addOrMergeLink(typeof l.source === 'object' ? l.source.id : l.source, typeof l.target === 'object' ? l.target.id : l.target, l.label);
+      });
+      if (typeof v.resume === 'string' && v.resume.trim()) {
+        addOrMergeNode('utilisateur', uData.nickname || uData.displayName || 'Utilisateur', v.resume.trim(), 'person');
+        sourcesFound.push('users/{uid}.' + k + '.resume');
+      }
+    });
+    if (uData.bio && String(uData.bio).trim()) {
+      addOrMergeNode('utilisateur', uData.nickname || uData.displayName || 'Utilisateur', String(uData.bio).trim(), 'person');
+      sourcesFound.push('users/{uid}.bio');
+    }
+    if (uData.city) {
+      addOrMergeNode('ville_' + String(uData.city).toLowerCase().replace(/[^a-z0-9]+/g, '_'), uData.city, "Ville enregistrée de l'utilisateur.", 'concept');
+      addOrMergeLink('utilisateur', 'ville_' + String(uData.city).toLowerCase().replace(/[^a-z0-9]+/g, '_'), 'habite à');
+    }
+  } catch (e1) { console.warn('[Brain Recover] user doc:', e1); }
+
+  for (var colIdx = 0; colIdx < 2; colIdx++) {
+    var colName = colIdx === 0 ? 'brain' : 'memory';
+    try {
+      var cSnap = await db.collection('users').doc(uid).collection(colName).get();
+      if (cSnap && !cSnap.empty) {
+        cSnap.forEach(function(docSnap) {
+          var d = docSnap.data() || {};
+          var ns = Array.isArray(d.nodes) ? d.nodes : (d.nodes && typeof d.nodes === 'object' ? Object.values(d.nodes) : []);
+          var ls = Array.isArray(d.links) ? d.links : (d.links && typeof d.links === 'object' ? Object.values(d.links) : []);
+          if (ns.length) sourcesFound.push(colName + '/' + docSnap.id + ' (' + ns.length + ')');
+          ns.forEach(function(n) { if (n) addOrMergeNode(n.id || n.label, n.label, n.details, n.type); });
+          ls.forEach(function(l) { if (l) addOrMergeLink(typeof l.source === 'object' ? l.source.id : l.source, typeof l.target === 'object' ? l.target.id : l.target, l.label); });
+          if (d.entity || d.fact) {
+            addOrMergeNode(d.id || docSnap.id, d.label || d.entity || docSnap.id, d.details || d.fact || '', d.type || 'concept');
+          }
+        });
+      }
+    } catch (cErr) {
+      if (cErr && (cErr.code === 'permission-denied' || String(cErr.message || '').includes('permission'))) {
+        permErrors.push(colName);
+      }
+    }
+  }
+
+  /* 2. Scanner les conversations récentes de l'utilisateur pour reconstruire les souvenirs perdus */
+  var convSnippets = [];
+  if (opts.scanConversations !== false) {
+    try {
+      var convSnap = await db.collection('users').doc(uid).collection('conversations').limit(25).get();
+      var convDocs = [];
+      if (convSnap && !convSnap.empty) {
+        convSnap.forEach(function(cd) { convDocs.push({ id: cd.id, data: cd.data() || {} }); });
+      }
+      for (var ci = 0; ci < Math.min(15, convDocs.length); ci++) {
+        try {
+          var mSnap = await db.collection('users').doc(uid).collection('conversations').doc(convDocs[ci].id).collection('messages').limit(30).get();
+          mSnap.forEach(function(md) {
+            var m = md.data() || {};
+            if (m.role === 'user' && m.content) {
+              var cleanU = _sanitizeMsgForMemory(m.content);
+              if (cleanU && !_looksLikePureToolCommand(cleanU) && cleanU.length >= 10) {
+                convSnippets.push(cleanU.slice(0, 260));
+              }
+            }
+          });
+        } catch (_) {}
+        if (convSnippets.length >= 60) break;
+      }
+    } catch (ce) {
+      console.warn('[Brain Recover] conversations:', ce);
+    }
+  }
+
+  /* 3. Extraire nœuds et relations depuis l'ensemble des messages + bio + résumé via l'Archiviste */
+  if (convSnippets.length || (S.profile && S.profile.bio) || (S.profile && S.profile.keyPersonality)) {
+    try {
+      var activeProv = (window.getActiveProvider && window.getActiveProvider()) || (S.config && S.config.aiProvider) || 'gemini';
+      var seedBio = [
+        S.profile && S.profile.bio ? ('Bio : ' + S.profile.bio) : '',
+        S.profile && S.profile.keyPersonality ? ('Profil : ' + S.profile.keyPersonality) : '',
+        convSnippets.length ? ('Extraits de conversations de l\'utilisateur :\n- ' + convSnippets.slice(0, 45).join('\n- ')) : ''
+      ].filter(Boolean).join('\n\n');
+      var recPrompt =
+        'Tu es l\'ARCHIVISTE de récupération mémoire pour ' + ((S.profile && (S.profile.nickname || S.profile.displayName)) || 'l\'utilisateur') + '.\n' +
+        'Reconstruis TOUTES les entités personnelles durables (proches, copine/conjointe et ses attributs ex: couleur des yeux, famille, amis, animaux, ville, études/travail, projets, goûts) à partir des données ci-dessous.\n' +
+        'N\'enregistre JAMAIS d\'adresses e-mail, de commandes système ou de recherches web ponctuelles.\n' +
+        'RENVOIE UNIQUEMENT un JSON exact : {"add_nodes":[{"id":"slug","label":"Nom","type":"person|concept|project|preference","details":"..."}],"update_nodes":[{"id":"id_existant","details":"..."}],"add_links":[{"source":"id1","target":"id2","label":"1-3 mots"}]}.\n' +
+        'Nœud utilisateur central = "utilisateur".\n\nDONNÉES DISPONIBLES :\n' + seedBio.slice(0, 9000);
+      var rJson = await _callStatelessJsonProvider(activeProv, recPrompt);
+      if (rJson && rJson.text) {
+        var jm = rJson.text.match(/\{[\s\S]*\}/);
+        if (jm) {
+          var recPatch = JSON.parse(jm[0]);
+          if (Array.isArray(recPatch.add_nodes)) {
+            recPatch.add_nodes.forEach(function(n) {
+              if (n && (n.id || n.label)) addOrMergeNode(n.id || n.label, n.label, n.details, n.type);
+            });
+          }
+          if (Array.isArray(recPatch.update_nodes)) {
+            recPatch.update_nodes.forEach(function(u) {
+              if (u && u.id && u.details) addOrMergeNode(u.id, u.id, u.details, 'concept');
+            });
+          }
+          if (Array.isArray(recPatch.add_links)) {
+            recPatch.add_links.forEach(function(l) {
+              if (l) addOrMergeLink(l.source, l.target, l.label);
+            });
+          }
+          sourcesFound.push('historique conversations (' + convSnippets.length + ' msg)');
+        }
+      }
+    } catch (re) {
+      console.warn('[Brain Recover] IA reconstruction:', re);
+    }
+  }
+
+  var finalMem = {
+    nodes: currentMem.nodes,
+    links: currentMem.links,
+    lastUpdated: new Date().toISOString(),
+    version: ((S.evaMemory && S.evaMemory.version) || 0) + 1
+  };
+  try {
+    await db.collection('users').doc(uid).set({ evaMemory: finalMem }, { merge: true });
+  } catch (_) {}
+  S.evaMemory = finalMem;
+  if (S.profile) S.profile.evaMemory = finalMem;
+  window._evaBrainDiagnostics = Object.assign(window._evaBrainDiagnostics || {}, {
+    foundSources: sourcesFound,
+    permissionDeniedPaths: permErrors,
+    nodeCount: finalMem.nodes.length,
+    linkCount: finalMem.links.length
+  });
+  if (window.renderBrainMap && document.getElementById('brainCanvas')) {
+    setTimeout(window.renderBrainMap, 80);
+  }
+  return {
+    success: true,
+    addedNodes: Math.max(0, finalMem.nodes.length - initialCount),
+    totalNodes: finalMem.nodes.length,
+    totalLinks: finalMem.links.length,
+    sourcesFound: sourcesFound,
+    permissionDenied: permErrors
+  };
+}
+window.recoverEvaMemoryFromHistory = recoverEvaMemoryFromHistory;

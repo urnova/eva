@@ -1,8 +1,9 @@
 /* ═══ CHAT SESSION ═══ */
 function initChatSession() {
-  var prov = S.config.aiProvider || 'pollinations';
+  var prov = (S.config && S.config.aiProvider) || 'pollinations';
+  if (S.config && !S.config.aiProvider) S.config.aiProvider = prov;
   if (window.EVAChatHandler) {
-    window.EVAChatHandler.initChatHandler(Object.assign({aiProvider:prov}, S.config));
+    window.EVAChatHandler.initChatHandler(S.config || { aiProvider: prov });
   }
   updateProviderLabel(prov);
   updateModelSelectUI();

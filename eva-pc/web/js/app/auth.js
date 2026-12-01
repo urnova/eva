@@ -170,7 +170,7 @@ function initAuth() {
     // wake-word.js PC gere le dispatch en premier plan via window.sendVoiceCommand
     if (window.EVAWakeWord) {
       window.EVAWakeWord.init({
-        wakeWords: ['eva', '\u00e9va', 'hey eva', 'e.v.a', 'eh va', 'et va', 'eva,', '\u00e9va,']
+        wakeWords: ['eva', 'u00e9va', 'hey eva', 'e.v.a', 'eh va', 'eva,', 'u00e9va,']
       });
     }
   });
@@ -189,60 +189,158 @@ async function loadProfile(uid) {
       }
       S.keyPersonality = S.profile.keyPersonality || null;
       S.adaptationEnabled = S.profile.adaptationEnabled !== false; // true par défaut
-      S.evaMemory = S.profile.evaMemory || null;
-      S._lastExtractTime = 0;
 
-      // Récupération / fusion non-destructive depuis users/{uid}/brain/map si des nœuds existants y sont présents
-      try {
-        var mapSnap = await db.collection('users').doc(uid).collection('brain').doc('map').get();
-        if (mapSnap && mapSnap.exists) {
-          var mapData = mapSnap.data() || {};
-          var mapNodes = Array.isArray(mapData.nodes) ? mapData.nodes : [];
-          var mapLinks = Array.isArray(mapData.links) ? mapData.links : [];
-          if (mapNodes.length || mapLinks.length) {
-            var baseMem = (S.evaMemory && typeof S.evaMemory === 'object') ? S.evaMemory : { nodes: [], links: [] };
-            if (!Array.isArray(baseMem.nodes)) baseMem.nodes = [];
-            if (!Array.isArray(baseMem.links)) baseMem.links = [];
-            var isPlaceholderDet = function(d) {
-              var s = String(d || '').trim().toLowerCase();
-              return !s || s === "l'utilisateur du compte." || s === 'profil principal.';
-            };
-            var mergedAny = false;
-            mapNodes.forEach(function(mn) {
-              if (!mn || !mn.id) return;
-              var ex = baseMem.nodes.find(function(n) { return n.id === mn.id; });
-              if (!ex) {
-                baseMem.nodes.push(mn);
-                mergedAny = true;
-              } else if (isPlaceholderDet(ex.details) && !isPlaceholderDet(mn.details)) {
-                ex.details = mn.details;
-                if (mn.label) ex.label = mn.label;
-                mergedAny = true;
-              }
-            });
-            mapLinks.forEach(function(ml) {
-              if (!ml || !ml.source || !ml.target || ml.source === ml.target) return;
-              var exists = baseMem.links.some(function(el) {
-                return ((el.source === ml.source && el.target === ml.target) || (el.source === ml.target && el.target === ml.source)) &&
-                  String(el.label || '').toLowerCase().trim() === String(ml.label || '').toLowerCase().trim();
-              });
-              if (!exists) {
-                baseMem.links.push(ml);
-                mergedAny = true;
-              }
-            });
-            if (mergedAny) {
-              baseMem.lastUpdated = new Date().toISOString();
-              S.evaMemory = baseMem;
-              S.profile.evaMemory = baseMem;
-              try { db.collection('users').doc(uid).set({ evaMemory: baseMem }, { merge: true }).catch(function(){}); } catch(_) {}
-              console.log('[loadProfile] Cerveau fusionné depuis brain/map (' + baseMem.nodes.length + ' nœuds, ' + baseMem.links.length + ' liens)');
+      var _normArr = function(val) {
+        if (Array.isArray(val)) return val.filter(Boolean);
+        if (val && typeof val === 'object') {
+          return Object.keys(val).sort(function(a, b) { return Number(a) - Number(b); }).map(function(k) { return val[k]; }).filter(Boolean);
+        }
+        return [];
+      };
+      var _isPlaceholderDet = function(d) {
+        var s = String(d || '').trim().toLowerCase();
+        return !s || s === "l'utilisateur du compte." || s === 'profil principal.' || s === 'aucune information.';
+      };
+      var _mergeIntoMem = function(baseMem, srcNodes, srcLinks) {
+        var changed = false;
+        _normArr(srcNodes).forEach(function(mn) {
+          if (!mn || typeof mn !== 'object') return;
+          var nid = String(mn.id || mn.label || '').trim();
+          if (!nid) return;
+          var copyNode = Object.assign({}, mn, { id: nid });
+          var ex = baseMem.nodes.find(function(n) { return n.id === nid || (copyNode.label && n.label && n.label.toLowerCase() === copyNode.label.toLowerCase()); });
+          if (!ex) {
+            baseMem.nodes.push(copyNode);
+            changed = true;
+          } else {
+            if (_isPlaceholderDet(ex.details) && !_isPlaceholderDet(copyNode.details)) {
+              ex.details = copyNode.details;
+              changed = true;
+            } else if (!_isPlaceholderDet(copyNode.details) && !_isPlaceholderDet(ex.details) && String(ex.details).toLowerCase().indexOf(String(copyNode.details).toLowerCase()) === -1 && String(copyNode.details).length > String(ex.details).length) {
+              ex.details = ex.details + ' · ' + copyNode.details;
+              changed = true;
+            }
+            if ((!ex.label || ex.label === 'Utilisateur') && copyNode.label) {
+              ex.label = copyNode.label;
+              changed = true;
             }
           }
+        });
+        _normArr(srcLinks).forEach(function(ml) {
+          if (!ml || !ml.source || !ml.target) return;
+          var sId = (typeof ml.source === 'object' ? ml.source.id : ml.source);
+          var tId = (typeof ml.target === 'object' ? ml.target.id : ml.target);
+          if (!sId || !tId || sId === tId) return;
+          var lLbl = String(ml.label || 'lié à').trim();
+          var exists = baseMem.links.some(function(el) {
+            return ((el.source === sId && el.target === tId) || (el.source === tId && el.target === sId)) &&
+              String(el.label || '').toLowerCase().trim() === lLbl.toLowerCase();
+          });
+          if (!exists) {
+            baseMem.links.push({ source: sId, target: tId, label: lLbl });
+            changed = true;
+          }
+        });
+        return changed;
+      };
+
+      var _rawMem = S.profile.evaMemory;
+      var baseMem = {
+        nodes: _rawMem ? _normArr(_rawMem.nodes) : [],
+        links: _rawMem ? _normArr(_rawMem.links) : [],
+        resume: (_rawMem && typeof _rawMem.resume === 'string') ? _rawMem.resume : '',
+        version: (_rawMem && _rawMem.version) || 1,
+        lastUpdated: (_rawMem && _rawMem.lastUpdated) || new Date().toISOString()
+      };
+      var _diagSources = [];
+      if (baseMem.nodes.length) _diagSources.push('users/{uid}.evaMemory (' + baseMem.nodes.length + ')');
+      var mergedAny = false;
+      var _permDeniedPaths = [];
+
+      /* Récupération depuis éventuels autres champs racine du document profil */
+      ['brain', 'memory', 'brainMap', 'knowledgeGraph'].forEach(function(altKey) {
+        var altVal = S.profile[altKey];
+        if (altVal && typeof altVal === 'object') {
+          var aNodes = _normArr(altVal.nodes);
+          var aLinks = _normArr(altVal.links);
+          if (aNodes.length || aLinks.length) {
+            if (_mergeIntoMem(baseMem, aNodes, aLinks)) mergedAny = true;
+            _diagSources.push('users/{uid}.' + altKey + ' (' + aNodes.length + ')');
+          }
+          if (!baseMem.resume && typeof altVal.resume === 'string') baseMem.resume = altVal.resume;
         }
-      } catch(brainErr) {
-        console.warn('[loadProfile] Récupération brain/map:', brainErr && brainErr.message);
+      });
+
+      /* Récupération / fusion non-destructive depuis users/{uid}/brain/* et users/{uid}/memory/* */
+      try {
+        var brainColSnap = await db.collection('users').doc(uid).collection('brain').get();
+        if (brainColSnap && !brainColSnap.empty) {
+          brainColSnap.forEach(function(bDoc) {
+            var bd = bDoc.data() || {};
+            var bN = _normArr(bd.nodes);
+            var bL = _normArr(bd.links);
+            if (bN.length || bL.length) {
+              if (_mergeIntoMem(baseMem, bN, bL)) mergedAny = true;
+              _diagSources.push('brain/' + bDoc.id + ' (' + bN.length + ')');
+            }
+            if (!baseMem.resume && typeof bd.resume === 'string') baseMem.resume = bd.resume;
+          });
+        }
+      } catch (brainErr) {
+        if (brainErr && (brainErr.code === 'permission-denied' || String(brainErr.message || '').includes('permission'))) {
+          _permDeniedPaths.push('users/' + uid + '/brain');
+        }
+        console.warn('[loadProfile] Récupération sous-collection brain:', brainErr && brainErr.message);
       }
+
+      try {
+        var memColSnap = await db.collection('users').doc(uid).collection('memory').get();
+        if (memColSnap && !memColSnap.empty) {
+          memColSnap.forEach(function(mDoc) {
+            var md = mDoc.data() || {};
+            var mN = _normArr(md.nodes);
+            var mL = _normArr(md.links);
+            if (mN.length || mL.length) {
+              if (_mergeIntoMem(baseMem, mN, mL)) mergedAny = true;
+              _diagSources.push('memory/' + mDoc.id + ' (' + mN.length + ')');
+            } else if (md.entity || md.label || md.details || md.fact) {
+              if (_mergeIntoMem(baseMem, [{ id: md.id || mDoc.id, label: md.label || md.entity || mDoc.id, details: md.details || md.fact || '', type: md.type || 'concept' }], [])) mergedAny = true;
+              _diagSources.push('memory/' + mDoc.id);
+            }
+          });
+        }
+      } catch (memErr) {
+        if (memErr && (memErr.code === 'permission-denied' || String(memErr.message || '').includes('permission'))) {
+          _permDeniedPaths.push('users/' + uid + '/memory');
+        }
+      }
+
+      /* Si le nœud utilisateur a un texte générique mais que bio/résumé existe, enrichir sans écraser */
+      var uNode = baseMem.nodes.find(function(n) { return n.id === 'utilisateur' || n.id === 'user'; });
+      var bioSeed = String(S.profile.bio || '').trim() || String(baseMem.resume || '').trim();
+      if (uNode && _isPlaceholderDet(uNode.details) && bioSeed) {
+        uNode.details = bioSeed;
+        mergedAny = true;
+      }
+      if (mergedAny || (baseMem.nodes.length > 0)) {
+        if (mergedAny) {
+          baseMem.lastUpdated = new Date().toISOString();
+          try { db.collection('users').doc(uid).set({ evaMemory: baseMem }, { merge: true }).catch(function(){}); } catch(_) {}
+        }
+        S.evaMemory = baseMem;
+        S.profile.evaMemory = baseMem;
+      } else {
+        S.evaMemory = null;
+      }
+      window._evaBrainDiagnostics = {
+        foundSources: _diagSources,
+        permissionDeniedPaths: _permDeniedPaths,
+        nodeCount: baseMem.nodes.length,
+        linkCount: baseMem.links.length,
+        hasResume: !!baseMem.resume,
+        hasBio: !!String(S.profile.bio || '').trim()
+      };
+      S._lastExtractTime = 0;
 
       // Nettoyage des liens corrompus (self-loops) et des doublons exacts
       try {
@@ -284,9 +382,9 @@ async function loadProfile(uid) {
           } catch(e){}
         }
 
-        /* Migration : si l'ancien provider par défaut 'native' est stocké, passer à 'eva-custom' */
-        if (!S.config.voiceProvider || S.config.voiceProvider === 'native') {
-          S.config.voiceProvider = 'eva-custom';
+        /* Migration : remplacer les anciens moteurs doublons (eva-custom / piper) ou valeur vide par Edge Neural */
+        if (!S.config.voiceProvider || S.config.voiceProvider === 'eva-custom' || S.config.voiceProvider === 'piper' || S.config.voiceProvider === 'piper-vits') {
+          S.config.voiceProvider = 'edge-neural';
         }
         /* Sync runtime state from Firebase config */
         if (S.config.ttsOn !== undefined) S.ttsOn = S.config.ttsOn !== false;
@@ -303,10 +401,11 @@ async function loadProfile(uid) {
             window.EVAWakeWord.stop();
           }
         }
-        /* Synchroniser le chat handler et les labels si déjà initialisés */
+        /* Synchroniser le chat handler et les labels avec la référence live S.config */
         var _prov = S.config.aiProvider || 'gemini';
+        S.config.aiProvider = _prov;
         if (window.EVAChatHandler) {
-          window.EVAChatHandler.initChatHandler(Object.assign({aiProvider:_prov}, S.config));
+          window.EVAChatHandler.initChatHandler(S.config);
         }
         if (window.updateProviderLabel) updateProviderLabel(_prov);
         if (window.updateModelSelectUI) updateModelSelectUI();

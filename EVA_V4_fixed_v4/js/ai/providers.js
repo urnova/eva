@@ -945,25 +945,45 @@ const EVAQuotas = {
   _resetMemory() {
     this._memCache = null;
   },
+  _pruneTs(arr, now) {
+    const cutoff = now - 86400000;
+    const list = Array.isArray(arr) ? arr.filter(t => typeof t === 'number' && Number.isFinite(t) && t >= cutoff && t <= now + 60000) : [];
+    return list.length > 2500 ? list.slice(-2500) : list;
+  },
   _load() {
     const today = _todayKey();
     const uid = this._uid();
+    const now = Date.now();
     try {
       const pQuotas = typeof window !== 'undefined' && window.S && window.S.profile && window.S.profile.quotas;
-      if (pQuotas && pQuotas.date === today) {
-        const clone = { date: today, counts: Object.assign({}, pQuotas.counts || {}) };
-        this._memCache = { uid, date: today, counts: clone.counts };
+      if (pQuotas && (pQuotas.date === today || pQuotas.timestamps)) {
+        const counts = pQuotas.date === today ? Object.assign({}, pQuotas.counts || {}) : {};
+        const timestamps = {};
+        if (pQuotas.timestamps && typeof pQuotas.timestamps === 'object') {
+          Object.keys(pQuotas.timestamps).forEach(k => {
+            timestamps[k] = this._pruneTs(pQuotas.timestamps[k], now);
+          });
+        }
+        const clone = { date: today, counts, timestamps };
+        this._memCache = { uid, date: today, counts: clone.counts, timestamps: clone.timestamps };
         return clone;
       }
-      if (this._memCache && this._memCache.uid === uid && this._memCache.date === today) {
-        return { date: today, counts: Object.assign({}, this._memCache.counts || {}) };
+      if (this._memCache && this._memCache.uid === uid) {
+        const counts = this._memCache.date === today ? Object.assign({}, this._memCache.counts || {}) : {};
+        const timestamps = {};
+        if (this._memCache.timestamps && typeof this._memCache.timestamps === 'object') {
+          Object.keys(this._memCache.timestamps).forEach(k => {
+            timestamps[k] = this._pruneTs(this._memCache.timestamps[k], now);
+          });
+        }
+        return { date: today, counts, timestamps };
       }
     } catch (_) {}
-    return { date: today, counts: {} };
+    return { date: today, counts: {}, timestamps: {} };
   },
   reset() {
-    const empty = { date: _todayKey(), counts: {} };
-    this._memCache = { uid: this._uid(), date: empty.date, counts: {} };
+    const empty = { date: _todayKey(), counts: {}, timestamps: {} };
+    this._memCache = { uid: this._uid(), date: empty.date, counts: {}, timestamps: {} };
     if (typeof window !== 'undefined' && window.S && window.S.profile) {
       window.S.profile.quotas = empty;
     }
@@ -978,53 +998,113 @@ const EVAQuotas = {
   record(provider, model) {
     const store = this._load();
     const p = String(provider || 'unknown');
+    const now = Date.now();
     store.counts[p] = (store.counts[p] || 0) + 1;
     if (model) {
       const mk = p + ':' + model;
       store.counts[mk] = (store.counts[mk] || 0) + 1;
     }
-    this._memCache = { uid: this._uid(), date: store.date, counts: Object.assign({}, store.counts) };
+    if (!store.timestamps || typeof store.timestamps !== 'object') store.timestamps = {};
+    const list = this._pruneTs(store.timestamps[p], now);
+    list.push(now);
+    store.timestamps[p] = list;
+    const payload = { date: store.date, counts: Object.assign({}, store.counts), timestamps: store.timestamps };
+    this._memCache = { uid: this._uid(), date: store.date, counts: Object.assign({}, store.counts), timestamps: store.timestamps };
     if (typeof window !== 'undefined' && window.S && window.S.profile) {
-      window.S.profile.quotas = { date: store.date, counts: Object.assign({}, store.counts) };
+      window.S.profile.quotas = payload;
     }
     if (typeof window !== 'undefined' && window.S?.user?.uid && window.db) {
       try {
         window.db.collection('users').doc(window.S.user.uid)
-          .set({ quotas: { date: store.date, counts: store.counts } }, { merge: true }).catch(() => {});
+          .set({ quotas: payload }, { merge: true }).catch(() => {});
       } catch (_) {}
     }
     return store;
   },
-  getUserLimit(cfgOverride) {
-    const raw = (cfgOverride && cfgOverride.dailyQuotaLimit !== undefined)
-      ? cfgOverride.dailyQuotaLimit
-      : window.S?.config?.dailyQuotaLimit;
+  _readLimitField(field, cfgOverride) {
+    const liveCfg = (typeof window !== 'undefined' && window.S && window.S.config) ? window.S.config : null;
+    const raw = (liveCfg && liveCfg[field] !== undefined)
+      ? liveCfg[field]
+      : (cfgOverride && cfgOverride[field] !== undefined ? cfgOverride[field] : 0);
     return Math.max(0, Number(raw) || 0);
+  },
+  getLimits(cfgOverride) {
+    return {
+      daily: this._readLimitField('dailyQuotaLimit', cfgOverride),
+      hourly: this._readLimitField('hourlyQuotaLimit', cfgOverride),
+      minute: this._readLimitField('minuteQuotaLimit', cfgOverride)
+    };
+  },
+  getUserLimit(cfgOverride) {
+    return this._readLimitField('dailyQuotaLimit', cfgOverride);
   },
   setUserLimit(val) {
     const v = Math.max(0, parseInt(val, 10) || 0);
-    if (window.S) {
+    if (typeof window !== 'undefined' && window.S) {
       if (!window.S.config) window.S.config = {};
       window.S.config.dailyQuotaLimit = v;
     }
     return v;
   },
+  setLimits(obj) {
+    if (!obj || typeof obj !== 'object') return this.getLimits();
+    if (typeof window !== 'undefined' && window.S) {
+      if (!window.S.config) window.S.config = {};
+      if (obj.dailyQuotaLimit !== undefined) window.S.config.dailyQuotaLimit = Math.max(0, parseInt(obj.dailyQuotaLimit, 10) || 0);
+      if (obj.hourlyQuotaLimit !== undefined) window.S.config.hourlyQuotaLimit = Math.max(0, parseInt(obj.hourlyQuotaLimit, 10) || 0);
+      if (obj.minuteQuotaLimit !== undefined) window.S.config.minuteQuotaLimit = Math.max(0, parseInt(obj.minuteQuotaLimit, 10) || 0);
+    }
+    return this.getLimits();
+  },
+  _windowUsage(store, provider, now) {
+    const p = String(provider || 'unknown');
+    const ts = this._pruneTs(store.timestamps && store.timestamps[p], now);
+    const usedMinute = ts.filter(t => (now - t) < 60000).length;
+    const usedHour = ts.filter(t => (now - t) < 3600000).length;
+    const usedDay = Math.max(store.counts[p] || 0, ts.length);
+    return { usedDay, usedHour, usedMinute };
+  },
   check(provider, cfgOverride) {
     const store = this._load();
-    const used = store.counts[String(provider || 'unknown')] || 0;
-    const ul = this.getUserLimit(cfgOverride);
-    const daily = ul > 0 ? ul : Infinity;
-    return { allowed: !Number.isFinite(daily) || used < daily, used, daily };
+    const now = Date.now();
+    const { usedDay, usedHour, usedMinute } = this._windowUsage(store, provider, now);
+    const lim = this.getLimits(cfgOverride);
+    const daily = lim.daily > 0 ? lim.daily : Infinity;
+    const hourly = lim.hourly > 0 ? lim.hourly : Infinity;
+    const minute = lim.minute > 0 ? lim.minute : Infinity;
+
+    if (Number.isFinite(minute) && usedMinute >= minute) {
+      return { allowed: false, blockedWindow: 'minute', used: usedMinute, limit: minute, usedDay, usedHour, usedMinute, daily, hourly, minute };
+    }
+    if (Number.isFinite(hourly) && usedHour >= hourly) {
+      return { allowed: false, blockedWindow: 'hour', used: usedHour, limit: hourly, usedDay, usedHour, usedMinute, daily, hourly, minute };
+    }
+    if (Number.isFinite(daily) && usedDay >= daily) {
+      return { allowed: false, blockedWindow: 'day', used: usedDay, limit: daily, usedDay, usedHour, usedMinute, daily, hourly, minute };
+    }
+    return { allowed: true, blockedWindow: null, used: usedDay, limit: daily, usedDay, usedHour, usedMinute, daily, hourly, minute };
   },
   getAll() {
     const store = this._load();
-    const userLimit = this.getUserLimit();
+    const now = Date.now();
+    const lim = this.getLimits();
     return Object.keys(_PROVIDER_META).map(k => {
       const meta = _PROVIDER_META[k];
-      const used = store.counts[k] || 0;
-      const limit = userLimit > 0 ? userLimit : Infinity;
-      const pct = Number.isFinite(limit) ? Math.min(100, Math.round((used / limit) * 100)) : 0;
-      return { key: k, label: meta.label, used, daily: limit, pct };
+      const u = this._windowUsage(store, k, now);
+      const limit = lim.daily > 0 ? lim.daily : Infinity;
+      const pct = Number.isFinite(limit) ? Math.min(100, Math.round((u.usedDay / limit) * 100)) : 0;
+      return {
+        key: k,
+        label: meta.label,
+        used: u.usedDay,
+        usedDay: u.usedDay,
+        usedHour: u.usedHour,
+        usedMinute: u.usedMinute,
+        daily: limit,
+        hourly: lim.hourly > 0 ? lim.hourly : Infinity,
+        minute: lim.minute > 0 ? lim.minute : Infinity,
+        pct
+      };
     });
   }
 };
@@ -1110,9 +1190,21 @@ class GeminiProvider {
 const EVAMedia = {
   POLLINATIONS_COOLDOWN_MS: 45000,
   _cooldownByUid: {},
-  isEnabled(cfg) {
-    const c = cfg || (window.S && window.S.config) || {};
+  isImageEnabled(cfg) {
+    const c = cfg || (typeof window !== 'undefined' && window.S && window.S.config) || {};
+    if (c.mediaImageEnabled !== undefined) return c.mediaImageEnabled === true;
     return c.mediaEnabled === true;
+  },
+  isAudioEnabled(cfg) {
+    const c = cfg || (typeof window !== 'undefined' && window.S && window.S.config) || {};
+    return c.mediaAudioEnabled === true;
+  },
+  isVideoEnabled(cfg) {
+    const c = cfg || (typeof window !== 'undefined' && window.S && window.S.config) || {};
+    return c.mediaVideoEnabled === true;
+  },
+  isEnabled(cfg) {
+    return this.isImageEnabled(cfg) || this.isAudioEnabled(cfg) || this.isVideoEnabled(cfg);
   },
   getPollinationsRemainingSec() {
     try {
@@ -1131,22 +1223,58 @@ const EVAMedia = {
       this._cooldownByUid[uid] = Date.now();
     } catch (_) {}
   },
+  async _blobToDataUrl(blob) {
+    return await new Promise((resolve, reject) => {
+      const fr = new FileReader();
+      fr.onload = () => resolve(fr.result);
+      fr.onerror = reject;
+      fr.readAsDataURL(blob);
+    });
+  },
   async compressImageForFirestore(url) {
     if (!url || typeof document === 'undefined') return url;
     try {
-      let src = url;
-      if (!String(url).startsWith('data:')) {
-        const res = await fetch(url);
-        if (!res.ok) return url;
-        const blob = await res.blob();
-        src = await new Promise((resolve, reject) => {
-          const fr = new FileReader();
-          fr.onload = () => resolve(fr.result);
-          fr.onerror = reject;
-          fr.readAsDataURL(blob);
-        });
+      let src = String(url);
+      if (!src.startsWith('data:')) {
+        if (/^[A-Za-z0-9+/=]{120,}$/.test(src.replace(/\s+/g, ''))) {
+          src = 'data:image/webp;base64,' + src.replace(/\s+/g, '');
+        } else {
+          try {
+            const res = await fetch(src);
+            if (res.ok) {
+              const ct = String(res.headers.get('content-type') || '').toLowerCase();
+              const blob = await res.blob();
+              if (!ct || ct.startsWith('image/') || String(blob.type || '').startsWith('image/')) {
+                src = await this._blobToDataUrl(blob);
+              }
+            }
+          } catch (_) {
+            /* Si CORS bloque fetch(), tenter via canvas <img> crossOrigin avant de conserver l'URL image directe */
+          }
+        }
       }
-      if (String(src).length <= 320000) return src;
+      if (!src.startsWith('data:')) {
+        try {
+          const loaded = await new Promise((resolve, reject) => {
+            const im = new Image();
+            im.crossOrigin = 'anonymous';
+            im.onload = () => resolve(im);
+            im.onerror = reject;
+            im.src = src;
+          });
+          const maxDim0 = 896;
+          const sc0 = Math.min(1, maxDim0 / Math.max(loaded.width || maxDim0, loaded.height || maxDim0));
+          const c0 = document.createElement('canvas');
+          c0.width = Math.max(64, Math.round((loaded.width || maxDim0) * sc0));
+          c0.height = Math.max(64, Math.round((loaded.height || maxDim0) * sc0));
+          c0.getContext('2d').drawImage(loaded, 0, 0, c0.width, c0.height);
+          const dataOut = c0.toDataURL('image/jpeg', 0.84);
+          if (dataOut && dataOut.startsWith('data:image/')) return dataOut;
+        } catch (_) {
+          return src;
+        }
+      }
+      if (src.startsWith('data:') && src.length <= 320000) return src;
       const img = await new Promise((resolve, reject) => {
         const im = new Image();
         im.crossOrigin = 'anonymous';
@@ -1171,23 +1299,23 @@ const EVAMedia = {
   },
   async generateImage(prompt, cfg) {
     const c = cfg || (window.S && window.S.config) || {};
-    if (!this.isEnabled(c)) {
-      return { success: false, disabled: true, error: 'Génération média désactivée par défaut. Activez-la dans Paramètres → IA.' };
+    if (!this.isImageEnabled(c)) {
+      return { success: false, disabled: true, error: 'Génération d\'images désactivée par défaut. Activez-la dans Paramètres → IA.' };
     }
     const prov = c.mediaImageProvider || 'pollinations-flux';
     if (prov === 'gemini-imagen') {
       const gKey = (c.geminiApiKey || '').trim();
       if (!gKey) return { success: false, error: 'Clé Google Gemini manquante dans Paramètres → IA.' };
-      const imagenModels = ['imagen-4.0-generate-001', 'imagen-3.0-generate-002'];
       let lastErr = '';
-      for (const mdl of imagenModels) {
+      /* 1. Imagen 4 / 3 (comptes facturés) */
+      for (const mdl of ['imagen-4.0-generate-001', 'imagen-3.0-generate-002']) {
         try {
           const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + mdl + ':predict?key=' + encodeURIComponent(gKey), {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ instances: [{ prompt }], parameters: { sampleCount: 1 } })
           });
-          const j = await r.json();
+          const j = await r.json().catch(() => ({}));
           const b64 = j?.predictions?.[0]?.bytesBase64Encoded;
           if (b64) {
             const compressed = await this.compressImageForFirestore('data:image/png;base64,' + b64);
@@ -1196,7 +1324,29 @@ const EVAMedia = {
           lastErr = j?.error?.message || ('Imagen HTTP ' + r.status);
         } catch (e) { lastErr = e.message; }
       }
-      return { success: false, error: lastErr || 'Google Imagen nécessite un compte avec facturation activée.' };
+      /* 2. Gemini native image generation (compatible clés gratuites AI Studio) */
+      for (const gMdl of ['gemini-2.5-flash-image', 'gemini-2.0-flash-exp-image-generation']) {
+        try {
+          const r2 = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + gMdl + ':generateContent?key=' + encodeURIComponent(gKey), {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              contents: [{ parts: [{ text: prompt }] }],
+              generationConfig: { responseModalities: ['IMAGE', 'TEXT'] }
+            })
+          });
+          const j2 = await r2.json().catch(() => ({}));
+          const parts = j2?.candidates?.[0]?.content?.parts || [];
+          const imgPart = parts.find(p => p?.inlineData?.data);
+          if (imgPart) {
+            const mime = imgPart.inlineData.mimeType || 'image/png';
+            const compressed = await this.compressImageForFirestore('data:' + mime + ';base64,' + imgPart.inlineData.data);
+            return { success: true, type: 'image', url: compressed, provider: 'Google Gemini Image' };
+          }
+          if (j2?.error?.message) lastErr = j2.error.message;
+        } catch (e2) { lastErr = e2.message; }
+      }
+      return { success: false, error: lastErr || 'Google Imagen indisponible pour cette clé API.' };
     }
     if (prov === 'openai-image') {
       const oKey = (c.openaiApiKey || '').trim();
@@ -1207,7 +1357,7 @@ const EVAMedia = {
           headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + oKey },
           body: JSON.stringify({ model: 'gpt-image-1', prompt, size: '1024x1024' })
         });
-        const j = await r.json();
+        const j = await r.json().catch(() => ({}));
         const b64 = j?.data?.[0]?.b64_json;
         const imgUrl = j?.data?.[0]?.url;
         if (b64) {
@@ -1224,43 +1374,57 @@ const EVAMedia = {
     if (prov === 'huggingface-flux') {
       const hfKey = (c.hfApiKey || '').trim();
       if (!hfKey) return { success: false, error: 'Clé Hugging Face (hf_...) manquante dans Paramètres → IA.' };
-      try {
-        const r = await fetch('https://router.huggingface.co/hf-inference/models/black-forest-labs/FLUX.1-schnell', {
-          method: 'POST',
-          headers: { 'Authorization': 'Bearer ' + hfKey, 'Content-Type': 'application/json' },
-          body: JSON.stringify({ inputs: prompt })
-        });
-        if (!r.ok) return { success: false, error: 'Hugging Face HTTP ' + r.status };
-        const blob = await r.blob();
-        const dataUrl = await new Promise((resolve, reject) => {
-          const fr = new FileReader();
-          fr.onload = () => resolve(fr.result);
-          fr.onerror = reject;
-          fr.readAsDataURL(blob);
-        });
-        const compressed = await this.compressImageForFirestore(dataUrl);
-        return { success: true, type: 'image', url: compressed, provider: 'Hugging Face FLUX' };
-      } catch (e) { return { success: false, error: e.message }; }
+      const hfModels = ['black-forest-labs/FLUX.1-schnell', 'stabilityai/stable-diffusion-xl-base-1.0'];
+      let lastHfErr = 'Erreur Hugging Face';
+      for (const hfModel of hfModels) {
+        try {
+          const r = await fetch('https://router.huggingface.co/hf-inference/models/' + hfModel, {
+            method: 'POST',
+            headers: { 'Authorization': 'Bearer ' + hfKey, 'Content-Type': 'application/json', 'Accept': 'image/png,image/jpeg,application/json' },
+            body: JSON.stringify({ inputs: prompt })
+          });
+          const ct = String(r.headers.get('content-type') || '').toLowerCase();
+          if (!r.ok || (!ct.startsWith('image/') && ct.includes('json'))) {
+            const errJson = await r.json().catch(() => ({}));
+            lastHfErr = errJson?.error || ('Hugging Face HTTP ' + r.status);
+            continue;
+          }
+          const blob = await r.blob();
+          if (!blob || blob.size < 256 || (blob.type && !String(blob.type).startsWith('image/'))) {
+            lastHfErr = 'Réponse Hugging Face non valide pour cette image.';
+            continue;
+          }
+          const dataUrl = await this._blobToDataUrl(blob);
+          const compressed = await this.compressImageForFirestore(dataUrl);
+          return { success: true, type: 'image', url: compressed, provider: 'Hugging Face FLUX' };
+        } catch (e) { lastHfErr = e.message; }
+      }
+      return { success: false, error: lastHfErr };
     }
     if (prov === 'ai-horde') {
       try {
+        /* r2: false retourne du base64 WebP embarqué directement -> aucun lien R2 expiré ni blocage CORS */
         const sub = await fetch('https://aihorde.net/api/v2/generate/async', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'apikey': '0000000000', 'Client-Agent': 'EVA:4.6:astral' },
-          body: JSON.stringify({ prompt, params: { width: 512, height: 512, steps: 20, n: 1 }, r2: true, nsfw: false })
+          headers: { 'Content-Type': 'application/json', 'apikey': '0000000000', 'Client-Agent': 'EVA:5.6:astral' },
+          body: JSON.stringify({ prompt, params: { width: 512, height: 512, steps: 20, n: 1 }, r2: false, nsfw: false })
         });
-        const sj = await sub.json();
+        const sj = await sub.json().catch(() => ({}));
         if (!sub.ok || !sj.id) return { success: false, error: sj.message || ('AI Horde HTTP ' + sub.status) };
-        for (let i = 0; i < 25; i++) {
+        for (let i = 0; i < 30; i++) {
           await new Promise(r => setTimeout(r, 2400));
           const chk = await fetch('https://aihorde.net/api/v2/generate/check/' + sj.id);
-          const cj = await chk.json();
+          const cj = await chk.json().catch(() => ({}));
           if (cj.done) {
             const st = await fetch('https://aihorde.net/api/v2/generate/status/' + sj.id);
-            const stj = await st.json();
+            const stj = await st.json().catch(() => ({}));
             const gen = stj?.generations?.[0];
             if (gen && gen.img) {
-              const out = await this.compressImageForFirestore(gen.img);
+              const rawImg = String(gen.img).trim();
+              const normalized = (rawImg.startsWith('http') || rawImg.startsWith('data:'))
+                ? rawImg
+                : ('data:image/webp;base64,' + rawImg);
+              const out = await this.compressImageForFirestore(normalized);
               return { success: true, type: 'image', url: out, provider: 'AI Horde' };
             }
           }
@@ -1269,7 +1433,7 @@ const EVAMedia = {
         return { success: false, error: 'Délai AI Horde dépassé — réessayez.' };
       } catch (e) { return { success: false, error: e.message }; }
     }
-    /* Pollinations Flux / Turbo — régulation stricte 1 image / 45s */
+    /* Pollinations Flux / Turbo / ZImage — régulation stricte 1 image / 45s */
     const remSec = this.getPollinationsRemainingSec();
     if (remSec > 0) {
       return {
@@ -1279,15 +1443,80 @@ const EVAMedia = {
       };
     }
     this._markPollinationsUsed();
-    const pModel = prov === 'pollinations-turbo' ? 'turbo' : 'flux';
-    const rawUrl = 'https://image.pollinations.ai/prompt/' + encodeURIComponent(prompt) + '?model=' + pModel + '&width=1024&height=1024&nologo=true&seed=' + (Date.now() % 999999);
-    const savedUrl = await this.compressImageForFirestore(rawUrl);
-    return { success: true, type: 'image', url: savedUrl, provider: prov === 'pollinations-turbo' ? 'Pollinations Turbo' : 'Pollinations Flux' };
+    const pModel = prov === 'pollinations-turbo' ? 'turbo' : (prov === 'pollinations-zimage' ? 'zimage' : 'flux');
+    const seed = Date.now() % 999999;
+    const candidates = [
+      'https://image.pollinations.ai/prompt/' + encodeURIComponent(prompt) + '?model=' + pModel + '&width=1024&height=1024&nologo=true&seed=' + seed,
+      'https://image.pollinations.ai/prompt/' + encodeURIComponent(prompt) + '?model=flux&width=1024&height=1024&nologo=true&seed=' + seed
+    ];
+    for (const rawUrl of candidates) {
+      try {
+        const res = await fetch(rawUrl);
+        const ct = String(res.headers.get('content-type') || '').toLowerCase();
+        if (res.ok && (!ct || ct.startsWith('image/'))) {
+          const blob = await res.blob();
+          if (blob && blob.size > 512) {
+            const dataUrl = await this._blobToDataUrl(blob);
+            const savedUrl = await this.compressImageForFirestore(dataUrl);
+            return { success: true, type: 'image', url: savedUrl, provider: prov === 'pollinations-turbo' ? 'Pollinations Turbo' : 'Pollinations Flux' };
+          }
+        }
+      } catch (_) {}
+    }
+    const fallbackUrl = await this.compressImageForFirestore(candidates[0]);
+    return { success: true, type: 'image', url: fallbackUrl, provider: prov === 'pollinations-turbo' ? 'Pollinations Turbo' : 'Pollinations Flux' };
   },
   async generateAudio(prompt, cfg) {
     const c = cfg || (window.S && window.S.config) || {};
-    if (!this.isEnabled(c)) {
-      return { success: false, disabled: true, error: 'Génération audio désactivée par défaut. Activez-la dans Paramètres → IA.' };
+    if (!this.isAudioEnabled(c)) {
+      return { success: false, disabled: true, error: 'Génération audio désactivée par défaut. Activez-la dans Paramètres → IA → Génération Audio.' };
+    }
+    const aProv = c.mediaAudioProvider || 'pollinations-audio';
+    if (aProv === 'openai-audio') {
+      const oKey = (c.openaiApiKey || '').trim();
+      if (!oKey) return { success: false, error: 'Clé OpenAI manquante dans Paramètres → IA.' };
+      try {
+        const r = await fetch('https://api.openai.com/v1/audio/speech', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + oKey },
+          body: JSON.stringify({ model: 'tts-1', input: String(prompt).slice(0, 4000), voice: c.mediaAudioVoice || 'nova', response_format: 'mp3' })
+        });
+        if (!r.ok) return { success: false, error: 'OpenAI Audio HTTP ' + r.status };
+        const dataUrl = await this._blobToDataUrl(await r.blob());
+        return { success: true, type: 'audio', url: dataUrl, provider: 'OpenAI Audio' };
+      } catch (e) { return { success: false, error: e.message }; }
+    }
+    if (aProv === 'gemini-audio') {
+      const gKey = (c.geminiApiKey || '').trim();
+      if (!gKey) return { success: false, error: 'Clé Google Gemini manquante dans Paramètres → IA.' };
+      try {
+        const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent?key=' + encodeURIComponent(gKey), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: String(prompt).slice(0, 2000) }] }],
+            generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: c.geminiTtsVoice || 'Aoede' } } } }
+          })
+        });
+        const j = await r.json().catch(() => ({}));
+        const aPart = (j?.candidates?.[0]?.content?.parts || []).find(p => p?.inlineData?.data);
+        if (!aPart) return { success: false, error: j?.error?.message || 'Audio Gemini indisponible.' };
+        return { success: true, type: 'audio', url: 'data:audio/wav;base64,' + aPart.inlineData.data, provider: 'Gemini Audio' };
+      } catch (e) { return { success: false, error: e.message }; }
+    }
+    if (aProv === 'elevenlabs-audio') {
+      const elKey = (c.elevenLabsApiKey || '').trim();
+      if (!elKey) return { success: false, error: 'Clé ElevenLabs manquante dans Paramètres → Voix.' };
+      try {
+        const r = await fetch('https://api.elevenlabs.io/v1/sound-generation', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'xi-api-key': elKey },
+          body: JSON.stringify({ text: String(prompt).slice(0, 450), duration_seconds: 8 })
+        });
+        if (!r.ok) return { success: false, error: 'ElevenLabs Sound HTTP ' + r.status };
+        const dataUrl = await this._blobToDataUrl(await r.blob());
+        return { success: true, type: 'audio', url: dataUrl, provider: 'ElevenLabs SFX' };
+      } catch (e) { return { success: false, error: e.message }; }
     }
     const remSec = this.getPollinationsRemainingSec();
     if (remSec > 0) {
@@ -1299,8 +1528,109 @@ const EVAMedia = {
     }
     this._markPollinationsUsed();
     const voice = c.mediaAudioVoice || 'nova';
-    const url = 'https://text.pollinations.ai/' + encodeURIComponent(prompt) + '?model=openai-audio&voice=' + encodeURIComponent(voice);
-    return { success: true, type: 'audio', url, provider: 'Pollinations Audio' };
+    const rawUrl = 'https://text.pollinations.ai/' + encodeURIComponent(prompt) + '?model=openai-audio&voice=' + encodeURIComponent(voice);
+    try {
+      const r = await fetch(rawUrl);
+      if (r.ok) {
+        const dataUrl = await this._blobToDataUrl(await r.blob());
+        if (dataUrl && dataUrl.length <= 450000) return { success: true, type: 'audio', url: dataUrl, provider: 'Pollinations Audio' };
+      }
+    } catch (_) {}
+    return { success: true, type: 'audio', url: rawUrl, provider: 'Pollinations Audio' };
+  },
+  async generateVideo(prompt, cfg) {
+    const c = cfg || (window.S && window.S.config) || {};
+    if (!this.isVideoEnabled(c)) {
+      return { success: false, disabled: true, error: 'Génération vidéo désactivée par défaut. Activez-la dans Paramètres → IA → Génération Vidéo.' };
+    }
+    const vProv = c.mediaVideoProvider || 'pollinations-seedance';
+    if (vProv === 'gemini-veo') {
+      const gKey = (c.geminiApiKey || '').trim();
+      if (!gKey) return { success: false, error: 'Clé Google Gemini requise pour Veo (Paramètres → IA).' };
+      try {
+        const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/veo-2.0-generate-001:predictLongRunning?key=' + encodeURIComponent(gKey), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ instances: [{ prompt }], parameters: { aspectRatio: '16:9', durationSeconds: 5 } })
+        });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok || !j.name) return { success: false, error: j?.error?.message || ('Google Veo HTTP ' + r.status + ' (facturation Gemini requise)') };
+        for (let i = 0; i < 24; i++) {
+          await new Promise(res => setTimeout(res, 5000));
+          const p = await fetch('https://generativelanguage.googleapis.com/v1beta/' + j.name + '?key=' + encodeURIComponent(gKey));
+          const pj = await p.json().catch(() => ({}));
+          if (pj.done) {
+            const vidUri = pj?.response?.generateVideoResponse?.generatedSamples?.[0]?.video?.uri;
+            if (vidUri) return { success: true, type: 'video', url: vidUri + (vidUri.includes('?') ? '&' : '?') + 'key=' + encodeURIComponent(gKey), provider: 'Google Veo' };
+            return { success: false, error: pj?.error?.message || 'Vidéo Veo vide.' };
+          }
+        }
+        return { success: false, error: 'Délai Google Veo dépassé.' };
+      } catch (e) { return { success: false, error: e.message }; }
+    }
+    if (vProv === 'huggingface-wan') {
+      const hfKey = (c.hfApiKey || '').trim();
+      if (!hfKey) return { success: false, error: 'Token Hugging Face (hf_...) requis pour Wan 2.1 (Paramètres → IA).' };
+      try {
+        const r = await fetch('https://router.huggingface.co/hf-inference/models/Wan-AI/Wan2.1-T2V-14B', {
+          method: 'POST',
+          headers: { 'Authorization': 'Bearer ' + hfKey, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ inputs: prompt })
+        });
+        const ct = String(r.headers.get('content-type') || '').toLowerCase();
+        if (!r.ok || ct.includes('json')) {
+          const ej = await r.json().catch(() => ({}));
+          return { success: false, error: ej?.error || ('Hugging Face Vidéo HTTP ' + r.status) };
+        }
+        const blob = await r.blob();
+        const url = URL.createObjectURL(blob);
+        return { success: true, type: 'video', url, provider: 'Hugging Face Wan 2.1' };
+      } catch (e) { return { success: false, error: e.message }; }
+    }
+    if (vProv === 'openai-sora') {
+      const oKey = (c.openaiApiKey || '').trim();
+      if (!oKey) return { success: false, error: 'Clé API OpenAI requise pour Sora (Paramètres → IA).' };
+      try {
+        const r = await fetch('https://api.openai.com/v1/videos', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + oKey },
+          body: JSON.stringify({ model: 'sora-2', prompt, seconds: '4' })
+        });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok || !j.id) return { success: false, error: j?.error?.message || ('OpenAI Sora HTTP ' + r.status) };
+        for (let i = 0; i < 24; i++) {
+          await new Promise(res => setTimeout(res, 5000));
+          const chk = await fetch('https://api.openai.com/v1/videos/' + j.id, { headers: { 'Authorization': 'Bearer ' + oKey } });
+          const cj = await chk.json().catch(() => ({}));
+          if (cj.status === 'completed') {
+            const vid = await fetch('https://api.openai.com/v1/videos/' + j.id + '/content', { headers: { 'Authorization': 'Bearer ' + oKey } });
+            if (vid.ok) {
+              const url = URL.createObjectURL(await vid.blob());
+              return { success: true, type: 'video', url, provider: 'OpenAI Sora' };
+            }
+          }
+          if (cj.status === 'failed') return { success: false, error: cj?.error?.message || 'Échec Sora' };
+        }
+        return { success: false, error: 'Délai OpenAI Sora dépassé.' };
+      } catch (e) { return { success: false, error: e.message }; }
+    }
+    /* Pollinations Seedance / Veo */
+    const remSec = this.getPollinationsRemainingSec();
+    if (remSec > 0) {
+      return { success: false, cooldownSec: remSec, error: 'Régulation Pollinations : patientez encore ' + remSec + ' seconde' + (remSec > 1 ? 's' : '') + '.' };
+    }
+    this._markPollinationsUsed();
+    const pv = vProv === 'pollinations-veo' ? 'veo' : 'seedance';
+    const vUrl = 'https://gen.pollinations.ai/image/' + encodeURIComponent(prompt) + '?model=' + pv + '&duration=4&seed=' + (Date.now() % 999999);
+    try {
+      const r = await fetch(vUrl);
+      if (!r.ok) {
+        const ej = await r.json().catch(() => ({}));
+        return { success: false, error: ej?.error?.message || ('Vidéo ' + pv + ' HTTP ' + r.status + ' (clé/crédits requis sur ce modèle)') };
+      }
+      const url = URL.createObjectURL(await r.blob());
+      return { success: true, type: 'video', url, provider: 'Pollinations ' + pv };
+    } catch (e) { return { success: false, error: e.message }; }
   }
 };
 

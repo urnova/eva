@@ -93,6 +93,11 @@ async function sendMessage(userMessage, options) {
   const runPromise = (async () => {
     _inFlightCount++;
     try {
+      const liveCfg = (typeof window !== 'undefined' && window.S && window.S.config)
+        ? Object.assign({}, currentConfig || {}, window.S.config)
+        : (currentConfig || {});
+      currentConfig = liveCfg;
+
       var msgPayload;
       if (options.skipHistory) {
         msgPayload = [{ role: 'user', content: userMessage }];
@@ -101,7 +106,7 @@ async function sendMessage(userMessage, options) {
           role: 'user',
           content: userMessage
         });
-        const contextLimit = (currentConfig && currentConfig.contextLength) || 10;
+        const contextLimit = (liveCfg && liveCfg.contextLength) || 10;
         if (conversationContext.length > contextLimit * 2) {
           conversationContext = conversationContext.slice(-contextLimit * 2);
         }
@@ -127,19 +132,25 @@ async function sendMessage(userMessage, options) {
         systemPrompt += `\n\nL'utilisateur s'appelle ${options.nickname}.`;
       }
 
-      // Vérifier le plafond journalier configuré par l'utilisateur avant l'envoi principal
-      const provName = (currentConfig && currentConfig.aiProvider) || 'pollinations';
+      // Vérifier les plafonds configurés (minute / heure / 24h) avant l'envoi principal
+      const provName = (liveCfg && liveCfg.aiProvider) || 'pollinations';
       if (!options.skipHistory && window.EVAProviders?.EVAQuotas?.check) {
-        const qCheck = window.EVAProviders.EVAQuotas.check(provName, currentConfig);
+        const qCheck = window.EVAProviders.EVAQuotas.check(provName, liveCfg);
         if (qCheck && qCheck.allowed === false) {
-          throw new Error(`Plafond journalier atteint (${qCheck.used}/${qCheck.daily} requêtes aujourd'hui pour ${provName}). Ajustez votre limite dans Paramètres → Utilisation.`);
+          if (qCheck.blockedWindow === 'minute') {
+            throw new Error(`Plafond par minute atteint (${qCheck.usedMinute}/${qCheck.minute} req/min pour ${provName}). Ajustez votre limite dans Paramètres → Utilisation.`);
+          }
+          if (qCheck.blockedWindow === 'hour') {
+            throw new Error(`Plafond horaire atteint (${qCheck.usedHour}/${qCheck.hourly} req/h pour ${provName}). Ajustez votre limite dans Paramètres → Utilisation.`);
+          }
+          throw new Error(`Plafond 24 heures atteint (${qCheck.usedDay}/${qCheck.daily} req/24h pour ${provName}). Ajustez votre limite dans Paramètres → Utilisation.`);
         }
       }
 
       // Délai configurable entre requêtes cloud (ignoré pour les synthèses internes skipDelay/skipHistory)
       const isLocal = ['eva', 'qwen', 'lmstudio', 'ollama'].includes(provName);
-      const delayEnabled = currentConfig?.requestDelayEnabled !== false && !options.skipDelay && !options.skipHistory;
-      const delayMs = delayEnabled ? (Number(currentConfig?.requestDelayMs) || 1500) : 0;
+      const delayEnabled = liveCfg?.requestDelayEnabled !== false && !options.skipDelay && !options.skipHistory;
+      const delayMs = delayEnabled ? (Number(liveCfg?.requestDelayMs) || 1500) : 0;
       if (!isLocal && delayMs > 0 && _lastCloudReqAt > 0) {
         const wait = delayMs - (Date.now() - _lastCloudReqAt);
         if (wait > 0) await new Promise(r => setTimeout(r, wait));
@@ -147,16 +158,19 @@ async function sendMessage(userMessage, options) {
       _lastCloudReqAt = Date.now();
 
       // Envoyer au provider principal
+      if (currentProvider && liveCfg) {
+        try { currentProvider.config = liveCfg; } catch (_) {}
+      }
       let response = await currentProvider.sendMessage(msgPayload, systemPrompt);
 
       // Cascade fallback STRICTEMENT opt-in (jamais Puter silencieux pour éviter les popups quota)
-      if (!response.success && currentConfig && currentConfig.autoFallback === true) {
+      if (!response.success && liveCfg && liveCfg.autoFallback === true) {
         const chain = ['pollinations', 'gemini', 'eva'].filter(x => x !== provName);
         for (const alt of chain) {
-          if (alt === 'gemini' && !currentConfig.geminiApiKey) continue;
+          if (alt === 'gemini' && !liveCfg.geminiApiKey) continue;
           try {
             toast('Bascule opt-in vers ' + alt + '...', 'warning');
-            const altProv = window.EVAProviders.createProvider(alt, currentConfig);
+            const altProv = window.EVAProviders.createProvider(alt, liveCfg);
             if (altProv.initialize) await altProv.initialize().catch(() => ({}));
             const altRes = await altProv.sendMessage(msgPayload, systemPrompt);
             if (altRes && altRes.success) { response = altRes; break; }
@@ -167,7 +181,7 @@ async function sendMessage(userMessage, options) {
       if (!response.success) {
         throw new Error(response.error);
       }
-      try { window.EVAProviders?.EVAQuotas?.record(provName, response.modelUsed || currentConfig?.[provName + 'Model'] || ''); } catch (_) {}
+      try { window.EVAProviders?.EVAQuotas?.record(provName, response.modelUsed || liveCfg?.[provName + 'Model'] || ''); } catch (_) {}
 
       // Nettoyage défensif des préfixes parasites genre "cyan actif"
       const cleaned = _stripLeakedPrefix(response.content);

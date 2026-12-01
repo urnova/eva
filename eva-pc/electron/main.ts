@@ -27,6 +27,9 @@ function logMain(...args: any[]) {
   } catch(e) {}
 }
 logMain('[EVA Main] Process started, PID:', process.pid, 'isPackaged:', app.isPackaged, 'version:', app.getVersion(), 'exe:', app.getPath('exe'));
+if (process.platform === 'win32') {
+  try { app.setAppUserModelId('com.astral.eva'); } catch (_) {}
+}
 
 process.on('uncaughtException', (err: any) => {
   logMain('[EVA Main] UNCAUGHT EXCEPTION:', err && err.stack ? err.stack : String(err));
@@ -1412,11 +1415,29 @@ ipcMain.handle('autolaunch:set', async (_event, enabled: boolean) => {
 })
 
 ipcMain.handle('app:notify', (_event, title: string, body: string) => {
-  if (Notification.isSupported()) {
-    new Notification({ title, body, icon: join(__dirname, '../public/eva-icon.png') }).show()
-    return true
-  }
-  return false
+  if (!Notification.isSupported()) return false
+  const iconCandidates = [
+    join(__dirname, '../public/eva-icon.png'),
+    join(__dirname, '../dist/eva-icon.png'),
+    join(__dirname, '../web/assets/images/eva-logo.png')
+  ]
+  const iconPath = iconCandidates.find((p) => { try { return fs.existsSync(p) } catch (_) { return false } })
+  const notif = new Notification({
+    title: String(title || 'E.V.A').slice(0, 120),
+    body: String(body || '').slice(0, 240),
+    ...(iconPath ? { icon: iconPath } : {})
+  })
+  notif.on('click', () => {
+    try {
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        if (mainWindow.isMinimized()) mainWindow.restore()
+        mainWindow.show()
+        mainWindow.focus()
+      }
+    } catch (_) {}
+  })
+  notif.show()
+  return true
 })
 ipcMain.handle('app:version', () => app.getVersion())
 ipcMain.handle('app:platform', () => process.platform)

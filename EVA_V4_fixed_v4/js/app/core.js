@@ -150,7 +150,10 @@ ACTIONS DISPONIBLES : Quand l'utilisateur te demande de créer une note, un év�
 - Pour une note : [ACTION:{"type":"note","title":"Titre de la note","body":"Contenu","tag":"optionnel"}]
 - Pour un événement agenda interne : [ACTION:{"type":"event","title":"Titre","date":"YYYY-MM-DD","time":"HH:MM","description":"optionnel"}]
 - Pour déléguer une tâche au PC de l'utilisateur (fichiers, dossiers, navigation, etc.) : Écris TOUJOURS une phrase d'introduction chaleureuse et naturelle avant le bloc ACTION (ex: "Je m'en occupe tout de suite !"), puis : [ACTION:{"type":"agentic_task","prompt":"Description courte","command":"Script PowerShell direct avec chemins $env:USERPROFILE\\Desktop..."}]
-- Pour générer une image (UNIQUEMENT si Studio Média est indiqué comme ACTIVÉ ci-dessous) : écris une courte phrase naturelle (ex: "Voici l'image demandée.") sans jamais mentionner le nom du fournisseur ou du modèle technique (ex: jamais "Pollinations", "Flux", "AI Horde", etc.), puis : [ACTION:{"type":"generate_image","prompt":"detailed visual prompt in English"}]
+- Pour générer une image (UNIQUEMENT si Génération Image est indiqué comme ACTIVÉ ci-dessous) : écris une courte phrase naturelle (ex: "Voici l'image demandée.") sans jamais mentionner le nom du fournisseur ou du modèle technique (jamais "Pollinations", "Flux", "AI Horde", etc.), puis : [ACTION:{"type":"generate_image","prompt":"detailed visual prompt in English"}]
+- Pour générer un audio / musique (UNIQUEMENT si Génération Audio est indiqué comme ACTIVÉ ci-dessous) : écris une courte phrase naturelle puis : [ACTION:{"type":"generate_audio","prompt":"audio or speech prompt"}]
+- Pour générer une vidéo (UNIQUEMENT si Génération Vidéo est indiqué comme ACTIVÉ ci-dessous) : écris une courte phrase naturelle puis : [ACTION:{"type":"generate_video","prompt":"detailed video prompt in English"}]
+- Pour envoyer un rapport de bug ou suggestion aux développeurs (quand l'utilisateur te demande de signaler un bug / problème / site ou d'envoyer un rapport) : remplis toi-même un résumé clair du problème + contexte et génère [ACTION:{"type":"send_report","reportType":"bug-general","priority":"high","description":"Description claire et technique du bug constaté","includeExcerpt":true}]
 
 OUTILS DE CRÉATION DE FICHIERS — RÈGLES ABSOLUES :
 ⚠️ INTERDIT : Ne génère JAMAIS de lien markdown de téléchargement tel que [Télécharger](sandbox:/...) ou (file://...) ou tout autre URL fictive.
@@ -541,18 +544,30 @@ var _MD_CC = 'var(--cyan)';
 var _MD_CM = 'var(--text-muted)';
 
 function _applyInlineFmt(raw, el) {
-  var re = /(\[([^\]]+)\]\((https?:\/\/[^\)]+)\)|`[^`\n]+`|\*\*\*[^*\n]+\*\*\*|\*\*[^*\n]+\*\*|\*[^*\n]+\*)/g;
+  var re = /(!\[([^\]]*)\]\(((?:https?:\/\/|data:image\/)[^\)]+)\)|\[([^\]]+)\]\((https?:\/\/[^\)]+)\)|`[^`\n]+`|\*\*\*[^*\n]+\*\*\*|\*\*[^*\n]+\*\*|\*[^*\n]+\*)/g;
   var last = 0, m;
   while ((m = re.exec(raw)) !== null) {
     if (m.index > last) el.appendChild(document.createTextNode(raw.slice(last, m.index)));
     var tok = m[0], node;
-    if (tok[0] === '[' && m[3]) {
+    if (tok.slice(0, 2) === '![' && m[3]) {
+      node = document.createElement('div');
+      node.className = 'eva-media-card';
+      var mdImg = document.createElement('img');
+      mdImg.src = m[3];
+      mdImg.alt = m[2] || 'Illustration';
+      mdImg.className = 'eva-media-img';
+      mdImg.loading = 'lazy';
+      mdImg.onclick = function() {
+        if (window.openDocumentViewer) window.openDocumentViewer({ name: 'illustration.jpg', ext: 'png', url: this.src });
+      };
+      node.appendChild(mdImg);
+    } else if (tok[0] === '[' && m[5]) {
       node = document.createElement('a');
-      node.href = m[3];
+      node.href = m[5];
       node.target = '_blank';
       node.rel = 'noopener noreferrer';
       node.style.cssText = 'color:'+_MD_CC+';text-decoration:underline;';
-      node.textContent = m[2];
+      node.textContent = m[4];
     } else if (tok[0] === '`') {
       node = document.createElement('code');
       node.style.cssText = 'background:#1a2535;padding:1px 5px;border-radius:4px;font-size:0.84em;color:'+_MD_CC+';font-family:monospace;';
@@ -741,7 +756,14 @@ function renderMdDom(text, container) {
       mediaWrap.className = 'eva-media-card';
       try {
         var mData = JSON.parse(part.s);
-        if (mData.type === 'audio' && mData.url) {
+        if (mData.type === 'video' && mData.url) {
+          var vid = document.createElement('video');
+          vid.controls = true;
+          vid.playsInline = true;
+          vid.src = mData.url;
+          vid.style.cssText = 'width:100%;max-width:420px;border-radius:10px;display:block;';
+          mediaWrap.appendChild(vid);
+        } else if (mData.type === 'audio' && mData.url) {
           var aud = document.createElement('audio');
           aud.controls = true;
           aud.src = mData.url;

@@ -135,7 +135,7 @@ function parseEvaActions(content, opts) {
 
   /* ── Exécuter les actions détectées ── */
   var _fileActionTypes = ['pdf','excel','pptx','txt','csv','pdf_repair'];
-  var _connectorActionTypes = ['gws_calendar','gws_gmail','gdrive_query','gdrive_send','eva_contact','github_query','mcp_call','codemod_call','slack_query','generate_image','generate_media'];
+  var _connectorActionTypes = ['gws_calendar','gws_gmail','gdrive_query','gdrive_send','eva_contact','github_query','mcp_call','codemod_call','slack_query','generate_image','generate_audio','generate_video','generate_media','send_report'];
   /* Actions CloudWorks nécessitant confirmation avant exécution */
   var _cwActionTypes = ['agentic_task','screenshot','sysinfo','run_script','lock','sleep','shutdown','open_ide_file'];
   var _collectedConnectors = [];
@@ -289,6 +289,14 @@ window.evaProcessConnectorActions = async function(userText, cleanContent) {
         email: mailAddrMatch[0],
         phone: phoneMatch ? phoneMatch[0].trim() : ''
       });
+    } else if (/\b(envoi(?:e|er)?|transmets?|remonte|signale|fais|cr[ée]e)\b/i.test(uTxt) && /\b(rapport(?:\s+de\s+bug)?|bug\s+(?:aux?\s+)?d[ée]v|d[ée]veloppeurs?|signalement)\b/i.test(uTxt)) {
+      actions.push({
+        type: 'send_report',
+        reportType: /\bsuggestion|id[ée]e|am[ée]lioration\b/i.test(uTxt) ? 'feature' : 'bug-general',
+        priority: /\bbloquant|critique|urgent|grave\b/i.test(uTxt) ? 'critical' : 'high',
+        description: uTxt,
+        includeExcerpt: true
+      });
     } else if (wantsSendDrive) {
       var fileGuess = uTxt
         .replace(/^(?:envoi(?:e|er)?|partage(?:r)?)\s+(?:ce|le|mon|un)?\s*(?:fichier|document)?\s*(?:google\s+)?(?:drive)?\s*/i, '')
@@ -352,23 +360,47 @@ window.evaProcessConnectorActions = async function(userText, cleanContent) {
   for (var i = 0; i < actions.length; i++) {
     try {
       var actItem = actions[i];
-      if (actItem && (actItem.type === 'generate_image' || actItem.type === 'generate_media')) {
-        if (!window.EVAProviders || !window.EVAProviders.EVAMedia || !window.EVAProviders.EVAMedia.isEnabled(S.config)) {
-          disabledNotes.push("La génération d'images est désactivée (Paramètres → IA).");
+      if (actItem && (actItem.type === 'generate_image' || actItem.type === 'generate_audio' || actItem.type === 'generate_video' || actItem.type === 'generate_media')) {
+        var evaMed = window.EVAProviders && window.EVAProviders.EVAMedia;
+        var actKind = actItem.type === 'generate_video' ? 'video' : (actItem.type === 'generate_audio' ? 'audio' : (/vid[eé]o/i.test(actItem.mediaType || '') ? 'video' : (/audio|musique/i.test(actItem.mediaType || '') ? 'audio' : 'image')));
+        var isOn = !evaMed ? false : (actKind === 'video' ? evaMed.isVideoEnabled(S.config) : (actKind === 'audio' ? evaMed.isAudioEnabled(S.config) : evaMed.isImageEnabled(S.config)));
+        if (!isOn) {
+          disabledNotes.push('La génération ' + (actKind === 'video' ? 'vidéo' : actKind === 'audio' ? 'audio' : 'd\'images') + ' est désactivée (Paramètres → IA).');
           continue;
         }
         var mPrompt = actItem.prompt || actItem.text || uTxt || '';
         if (!mPrompt) continue;
         if (typeof window.setThinkingPhase === 'function') {
-          window.setThinkingPhase(_icons.spark || '', 'Création média...', 'Génération en cours...');
+          window.setThinkingPhase(_icons.spark || '', 'Création média...', 'Génération ' + actKind + ' en cours...');
         }
-        var mRes = /audio|musique/i.test(actItem.mediaType || '')
-          ? await window.EVAProviders.EVAMedia.generateAudio(mPrompt, S.config)
-          : await window.EVAProviders.EVAMedia.generateImage(mPrompt, S.config);
+        var mRes = actKind === 'video'
+          ? await evaMed.generateVideo(mPrompt, S.config)
+          : (actKind === 'audio' ? await evaMed.generateAudio(mPrompt, S.config) : await evaMed.generateImage(mPrompt, S.config));
         if (mRes && mRes.success && mRes.url) {
-          cardBlocks.push('```eva-media\n' + JSON.stringify({ type: mRes.type || 'image', url: mRes.url, alt: mPrompt.slice(0, 120) }) + '\n```');
+          cardBlocks.push('```eva-media\n' + JSON.stringify({ type: mRes.type || actKind, url: mRes.url, alt: mPrompt.slice(0, 120) }) + '\n```');
+          _rawOut = _rawOut.replace(/!\[[^\]]*\]\([^\)]+\)/g, '').trim();
         } else {
           disabledNotes.push('Création média impossible : ' + (mRes && mRes.error ? mRes.error : 'service momentanément indisponible.'));
+        }
+        continue;
+      }
+      if (actItem && actItem.type === 'send_report') {
+        if (typeof window.submitEvaAutoReport === 'function') {
+          if (typeof window.setThinkingPhase === 'function') {
+            window.setThinkingPhase(_icons.spark || '', 'Rapport développeurs...', 'Transmission du signalement...');
+          }
+          var repRes = await window.submitEvaAutoReport({
+            reportType: actItem.reportType || actItem.category || 'bug-general',
+            priority: actItem.priority || 'high',
+            description: actItem.description || actItem.summary || uTxt,
+            includeExcerpt: actItem.includeExcerpt !== false,
+            source: 'eva-chat'
+          });
+          if (!repRes || !repRes.success) {
+            disabledNotes.push('Impossible d\'envoyer le rapport automatiquement : ' + ((repRes && repRes.error) || 'erreur inconnue'));
+          }
+        } else {
+          disabledNotes.push('Module Rapports indisponible.');
         }
         continue;
       }
@@ -586,23 +618,43 @@ async function executeEvaAction(action) {
       setEvaStatus('📅 ÉVÉNEMENT AJOUTÉ !', 'action');
       setTimeout(function(){ setEvaStatus(null); }, 3000);
 
-    } else if ((action.type === 'generate_image' || action.type === 'generate_media') && window.EVAProviders && window.EVAProviders.EVAMedia) {
+    } else if ((action.type === 'generate_image' || action.type === 'generate_audio' || action.type === 'generate_video' || action.type === 'generate_media') && window.EVAProviders && window.EVAProviders.EVAMedia) {
       var mPrompt = action.prompt || action.text || '';
       if (!mPrompt) return;
-      if (!window.EVAProviders.EVAMedia.isEnabled(S.config)) {
+      var evaMed2 = window.EVAProviders.EVAMedia;
+      var kind2 = action.type === 'generate_video' ? 'video' : (action.type === 'generate_audio' ? 'audio' : (/vid[eé]o/i.test(action.mediaType || '') ? 'video' : (/audio|musique/i.test(action.mediaType || '') ? 'audio' : 'image')));
+      var ok2 = kind2 === 'video' ? evaMed2.isVideoEnabled(S.config) : (kind2 === 'audio' ? evaMed2.isAudioEnabled(S.config) : evaMed2.isImageEnabled(S.config));
+      if (!ok2) {
         toast('Génération média désactivée — activez-la dans Paramètres → IA', 'info');
         return;
       }
       setEvaStatus('GÉNÉRATION MÉDIA...', 'action');
-      var mRes = await window.EVAProviders.EVAMedia.generateImage(mPrompt, S.config);
+      var mRes = kind2 === 'video'
+        ? await evaMed2.generateVideo(mPrompt, S.config)
+        : (kind2 === 'audio' ? await evaMed2.generateAudio(mPrompt, S.config) : await evaMed2.generateImage(mPrompt, S.config));
       if (mRes && mRes.success && mRes.url) {
         var bList = document.querySelectorAll('.message.eva .msg-bubble');
         var lb = bList[bList.length - 1];
         if (lb) {
-          lb.innerHTML += '<div class="eva-media-card"><img src="' + mRes.url + '" alt="Illustration" class="eva-media-img" onclick="if(window.openDocumentViewer)openDocumentViewer({name:\'illustration.jpg\',ext:\'png\',url:this.src})"><a href="' + mRes.url + '" download="eva-illustration.jpg" class="eva-media-save-btn" title="Enregistrer"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></a></div>';
+          if (mRes.type === 'video') {
+            lb.innerHTML += '<div class="eva-media-card"><video controls playsinline src="' + mRes.url + '" style="width:100%;max-width:420px;border-radius:10px;display:block;"></video></div>';
+          } else if (mRes.type === 'audio') {
+            lb.innerHTML += '<div class="eva-media-card"><audio controls src="' + mRes.url + '" style="width:100%;max-width:340px;display:block;"></audio></div>';
+          } else {
+            lb.innerHTML += '<div class="eva-media-card"><img src="' + mRes.url + '" alt="Illustration" class="eva-media-img" onclick="if(window.openDocumentViewer)openDocumentViewer({name:\'illustration.jpg\',ext:\'png\',url:this.src})"><a href="' + mRes.url + '" download="eva-illustration.jpg" class="eva-media-save-btn" title="Enregistrer"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></a></div>';
+          }
         }
       }
       setTimeout(function(){ setEvaStatus(null); }, 2500);
+
+    } else if (action.type === 'send_report' && typeof window.submitEvaAutoReport === 'function') {
+      await window.submitEvaAutoReport({
+        reportType: action.reportType || action.category || 'bug-general',
+        priority: action.priority || 'high',
+        description: action.description || action.summary || 'Signalement automatique E.V.A',
+        includeExcerpt: action.includeExcerpt !== false,
+        source: 'eva-chat'
+      });
 
     } else if (action.type === 'gws_calendar' && window.EVAConnectors) {
       await window.EVAConnectors.handleCalendarAction(action);

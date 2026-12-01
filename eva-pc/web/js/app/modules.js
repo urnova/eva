@@ -386,6 +386,30 @@ function setupNotifications() {
   registerServiceWorker();
   setInterval(checkAlarms, 30000);
   setInterval(checkRemindersTime, 60000);
+  setInterval(checkUpcomingEventsNotif, 60000);
+}
+
+var _firedEventsNotif = {};
+function checkUpcomingEventsNotif() {
+  if (!S.user || !Array.isArray(_eventsCache) || !_eventsCache.length) return;
+  if (!getNotifPrefs().calendar) return;
+  var now = Date.now();
+  var windowMs = 16 * 60 * 1000;
+  _eventsCache.forEach(function(ev) {
+    if (!ev || !ev.date || _firedEventsNotif[ev.id]) return;
+    var hhmm = (ev.time && /^\d{1,2}:\d{2}/.test(ev.time)) ? ev.time.slice(0, 5) : '09:00';
+    var evDt = new Date(ev.date + 'T' + hhmm + ':00');
+    if (isNaN(evDt.getTime())) return;
+    var diff = evDt.getTime() - now;
+    if (diff > 0 && diff <= windowMs) {
+      _firedEventsNotif[ev.id] = true;
+      var mins = Math.max(1, Math.round(diff / 60000));
+      _showDirectNotif('📅 E.V.A — Événement dans ' + mins + ' min', (ev.title || 'Rendez-vous') + ' (' + hhmm + ')', {
+        tag: 'eva-cal-' + (ev.id || Date.now()),
+        category: 'calendar'
+      });
+    }
+  });
 }
 
 async function checkAlarms() {
@@ -418,6 +442,7 @@ function triggerAlarm(label, id) {
   startAlarmAudio();
   _showDirectNotif('⏰ E.V.A — Alarme', label, {
     tag: 'eva-alarm-' + (id || Date.now()),
+    category: 'alarms',
     requireInteraction: true
   });
 }
@@ -693,74 +718,187 @@ async function revokeDevice(token, isSelf) {
 window.revokeDevice = revokeDevice;
 
 async function testNotification() {
+  var title = '🔔 E.V.A — Test de notification';
+  var isPc = !!(window.eva && window.eva.app && window.eva.app.notify);
+  var isMob = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '');
+  var body = isPc
+    ? 'Les notifications natives Windows 10/11 sont opérationnelles !'
+    : (isMob
+      ? 'Les alertes mobiles / PWA fonctionnent sur cet appareil !'
+      : 'Les notifications navigateur + Push sont opérationnelles !');
+
+  var ok = await _showDirectNotif(title, body, {
+    tag: 'eva-test-' + Date.now(),
+    category: 'test',
+    force: true
+  });
+  if (ok) {
+    toast('✅ Notification de test envoyée !', 'success');
+  } else if (!isPc && (!('Notification' in window) || Notification.permission !== 'granted')) {
+    toast('Autorisez d\'abord les notifications ci-dessus', 'warning');
+  } else {
+    toast('Impossible d\'afficher la notification sur cet appareil', 'warning');
+  }
+  if (document.getElementById('notifRecentLog') && typeof renderSettings === 'function') {
+    try { renderSettings('notifications'); } catch (_) {}
+  }
+}
+window.testNotification = testNotification;
+
+/* ── Préférences & Centre unifié de Notifications (Mobile + Web + Application PC) ── */
+var _EVA_NOTIF_DEFAULTS = {
+  enabled: true,
+  alarms: true,
+  reminders: true,
+  calendar: true,
+  cloudworks: true,
+  updates: true,
+  sound: true,
+  dndEnabled: false,
+  dndStart: '22:00',
+  dndEnd: '08:00'
+};
+window._evaNotifLog = window._evaNotifLog || [];
+
+function getNotifPrefs() {
+  var raw = (window.S && S.config && S.config.notifications && typeof S.config.notifications === 'object')
+    ? S.config.notifications : {};
+  return Object.assign({}, _EVA_NOTIF_DEFAULTS, raw);
+}
+window.getNotifPrefs = getNotifPrefs;
+
+function _isInQuietHours(prefs) {
+  if (!prefs || !prefs.dndEnabled) return false;
+  try {
+    var now = new Date();
+    var curMin = now.getHours() * 60 + now.getMinutes();
+    var p1 = String(prefs.dndStart || '22:00').split(':');
+    var p2 = String(prefs.dndEnd || '08:00').split(':');
+    var sMin = (parseInt(p1[0], 10) || 22) * 60 + (parseInt(p1[1], 10) || 0);
+    var eMin = (parseInt(p2[0], 10) || 8) * 60 + (parseInt(p2[1], 10) || 0);
+    if (sMin === eMin) return false;
+    if (sMin < eMin) return curMin >= sMin && curMin < eMin;
+    return curMin >= sMin || curMin < eMin;
+  } catch (_) { return false; }
+}
+
+function _recordNotifLog(title, body, channel, delivered) {
+  window._evaNotifLog = window._evaNotifLog || [];
+  window._evaNotifLog.unshift({
+    title: title || 'E.V.A',
+    body: body || '',
+    channel: channel || 'web',
+    delivered: delivered !== false,
+    at: new Date().toISOString()
+  });
+  if (window._evaNotifLog.length > 15) window._evaNotifLog.length = 15;
+}
+
+async function saveNotifPref(patch) {
+  if (!window.S) return getNotifPrefs();
+  if (!S.config) S.config = {};
+  var merged = Object.assign({}, getNotifPrefs(), patch || {});
+  S.config.notifications = merged;
+  if (S.profile) {
+    S.profile.preferences = Object.assign({}, S.profile.preferences || {}, { notifications: merged });
+  }
+  if (typeof saveCfg === 'function') try { saveCfg(); } catch (_) {}
+  if (S.user && S.user.uid && typeof db !== 'undefined') {
+    try { await db.collection('users').doc(S.user.uid).set({ preferences: { notifications: merged } }, { merge: true }); } catch (_) {}
+  }
+  return merged;
+}
+window.saveNotifPref = saveNotifPref;
+
+function _playNotifChime() {
+  try {
+    var a = new Audio('/assets/sounds/notification.mp3');
+    a.volume = 0.45;
+    a.play().catch(function(){});
+  } catch (_) {}
+}
+
+/* Affiche une notification système multi-plateforme :
+   1) App PC Electron -> window.eva.app.notify (Windows Action Center)
+   2) Mobile / PWA / Web -> ServiceWorkerRegistration.showNotification (requis sur Android Chrome!)
+   3) Fallback Web Desktop -> new Notification(...) */
+async function _showDirectNotif(title, body, data) {
+  if (typeof data === 'string') data = { category: data };
+  data = data || {};
+  var prefs = getNotifPrefs();
+  var cat = data.category || 'general';
+  if (!data.force) {
+    if (!prefs.enabled) return false;
+    if (cat === 'alarms' && !prefs.alarms) return false;
+    if (cat === 'reminders' && !prefs.reminders) return false;
+    if (cat === 'calendar' && !prefs.calendar) return false;
+    if (cat === 'cloudworks' && !prefs.cloudworks) return false;
+    if (cat === 'updates' && !prefs.updates) return false;
+    if (_isInQuietHours(prefs) && cat !== 'alarms') return false;
+  }
+
+  var safeTitle = title || 'E.V.A';
+  var safeBody = body || '';
+  if (prefs.sound && (cat !== 'alarms')) _playNotifChime();
+
+  /* 1. Application PC Windows */
   if (window.eva && window.eva.app && window.eva.app.notify) {
     try {
-      await window.eva.app.notify('🧪 Test E.V.A (Windows)', 'Les notifications natives Windows fonctionnent parfaitement !');
-      toast('✅ Notification native Windows envoyée !', 'success');
-      return;
-    } catch(e) {
+      await window.eva.app.notify(safeTitle, safeBody);
+      _recordNotifLog(safeTitle, safeBody, 'Windows Desktop', true);
+      return true;
+    } catch (e) {
       console.warn('[PC] app.notify error:', e);
     }
   }
 
   if (!('Notification' in window) || Notification.permission !== 'granted') {
-    toast('Activez d\'abord les notifications', 'error');
-    return;
+    _recordNotifLog(safeTitle, safeBody, 'Refusé / Non autorisé', false);
+    return false;
   }
 
-  /* 1. Notification directe immédiate — toujours fiable quand la page est ouverte */
-  _showDirectNotif(
-    '🧪 Test — E.V.A',
-    'Notification directe reçue ! Le push FCM arrive en parallèle.',
-    { tag: 'eva-test-direct-' + Date.now() }
-  );
-  toast('🧪 Test en cours — notification directe + push FCM…', 'info');
+  var opts = {
+    body:               safeBody,
+    icon:               '/assets/images/eva-icon.png',
+    badge:              '/assets/images/eva-icon.png',
+    tag:                data.tag ? data.tag : ('eva-notif-' + Date.now()),
+    data:               data,
+    requireInteraction: !!data.requireInteraction,
+    vibrate:            [180, 80, 180]
+  };
 
-  /* ℹ️ En hébergement statique (Netlify), les notifications push en arrière-plan
-     nécessitent que l'application soit ouverte dans le navigateur.
-     Les alarmes et rappels fonctionnent tant que l'onglet EVA est actif. */
-  toast('✅ Notification de test envoyée — les alertes fonctionnent quand l\'app est ouverte', 'success');
-}
-window.testNotification = testNotification;
-
-/* Affiche une notification système directe (new Notification) sans service worker.
-   La méthode la plus fiable en foreground — fonctionne sur Chrome, Edge, Firefox. */
-function _showDirectNotif(title, body, data) {
-  if (window.eva && window.eva.app && window.eva.app.notify) {
+  /* 2. Service Worker showNotification (indispensable sur Android Chrome / iOS PWA) */
+  if ('serviceWorker' in navigator) {
     try {
-      window.eva.app.notify(title || 'E.V.A', body || '');
-      return;
-    } catch(e) {
-      console.warn('[PC] app.notify error:', e);
+      var swReg = await navigator.serviceWorker.getRegistration('/firebase-messaging-sw.js')
+        || await navigator.serviceWorker.getRegistration('/')
+        || await Promise.race([navigator.serviceWorker.ready, new Promise(function(r) { setTimeout(function() { r(null); }, 1200); })]);
+      if (swReg && typeof swReg.showNotification === 'function') {
+        await swReg.showNotification(safeTitle, opts);
+        _recordNotifLog(safeTitle, safeBody, /Mobile|Android|iPhone|iPad/i.test(navigator.userAgent || '') ? 'Mobile / PWA' : 'Navigateur (Push SW)', true);
+        return true;
+      }
+    } catch (swErr) {
+      console.warn('[Notif] SW showNotification fallback:', swErr);
     }
   }
-  if (!('Notification' in window) || Notification.permission !== 'granted') return;
+
+  /* 3. Fallback Notification API standard Desktop */
   try {
-    var opts = {
-      body:               body || '',
-      icon:               '/assets/images/favicon.svg',
-      badge:              '/assets/images/favicon.svg',
-      tag:                (data && data.tag) ? data.tag : ('eva-notif-' + Date.now()),
-      requireInteraction: !!(data && data.requireInteraction)
-    };
-    var n = new Notification(title || 'E.V.A', opts);
+    var n = new Notification(safeTitle, opts);
     n.onclick = function() { n.close(); window.focus(); };
-  } catch(e) {
+    _recordNotifLog(safeTitle, safeBody, 'Navigateur Desktop', true);
+    return true;
+  } catch (e) {
     console.warn('[FCM] showDirectNotif error:', e);
+    _recordNotifLog(safeTitle, safeBody, 'Erreur', false);
+    return false;
   }
 }
+window.evaShowNotification = _showDirectNotif;
 
 function _testLocalNotif() {
-  try {
-    _showDirectNotif(
-      '🧪 Test — E.V.A',
-      'Les notifications fonctionnent correctement sur cet appareil !',
-      { tag: 'eva-test-' + Date.now() }
-    );
-    toast('✅ Notification locale envoyée', 'success');
-  } catch(e) {
-    toast('Erreur : ' + e.message, 'error');
-  }
+  testNotification();
 }
 
 /* ═══════════════════════════════════════════════════
@@ -952,9 +1090,12 @@ function triggerReminder(r) {
   toast('📌 ' + (r.text || 'Rappel'), 'info');
   _showDirectNotif('📌 E.V.A — Rappel', r.text || 'Rappel', {
     tag: 'eva-reminder-' + (r.id || Date.now()),
+    category: 'reminders',
     requireInteraction: true
   });
-  try { var audio = new Audio('assets/sounds/notification.mp3'); audio.volume = 0.5; audio.play(); } catch(e) {}
+  if (getNotifPrefs().sound) {
+    try { var audio = new Audio('/assets/sounds/notification.mp3'); audio.volume = 0.5; audio.play().catch(function(){}); } catch(e) {}
+  }
   if (S.user) {
     db.collection('users').doc(S.user.uid).collection('reminders').doc(r.id)
       .update({ notified: true }).catch(function(){});

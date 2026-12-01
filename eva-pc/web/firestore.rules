@@ -63,7 +63,16 @@ service cloud.firestore {
         allow read, write: if isOwner(userId);
       }
 
-      // ════ Statistiques d'utilisation CloudWorks ════
+      // ════ Cerveau & Mémoire Évolutive ════
+      match /brain/{docId} {
+        allow read, write: if isOwner(userId);
+      }
+
+      match /memory/{docId} {
+        allow read, write: if isOwner(userId);
+      }
+
+      // ════ Statistiques d'utilisation ════
       match /stats/{statDoc} {
         allow read, write: if isOwner(userId);
       }

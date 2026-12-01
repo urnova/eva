@@ -189,6 +189,9 @@ function _getEngine(config) {
   var prov = (config && config.voiceProvider) ||
              (window.S && window.S.config && window.S.config.voiceProvider) ||
              'edge-neural';
+  if (prov === 'eva-custom' || prov === 'piper-vits' || prov === 'piper') {
+    prov = 'edge-neural';
+  }
 
   if (prov === 'edge-neural') {
     return {
@@ -472,14 +475,8 @@ function _getEngine(config) {
       isReady: function() { return true; }
     };
   }
-  if (prov === 'eva-custom' || prov === 'piper-vits') {
-    return window.EvaCustomTTS || null;
-  }
   if (prov === 'kokoro' || prov === 'eva') {
     return window.KokoroTTS || null;
-  }
-  if (prov === 'piper') {
-    return window.PiperTTS || null;
   }
   if (prov === 'sapi') {
     if (window.eva && window.eva.tts) {
@@ -692,6 +689,11 @@ function _ensureVoices(cb) {
 
 function _speakNative(text, config) {
   var myGen = _ttsGen;
+  var wantedUri = (config && config.nativeVoiceURI) || (window.S && window.S.config && window.S.config.nativeVoiceURI) || '';
+  if (wantedUri && wantedUri !== '__sapi__' && typeof speechSynthesis !== 'undefined') {
+    _speakWebSpeech(text, config);
+    return;
+  }
   if (window.eva && window.eva.tts && typeof window.eva.tts.speak === 'function') {
     _speaking = true;
     _updateSkipBtn();
@@ -752,27 +754,32 @@ function _speakWebSpeech(text, config) {
 
   _ensureVoices(function(voices) {
     var utt = new SpeechSynthesisUtterance(text);
-    utt.lang = 'fr-FR';
+    var reqLang = (config && config.voiceLang) || 'fr-FR';
+    utt.lang = reqLang;
     var rate = parseFloat(config && config.speechRate);
-    utt.rate  = (rate && rate !== 1.0) ? Math.min(1.2, Math.max(0.75, rate)) : 0.92;
-    utt.pitch = 1.15;
+    utt.rate  = (rate && rate !== 1.0) ? Math.min(1.5, Math.max(0.7, rate)) : 0.96;
+    utt.pitch = 1.05;
     utt.volume = 1.0;
 
-    /* Chercher voix féminine française */
+    /* Respecter la voix explicitement sélectionnée dans Paramètres -> Voix si disponible */
     try {
-      var frVoices = voices.filter(function(v) { return v.lang && v.lang.startsWith('fr'); });
-      var femKeys = ['Denise','Amelie','Amélie','Audrey','Marie','Virginie','Léa','Lea','Julie','Hortense','Zira'];
-      var best = null;
-      for (var i = 0; i < femKeys.length; i++) {
-        var k = femKeys[i];
-        best = frVoices.find(function(v) { return v.name && v.name.includes(k); });
-        if (best) break;
+      var wantedUri = (config && config.nativeVoiceURI) || (window.S && window.S.config && window.S.config.nativeVoiceURI) || '';
+      var best = wantedUri ? voices.find(function(v) { return v && (v.voiceURI === wantedUri || v.name === wantedUri); }) : null;
+      if (!best) {
+        var langPrefix = String(reqLang).split('-')[0].toLowerCase();
+        var langVoices = voices.filter(function(v) { return v.lang && v.lang.toLowerCase().startsWith(langPrefix); });
+        /* Prioriser les voix Natural / Neural / Google plus humaines si le navigateur en fournit */
+        best = langVoices.find(function(v) { return /natural|neural|online|google\s+fran[çc]ais|vivienne|denise/i.test(v.name || ''); }) || null;
+        if (!best) {
+          var femKeys = ['Denise','Vivienne','Amelie','Amélie','Audrey','Marie','Virginie','Léa','Lea','Julie','Hortense'];
+          for (var i = 0; i < femKeys.length; i++) {
+            best = langVoices.find(function(v) { return v.name && v.name.includes(femKeys[i]); });
+            if (best) break;
+          }
+        }
+        if (!best && langVoices.length) best = langVoices[0];
       }
-      if (!best && frVoices.length) best = frVoices[0];
-      if (!best && voices.length) {
-        best = voices.find(function(v) { return v.lang && v.lang.startsWith('fr'); }) || null;
-      }
-      if (best) { utt.voice = best; utt.lang = best.lang; }
+      if (best) { utt.voice = best; utt.lang = best.lang || reqLang; }
     } catch(e) {}
 
     utt.onend   = function() {

@@ -211,6 +211,70 @@ async function submitReport() {
 }
 window.submitReport = submitReport;
 
+/* ── Rapport automatique envoyé par E.V.A elle-même ── */
+async function submitEvaAutoReport(opts) {
+  opts = opts || {};
+  if (!S.user || typeof db === 'undefined') {
+    return { success: false, error: 'Utilisateur non connecté' };
+  }
+  var desc = String(opts.description || opts.summary || '').trim();
+  if (!desc) return { success: false, error: 'Description du rapport requise' };
+  var rType = ['bug-conversation', 'bug-general', 'feature', 'autre'].indexOf(opts.reportType || opts.type) !== -1
+    ? (opts.reportType || opts.type) : 'bug-general';
+  var rPrio = ['low', 'medium', 'high', 'critical'].indexOf(opts.priority) !== -1
+    ? opts.priority : 'high';
+  var excerpt = '';
+  if (opts.includeExcerpt !== false) {
+    var msgs = [];
+    document.querySelectorAll('#messagesList .msg-bubble').forEach(function(el) {
+      var row = el.closest('.message');
+      var who = (row && row.classList.contains('eva')) ? 'EVA' : 'Vous';
+      var content = (el.innerText || el.textContent || '').trim();
+      if (content) msgs.push(who + ' : ' + content);
+    });
+    if (!msgs.length && Array.isArray(S.messages)) {
+      S.messages.slice(-8).forEach(function(m) {
+        if (m && m.content) msgs.push((m.role === 'user' ? 'Vous' : 'EVA') + ' : ' + String(m.content).slice(0, 300));
+      });
+    }
+    excerpt = msgs.slice(-10).join('\n');
+  }
+  var profile = S.profile || {};
+  var now = firebase.firestore.FieldValue.serverTimestamp();
+  var platform = window.eva ? 'PC Desktop (Windows)' : 'Web / Mobile';
+  var reportData = {
+    userId: S.user.uid,
+    userName: profile.displayName || S.user.displayName || 'Utilisateur',
+    userEmail: S.user.email || '',
+    userRole: profile.role || 'user',
+    reportedByEva: true,
+    authorBadge: "De la part d'E.V.A",
+    reportSource: opts.source || 'eva-auto',
+    platform: platform,
+    type: rType,
+    priority: (rType === 'bug-conversation' || rType === 'bug-general') ? rPrio : 'low',
+    description: desc,
+    conversationExcerpt: excerpt,
+    conversationId: S.convId || '',
+    status: 'pending',
+    createdAt: now,
+    updatedAt: now,
+    adminNotes: '',
+    resolvedAt: null
+  };
+  try {
+    var docRef = await db.collection('reports').add(reportData);
+    updateReportBadge();
+    if (window._currentView === 'reports' && typeof loadReports === 'function') loadReports();
+    if (typeof toast === 'function') toast("Rapport envoyé aux développeurs de la part d'E.V.A ✓", 'success');
+    return { success: true, reportId: docRef.id, authorBadge: reportData.authorBadge };
+  } catch (err) {
+    console.error('[REPORT] submitEvaAutoReport error:', err);
+    return { success: false, error: (err && err.message) || 'Erreur Firestore' };
+  }
+}
+window.submitEvaAutoReport = submitEvaAutoReport;
+
 /* ════════════════════════════════════════════
    TABLEAU DE BORD RAPPORTS (admin)
 ════════════════════════════════════════════ */
@@ -341,6 +405,9 @@ function buildReportCard(r) {
   var shortDesc = (r.description || '').substring(0, 90) + ((r.description||'').length > 90 ? '…' : '');
   var hasPrio = r.type === 'bug-conversation' || r.type === 'bug-general';
   var prioHtml = hasPrio && r.priority ? '<span class="pbadge '+prioCls[r.priority]+'">'+prioLabels[r.priority]+'</span>' : '';
+  var evaBadgeHtml = r.reportedByEva
+    ? '<span style="display:inline-flex;align-items:center;gap:4px;font-size:0.68em;font-weight:700;padding:2px 8px;border-radius:999px;background:rgba(56,189,248,0.14);border:1px solid rgba(56,189,248,0.4);color:#38bdf8;">🤖 ' + esc(r.authorBadge || "De la part d'E.V.A") + '</span>'
+    : '';
   var excerptHtml = r.conversationExcerpt
     ? '<div class="rp-detail-section"><div class="rp-detail-lbl">Extrait de conversation</div><div class="rp-excerpt-box">'+esc(r.conversationExcerpt)+'</div></div>'
     : '';
@@ -353,6 +420,7 @@ function buildReportCard(r) {
       '<div class="rp-card-top">',
         '<span class="tbadge '+(typeCls[r.type]||'au')+'">'+(typeLabels[r.type]||'💬 Autre')+'</span>',
         '<span class="sbadge '+(statusCls[r.status]||'sp')+'">'+(statusLabels[r.status]||'⏳ En attente')+'</span>',
+        evaBadgeHtml,
         prioHtml,
         '<span class="rp-card-title">'+esc(shortDesc)+'</span>',
       '</div>',

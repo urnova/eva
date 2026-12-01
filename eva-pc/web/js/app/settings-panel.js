@@ -102,18 +102,32 @@ function renderSettings(section) {
 
   } else if (section === 'ai') {
     var cur = cfg.aiProvider || 'pollinations';
+    var _brandIcon = function(k) {
+      var icons = {
+        gemini: '<svg viewBox="0 0 24 24" width="28" height="28"><defs><linearGradient id="gGem" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#38bdf8"/><stop offset="50%" stop-color="#6366f1"/><stop offset="100%" stop-color="#ec4899"/></linearGradient></defs><path fill="url(#gGem)" d="M12 1.5C12.7 7.1 16.9 11.3 22.5 12C16.9 12.7 12.7 16.9 12 22.5C11.3 16.9 7.1 12.7 1.5 12C7.1 11.3 11.3 7.1 12 1.5Z"/></svg>',
+        pollinations: '<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="#f472b6" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="2.6" fill="#f472b6"/><path d="M12 3c2 2.2 2 5 0 6.5C10 8 10 5.2 12 3Z" fill="rgba(244,114,182,0.22)"/><path d="M12 21c2-2.2 2-5 0-6.5C10 16 10 18.8 12 21Z" fill="rgba(244,114,182,0.22)"/><path d="M3 12c2.2-2 5-2 6.5 0C8 14 5.2 14 3 12Z" fill="rgba(244,114,182,0.22)"/><path d="M21 12c-2.2-2-5-2-6.5 0c1.5 2 4.3 2 6.5 0Z" fill="rgba(244,114,182,0.22)"/></svg>',
+        puter: '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="#38bdf8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19H9a5 5 0 1 1 .9-9.9A6 6 0 0 1 21 12a4.5 4.5 0 0 1-3.5 7Z" fill="rgba(56,189,248,0.14)"/></svg>',
+        qwen: '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="#f59e0b" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="12" height="12" rx="2" fill="rgba(245,158,11,0.14)"/><path d="M9 1v3M15 1v3M9 20v3M15 20v3M1 9h3M1 15h3M20 9h3M20 15h3"/><circle cx="12" cy="12" r="2.2" fill="#f59e0b"/></svg>',
+        openai: '<svg viewBox="0 0 24 24" width="26" height="26" fill="#e2e8f0"><path d="M22.28 9.82a5.98 5.98 0 0 0-.52-4.91 6.05 6.05 0 0 0-6.51-2.9A6.07 6.07 0 0 0 10.68 0a6.05 6.05 0 0 0-5.77 4.18 5.99 5.99 0 0 0-4 2.9 6.06 6.06 0 0 0 .75 7.1 5.98 5.98 0 0 0 .51 4.91 6.05 6.05 0 0 0 6.52 2.9A5.99 5.99 0 0 0 13.21 24a6.06 6.06 0 0 0 5.77-4.18 5.99 5.99 0 0 0 4-2.9 6.06 6.06 0 0 0-.7-7.1ZM13.21 22.43a4.48 4.48 0 0 1-2.88-1.04l.14-.08 4.78-2.76a.79.79 0 0 0 .4-.68v-6.74l2.02 1.17c.02.01.03.03.04.05v5.58a4.5 4.5 0 0 1-4.5 4.5ZM3.6 18.3a4.47 4.47 0 0 1-.54-3.01l.14.08 4.78 2.76a.77.77 0 0 0 .78 0l5.84-3.37v2.33a.08.08 0 0 1-.03.06l-4.84 2.79a4.5 4.5 0 0 1-6.13-1.64ZM2.34 7.9a4.48 4.48 0 0 1 2.36-1.97v5.69a.77.77 0 0 0 .39.67l5.82 3.36-2.02 1.17a.08.08 0 0 1-.07 0L3.99 14.03A4.5 4.5 0 0 1 2.34 7.9Zm16.6 3.85-5.83-3.37 2.02-1.16a.08.08 0 0 1 .07 0l4.83 2.79a4.49 4.49 0 0 1-.68 8.1v-5.68a.79.79 0 0 0-.4-.68Zm2.01-3.02-.14-.09-4.78-2.78a.78.78 0 0 0-.78 0L9.41 9.23V6.9a.07.07 0 0 1 .03-.06l4.83-2.79a4.5 4.5 0 0 1 6.68 4.68ZM8.31 12.86 6.29 11.7a.08.08 0 0 1-.04-.06V6.07a4.5 4.5 0 0 1 7.38-3.45l-.14.08-4.78 2.76a.79.79 0 0 0-.4.68v6.72Zm1.1-2.37 2.6-1.5 2.6 1.5v3l-2.6 1.5-2.6-1.5v-3Z"/></svg>',
+        claude: '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="#d97757" stroke-width="2.1" stroke-linecap="round"><path d="M12 3v18M4.2 7.5l15.6 9M19.8 7.5L4.2 16.5"/><circle cx="12" cy="12" r="2.2" fill="#d97757" stroke="none"/></svg>',
+        lmstudio: '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="#a78bfa" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3" fill="rgba(167,139,250,0.12)"/><path d="m8 9 3 3-3 3M13 15h4"/></svg>',
+        ollama: '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="#e2e8f0" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 10V5.5C7 4.1 8 3 9.2 3c.9 0 1.6.7 1.8 1.8h2C13.2 3.7 13.9 3 14.8 3c1.2 0 2.2 1.1 2.2 2.5V10c1.4.8 2 2.3 2 4.2 0 3.4-2.6 6.3-7 6.3s-7-2.9-7-6.3c0-1.9.6-3.4 2-4.2Z" fill="rgba(255,255,255,0.08)"/><circle cx="9.8" cy="12.5" r="1" fill="#e2e8f0"/><circle cx="14.2" cy="12.5" r="1" fill="#e2e8f0"/><path d="M10.5 16c1 .8 2 .8 3 0"/></svg>'
+      };
+      return icons[k] || '';
+    };
+    window._evaBrandIcon = _brandIcon;
     var provDefs = {
-      eva:      { label:'E.V.A', icon:'', tag:'LOCAL', tagColor:'#a855f7', desc:'Modèles officiels E.V.A par Astral Technologie. 100% local, 100% privé. Propulsé par WebLLM — téléchargement automatique et mise en cache navigateur.', models:[{id:'EVA-Expert',label:'EVA Expert — 3B · Meilleure qualité'},{id:'EVA-Rapide',label:'EVA Rapide — 1B · Ultra-rapide'}], modelKey:'evaModel' },
+      eva:      { label:'E.V.A', icon:'', tag:'LOCAL', tagColor:'#a855f7', desc:'Modèles officiels E.V.A par Astral Technologie. 100% local, 100% privé.', models:[{id:'EVA-Expert',label:'EVA Expert — 3B · Meilleure qualité'},{id:'EVA-Codeur',label:'EVA Codeur — 1.5B · Code & Scripts'},{id:'EVA-Rapide',label:'EVA Rapide — 1B · Ultra-rapide'}], modelKey:'evaModel' },
       puter:    { label:'Puter Cloud', icon:'☁️', tag:'GRATUIT', tagColor:'#06b6d4', desc:'Accès gratuit via Puter.com. Modèles GPT-4o disponibles. Quota : ~50 à 100 messages par jour et par compte.', models:[{id:'gpt-4o-mini',label:'GPT-4o Mini — Rapide'},{id:'gpt-4o',label:'GPT-4o — Expert'}], modelKey:'puterModel' },
       gemini:       { label:'Google Gemini', icon:'💎', tag:'GRATUIT', tagColor:'#38bdf8', desc:'API officielle Google Gemini (Flash 2.5, Flash-Lite 2.5, Pro 2.5). Nécessite une clé gratuite Google AI Studio (aistudio.google.com).', models:[{id:'gemini-2.5-flash',label:'Gemini 2.5 Flash — Rapide & Gratuit'},{id:'gemini-2.5-flash-lite',label:'Gemini 2.5 Flash-Lite — Ultra-rapide'},{id:'gemini-2.5-pro',label:'Gemini 2.5 Pro — Raisonnement'}], modelKey:'geminiModel' },
-      pollinations: { label:'Pollinations', icon:'🌸', tag:'GRATUIT', tagColor:'#06b6d4', desc:'100% gratuit, sans compte ni clé API. Accès à GPT-4o, Gemini, DeepSeek, Llama. Quota : 1 message toutes les 10 secondes environ.', models:[{id:'openai',label:'GPT-4o Mini — Rapide'},{id:'openai-fast',label:'GPT-4o — Expert'},{id:'mistral',label:'Mistral Nemo — Puissant'},{id:'llama',label:'Llama 3.3 70B — Open Source'},{id:'deepseek',label:'DeepSeek-V3 — Très performant'},{id:'gemini',label:'Gemini Flash 2.0 — Google'},{id:'gemini-thinking',label:'Gemini 2.0 Thinking — Raisonnement'}], modelKey:'pollinationsModel' },
+      pollinations: { label:'Pollinations', icon:'🌸', tag:'GRATUIT', tagColor:'#06b6d4', desc:'100% gratuit, sans compte ni clé API. Accès à GPT-4o, Gemini, DeepSeek, Llama. Quota : 1 message toutes les 10 secondes environ.', models:[{id:'openai',label:'GPT-4o Mini — Rapide'},{id:'openai-fast',label:'GPT-4o — Expert'},{id:'mistral',label:'Mistral Nemo — Puissant'},{id:'llama',label:'Llama 3.3 70B — Open Source'},{id:'deepseek',label:'DeepSeek-V3 — Très performant'},{id:'gemini',label:'Gemini Flash — Google'},{id:'gemini-thinking',label:'Gemini Thinking — Raisonnement'}], modelKey:'pollinationsModel' },
       openai:   { label:'OpenAI',      icon:'🤖', tag:'PAYANT',  tagColor:'#10b981', desc:'GPT-4o, GPT-4 Turbo. Nécessite une clé API OpenAI. Supporte la vision (analyse d\'images).', models:[{id:'gpt-4o-mini',label:'GPT-4o Mini — Rapide'},{id:'gpt-4o',label:'GPT-4o — Expert'},{id:'gpt-4-turbo',label:'GPT-4 Turbo — Puissant'},{id:'gpt-3.5-turbo',label:'GPT-3.5 Turbo — Économique'}], modelKey:'openaiModel' },
       claude:   { label:'Claude',      icon:'🧠', tag:'PAYANT',  tagColor:'#10b981', desc:'Claude Haiku et Opus d\'Anthropic. Excellent pour le raisonnement et l\'analyse. Supporte la vision.', models:[{id:'claude-3-5-haiku-20241022',label:'Haiku — Rapide'},{id:'claude-3-opus-20240229',label:'Opus — Ultra'}], modelKey:'claudeModel' },
-      qwen:     { label:'Local Privé', icon:'🖥️', tag:'LOCAL',   tagColor:'#f59e0b', desc:'Modèle IA local, 100% privé. Fonctionne sans internet. Analyse d\'images via Puter (connexion requise pour la vision). ⚠️ Performances limitées selon le modèle choisi.', models:[{id:'Qwen2.5-1.5B-Instruct-q4f16_1-MLC',label:'Qwen2.5 1.5B — Léger (~900 MB)'},{id:'Qwen2.5-3B-Instruct-q4f16_1-MLC',label:'Qwen2.5 3B — Équilibré (~1.8 GB)'},{id:'Llama-3.2-3B-Instruct-q4f16_1-MLC',label:'Llama 3.2 3B — Recommandé (~1.8 GB)'},{id:'Phi-3.5-mini-instruct-q4f16_1-MLC',label:'Phi 3.5 Mini — Meilleur (~2.2 GB)'},{id:'Qwen2.5-7B-Instruct-q4f16_1-MLC',label:'Qwen2.5 7B — Puissant (~4 GB)'}], modelKey:'qwenModel' },
+      qwen:     { label:'Local Privé', icon:'🖥️', tag:'LOCAL',   tagColor:'#f59e0b', desc:'Modèle IA local, 100% privé. Fonctionne sans internet. ⚠️ Performances limitées selon le modèle choisi.', models:[{id:'Qwen2.5-1.5B-Instruct-q4f16_1-MLC',label:'Qwen2.5 1.5B — Léger (~900 MB)'},{id:'Qwen2.5-3B-Instruct-q4f16_1-MLC',label:'Qwen2.5 3B — Équilibré (~1.8 GB)'},{id:'Llama-3.2-3B-Instruct-q4f16_1-MLC',label:'Llama 3.2 3B — Recommandé (~1.8 GB)'},{id:'Phi-3.5-mini-instruct-q4f16_1-MLC',label:'Phi 3.5 Mini — Meilleur (~2.2 GB)'},{id:'Qwen2.5-7B-Instruct-q4f16_1-MLC',label:'Qwen2.5 7B — Puissant (~4 GB)'}], modelKey:'qwenModel' },
       lmstudio: { label:'LM Studio',  icon:'💻', tag:'LOCAL',   tagColor:'#f59e0b', desc:'Serveur local via LM Studio. Nécessite LM Studio installé sur votre machine.', models:[], modelKey:'customModel' },
       ollama:   { label:'Ollama',      icon:'🦙', tag:'LOCAL',   tagColor:'#f59e0b', desc:'Serveur local Ollama. Complètement privé, fonctionne sans internet.', models:[], modelKey:'ollamaModel' }
     };
-    var curDef = provDefs[cur] || provDefs.puter;
+    var curDef = provDefs[cur] || provDefs.pollinations;
     var curModel = cfg[curDef.modelKey] || (curDef.models[0] && curDef.models[0].id) || '';
 
     function buildModelOpts(provKey, selModel) {
@@ -128,9 +142,9 @@ function renderSettings(section) {
     function tagBadge(d) {
       return '<span style="font-size:0.55em;font-weight:700;letter-spacing:0.06em;background:'+d.tagColor+';color:#000;border-radius:4px;padding:2px 6px;position:absolute;top:10px;right:10px;">'+d.tag+'</span>';
     }
-    function checkMark(key) {
-      return cur===key ? '<div style="position:absolute;top:10px;left:10px;color:var(--cyan);font-size:0.9em;">✓</div>' : '';
-    }
+    var _imgGenOn = (cfg.mediaImageEnabled !== undefined) ? (cfg.mediaImageEnabled === true) : (cfg.mediaEnabled === true);
+    var _audGenOn = cfg.mediaAudioEnabled === true;
+    var _vidGenOn = cfg.mediaVideoEnabled === true;
 
     c.innerHTML =
       '<div class="settings-section">' +
@@ -139,35 +153,38 @@ function renderSettings(section) {
       /* Hidden input — lu par saveAISettings() */
       '<input type="hidden" id="sProvider" value="'+cur+'">' +
 
+      /* === OFFICIEL ASTRAL === */
+      '<div style="font-size:0.65em;color:#c084fc;letter-spacing:0.1em;text-transform:uppercase;margin-bottom:10px;font-weight:700;">⚡ Officiel Astral</div>' +
+      '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-bottom:18px;">' +
+      '<div id="aicard-eva" style="'+cardStyle('eva')+'" onclick="window._selectAIProv(\'eva\')">' +
+        (cur==='eva' ? '<div class="aicard-check" style="position:absolute;top:10px;left:10px;color:var(--cyan);font-size:0.9em;">✓</div>' : '') +
+        '<span style="font-size:0.55em;font-weight:700;letter-spacing:0.06em;background:linear-gradient(135deg,#a855f7,#6366f1);color:#fff;border-radius:4px;padding:2px 7px;position:absolute;top:10px;right:10px;">ASTRAL</span>' +
+        '<div style="margin-bottom:6px;display:flex;align-items:center;justify-content:center;height:32px;"><img src="/assets/images/eva-logo.png" alt="E.V.A" style="height:30px;width:auto;object-fit:contain;" onerror="this.style.display=\'none\'"></div>' +
+        '<div style="font-weight:700;font-size:0.86em;margin-bottom:4px;">Modèles E.V.A</div>' +
+        '<div style="font-size:0.65em;color:var(--text-muted);line-height:1.4;">EVA Expert · Codeur · Rapide<br>100% local &amp; privé</div>' +
+      '</div>' +
+      '</div>' +
+
       /* === RECOMMANDÉS === */
       '<div style="font-size:0.65em;color:var(--text-muted);letter-spacing:0.1em;text-transform:uppercase;margin-bottom:10px;">⭐ Recommandés</div>' +
-      '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));gap:12px;margin-bottom:20px;">' +
+      '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:12px;margin-bottom:20px;">' +
 
       /* Google Gemini — RECOMMANDÉ EN PREMIER */
       '<div id="aicard-gemini" style="'+cardStyle('gemini')+'" onclick="window._selectAIProv(\'gemini\')">' +
         (cur==='gemini' ? '<div class="aicard-check" style="position:absolute;top:10px;left:10px;color:var(--cyan);font-size:0.9em;">✓</div>' : '') +
         '<span style="font-size:0.5em;font-weight:800;letter-spacing:0.05em;background:linear-gradient(135deg,#38bdf8,#6366f1);color:#fff;border-radius:4px;padding:2px 7px;position:absolute;top:10px;right:10px;">RECOMMANDÉ</span>' +
-        '<div style="font-size:1.6em;margin-bottom:6px;">💎</div>' +
+        '<div style="margin-bottom:6px;display:flex;align-items:center;justify-content:center;height:32px;">'+_brandIcon('gemini')+'</div>' +
         '<div style="font-weight:700;font-size:0.85em;margin-bottom:4px;">Google Gemini</div>' +
-        '<div style="font-size:0.65em;color:var(--text-muted);line-height:1.4;">Live Audio &amp; Caméra<br>Photos · Docs · Gratuit<br>Clé AI Studio (1 clic)</div>' +
+        '<div style="font-size:0.65em;color:var(--text-muted);line-height:1.4;">Live Audio &amp; Caméra<br>Photos · Docs · Clé AI Studio</div>' +
       '</div>' +
 
       /* Pollinations card — gratuit sans clé */
       '<div id="aicard-pollinations" style="'+cardStyle('pollinations')+'" onclick="window._selectAIProv(\'pollinations\')">' +
         (cur==='pollinations' ? '<div class="aicard-check" style="position:absolute;top:10px;left:10px;color:var(--cyan);font-size:0.9em;">✓</div>' : '') +
         '<span style="font-size:0.52em;font-weight:800;letter-spacing:0.05em;background:linear-gradient(135deg,#22c55e,#16a34a);color:#fff;border-radius:4px;padding:2px 7px;position:absolute;top:10px;right:10px;">SANS CLÉ</span>' +
-        '<div style="font-size:1.6em;margin-bottom:6px;">🌸</div>' +
+        '<div style="margin-bottom:6px;display:flex;align-items:center;justify-content:center;height:32px;">'+_brandIcon('pollinations')+'</div>' +
         '<div style="font-weight:700;font-size:0.85em;margin-bottom:4px;">Pollinations</div>' +
-        '<div style="font-size:0.65em;color:var(--text-muted);line-height:1.4;">Sans compte ni clé<br>Gratuit · Texte &amp; Docs<br>1 msg / 10 sec.</div>' +
-      '</div>' +
-
-      /* E.V.A card — officiel Astral */
-      '<div id="aicard-eva" style="'+cardStyle('eva')+'" onclick="window._selectAIProv(\'eva\')">' +
-        (cur==='eva' ? '<div class="aicard-check" style="position:absolute;top:10px;left:10px;color:var(--cyan);font-size:0.9em;">✓</div>' : '') +
-        '<span style="font-size:0.55em;font-weight:700;letter-spacing:0.06em;background:#a855f7;color:#fff;border-radius:4px;padding:2px 6px;position:absolute;top:10px;right:10px;">LOCAL</span>' +
-        '<div style="margin-bottom:6px;display:flex;align-items:center;justify-content:center;"><img src="/assets/images/eva-logo.png" alt="E.V.A" style="height:32px;width:auto;object-fit:contain;" onerror="this.style.display=\'none\';this.nextSibling.style.display=\'block\'"><span style="display:none;font-size:1.5em;">🌌</span></div>' +
-        '<div style="font-weight:700;font-size:0.85em;margin-bottom:4px;">E.V.A</div>' +
-        '<div style="font-size:0.65em;color:var(--text-muted);line-height:1.4;">Officiel Astral<br>100% local · Privé<br>Texte &amp; Documents</div>' +
+        '<div style="font-size:0.65em;color:var(--text-muted);line-height:1.4;">Sans compte ni clé<br>Gratuit · Texte &amp; Docs</div>' +
       '</div>' +
       '</div>' +
 
@@ -175,50 +192,44 @@ function renderSettings(section) {
       '<div style="font-size:0.65em;color:var(--text-muted);letter-spacing:0.1em;text-transform:uppercase;margin-bottom:10px;">Autres fournisseurs</div>' +
       '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:10px;margin-bottom:20px;">' +
 
-      /* Puter card */
       '<div id="aicard-puter" style="'+cardStyle('puter')+'" onclick="window._selectAIProv(\'puter\')">' +
         (cur==='puter' ? '<div class="aicard-check" style="position:absolute;top:10px;left:10px;color:var(--cyan);font-size:0.9em;">✓</div>' : '') + tagBadge(provDefs.puter) +
-        '<div style="font-size:1.3em;margin-bottom:5px;">☁️</div>' +
+        '<div style="margin-bottom:6px;display:flex;align-items:center;justify-content:center;height:28px;">'+_brandIcon('puter')+'</div>' +
         '<div style="font-weight:700;font-size:0.8em;margin-bottom:3px;">Puter Cloud</div>' +
         '<div style="font-size:0.64em;color:var(--text-muted);">GPT-4o · Quota limité<br>Compte Puter requis</div>' +
       '</div>' +
 
-      /* Local card */
       '<div id="aicard-qwen" style="'+cardStyle('qwen')+'" onclick="window._selectAIProv(\'qwen\')">' +
         (cur==='qwen' ? '<div class="aicard-check" style="position:absolute;top:10px;left:10px;color:var(--cyan);font-size:0.9em;">✓</div>' : '') + tagBadge(provDefs.qwen) +
-        '<div style="font-size:1.3em;margin-bottom:5px;">🖥️</div>' +
-        '<div style="font-weight:700;font-size:0.8em;margin-bottom:3px;">Local Privé</div>' +
+        '<div style="margin-bottom:6px;display:flex;align-items:center;justify-content:center;height:28px;">'+_brandIcon('qwen')+'</div>' +
+        '<div style="font-weight:700;font-size:0.8em;margin-bottom:3px;">LocalAI Privé</div>' +
         '<div style="font-size:0.64em;color:var(--text-muted);">Offline WebGPU<br>Texte &amp; Documents</div>' +
       '</div>' +
 
-      /* OpenAI */
       '<div id="aicard-openai" style="'+cardStyle('openai')+'" onclick="window._selectAIProv(\'openai\')">' +
         (cur==='openai' ? '<div class="aicard-check" style="position:absolute;top:10px;left:10px;color:var(--cyan);font-size:0.9em;">✓</div>' : '') + tagBadge(provDefs.openai) +
-        '<div style="font-size:1.3em;margin-bottom:5px;">🤖</div>' +
+        '<div style="margin-bottom:6px;display:flex;align-items:center;justify-content:center;height:28px;">'+_brandIcon('openai')+'</div>' +
         '<div style="font-weight:700;font-size:0.8em;margin-bottom:3px;">OpenAI</div>' +
         '<div style="font-size:0.64em;color:var(--text-muted);">GPT-4o · Photos &amp; Docs<br>Clé API requise</div>' +
       '</div>' +
 
-      /* Claude */
       '<div id="aicard-claude" style="'+cardStyle('claude')+'" onclick="window._selectAIProv(\'claude\')">' +
         (cur==='claude' ? '<div class="aicard-check" style="position:absolute;top:10px;left:10px;color:var(--cyan);font-size:0.9em;">✓</div>' : '') + tagBadge(provDefs.claude) +
-        '<div style="font-size:1.3em;margin-bottom:5px;">🧠</div>' +
+        '<div style="margin-bottom:6px;display:flex;align-items:center;justify-content:center;height:28px;">'+_brandIcon('claude')+'</div>' +
         '<div style="font-weight:700;font-size:0.8em;margin-bottom:3px;">Claude</div>' +
         '<div style="font-size:0.64em;color:var(--text-muted);">Anthropic · Photos &amp; Docs<br>Clé API requise</div>' +
       '</div>' +
 
-      /* LM Studio */
       '<div id="aicard-lmstudio" style="'+cardStyle('lmstudio')+'" onclick="window._selectAIProv(\'lmstudio\')">' +
         (cur==='lmstudio' ? '<div class="aicard-check" style="position:absolute;top:10px;left:10px;color:var(--cyan);font-size:0.9em;">✓</div>' : '') + tagBadge(provDefs.lmstudio) +
-        '<div style="font-size:1.3em;margin-bottom:5px;">💻</div>' +
+        '<div style="margin-bottom:6px;display:flex;align-items:center;justify-content:center;height:28px;">'+_brandIcon('lmstudio')+'</div>' +
         '<div style="font-weight:700;font-size:0.8em;margin-bottom:3px;">LM Studio</div>' +
         '<div style="font-size:0.64em;color:var(--text-muted);">Local · Serveur perso<br>LM Studio requis</div>' +
       '</div>' +
 
-      /* Ollama */
       '<div id="aicard-ollama" style="'+cardStyle('ollama')+'" onclick="window._selectAIProv(\'ollama\')">' +
         (cur==='ollama' ? '<div class="aicard-check" style="position:absolute;top:10px;left:10px;color:var(--cyan);font-size:0.9em;">✓</div>' : '') + tagBadge(provDefs.ollama) +
-        '<div style="font-size:1.3em;margin-bottom:5px;">🦙</div>' +
+        '<div style="margin-bottom:6px;display:flex;align-items:center;justify-content:center;height:28px;">'+_brandIcon('ollama')+'</div>' +
         '<div style="font-weight:700;font-size:0.8em;margin-bottom:3px;">Ollama</div>' +
         '<div style="font-size:0.64em;color:var(--text-muted);">Local · 100% privé<br>Ollama requis</div>' +
       '</div>' +
@@ -226,7 +237,7 @@ function renderSettings(section) {
 
       /* === AVERTISSEMENT QWEN === */
       '<div id="qwenWarningBox" style="'+(cur==='qwen'?'':'display:none;')+'background:rgba(245,158,11,0.1);border:1px solid rgba(245,158,11,0.4);border-radius:10px;padding:10px 14px;margin-bottom:16px;font-size:0.72em;color:#fbbf24;line-height:1.5;">' +
-        '⚠️ <strong>Mode local activé</strong> — Les performances dépendent du modèle choisi. Les petits modèles (&lt;3B) peuvent ignorer le rôle d\'EVA ou donner des réponses génériques. Pour une meilleure expérience, choisissez <strong>Llama 3.2 3B</strong> ou <strong>Phi 3.5 Mini</strong>.' +
+        '⚠️ <strong>Mode local activé</strong> — Les performances dépendent du modèle choisi. Les petits modèles (&lt;3B) peuvent ignorer le rôle d\'EVA. Préférez <strong>Llama 3.2 3B</strong> ou <strong>Phi 3.5 Mini</strong>.' +
       '</div>' +
 
       /* === CONFIG DYNAMIQUE === */
@@ -236,7 +247,7 @@ function renderSettings(section) {
       '<div id="apiKeyFieldEva" style="'+(cur==='eva'?'':'display:none')+'">' +
         '<div style="background:rgba(168,85,247,0.08);border:1px solid rgba(168,85,247,0.35);border-radius:10px;padding:12px 14px;">' +
           '<div style="font-size:0.74em;font-weight:700;color:#c084fc;margin-bottom:6px;font-family:Orbitron,monospace;letter-spacing:0.05em;">⚡ E.V.A — MODÈLES LOCAUX ASTRAL</div>' +
-          '<div style="font-size:0.7em;color:rgba(192,132,252,0.85);line-height:1.6;">100% local · 100% privé · Aucun serveur<br>Propulsé par WebLLM — téléchargement automatique dans le cache navigateur.</div>' +
+          '<div style="font-size:0.7em;color:rgba(192,132,252,0.85);line-height:1.6;">100% local · 100% privé · Téléchargement automatique dans le cache navigateur ou PC.</div>' +
         '</div>' +
       '</div>' +
 
@@ -263,9 +274,9 @@ function renderSettings(section) {
             '<button type="button" class="btn btn-primary" style="padding:6px 12px;font-size:0.74em;" onclick="var u=\'https://aistudio.google.com/apikey\';if(window.eva&&window.eva.shell&&window.eva.shell.openExternal){window.eva.shell.openExternal(u);}else{window.open(u,\'_blank\',\'noopener\');}">🔑 Obtenir ma clé gratuite</button>' +
           '</div>' +
           '<div style="font-size:0.69em;color:var(--text-muted);line-height:1.55;">' +
-            '<strong>1.</strong> Cliquez sur <em>Obtenir ma clé gratuite</em> (Google AI Studio, sans carte bancaire)<br>' +
+            '<strong>1.</strong> Cliquez sur <em>Obtenir ma clé gratuite</em> (Google AI Studio)<br>' +
             '<strong>2.</strong> Cliquez sur <strong>Create API key</strong> puis copiez la clé<br>' +
-            '<strong>3.</strong> Collez la clé ci-dessous et cliquez sur <strong>Tester</strong> — débloque Photos, PDF, Caméra &amp; Mode Live Audio' +
+            '<strong>3.</strong> Collez la clé ci-dessous et cliquez sur <strong>Tester</strong>' +
           '</div>' +
         '</div>' +
         '<label class="form-label">Clé API Google Gemini</label>' +
@@ -303,46 +314,80 @@ function renderSettings(section) {
         '<label class="form-label" style="margin-top:8px">Modèle Ollama</label>' +
         '<input type="text" class="form-input" id="sOllamaModel" placeholder="ex: llama3, mistral..." value="'+esc(cfg.ollamaModel||'')+'">' +
       '</div>' +
-
       '</div>' + /* fin aiDynConfig */
 
-
-      /* === STUDIO MÉDIA === */
-      '<div style="background:var(--surface2);border:1px solid var(--border);border-radius:12px;padding:14px;margin:14px 0;">' +
-        '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">' +
-          '<div style="font-size:0.7em;font-weight:700;color:#f9a8d4;letter-spacing:0.06em;text-transform:uppercase;">Génération Image &amp; Audio</div>' +
-          '<label class="eva-switch"><input type="checkbox" id="sMediaEnabled" '+(cfg.mediaEnabled===true?'checked':'')+'><span class="eva-switch-track"></span></label>' +
+      /* === 1. GÉNÉRATION IMAGE === */
+      '<div style="background:var(--surface2);border:1px solid var(--border);border-radius:12px;padding:14px;margin:14px 0 10px;">' +
+        '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">' +
+          '<div style="font-size:0.72em;font-weight:700;color:#f9a8d4;letter-spacing:0.06em;text-transform:uppercase;">🎨 Génération Image</div>' +
+          '<label class="eva-switch"><input type="checkbox" id="sMediaImageEnabled" '+(_imgGenOn?'checked':'')+'><span class="eva-switch-track"></span></label>' +
         '</div>' +
-        '<div style="font-size:0.71em;color:var(--text-muted);margin-bottom:10px;line-height:1.45;">Désactivée par défaut. Les images sont intégrées et sauvegardées dans vos conversations. Régulation Pollinations 2026 : 1 image gratuite toutes les 45 s.</div>' +
-        '<div class="form-field" style="margin-bottom:8px;"><label class="form-label">Fournisseur Média</label>' +
-          '<select class="form-select" id="sMediaImageProvider" onchange="var hf=document.getElementById(\'apiKeyFieldHf\');if(hf)hf.style.display=this.value===\'huggingface-flux\'?\'\':\'none\';">' +
+        '<div style="font-size:0.7em;color:var(--text-muted);margin-bottom:10px;line-height:1.45;">Désactivée par défaut. Si coupée, E.V.A sait qu\'elle ne peut pas créer d\'images.</div>' +
+        '<div class="form-field" style="margin-bottom:8px;"><label class="form-label">Modèle de génération d\'image</label>' +
+          '<select class="form-select" id="sMediaImageProvider" onchange="if(window._syncMediaKeyFields)window._syncMediaKeyFields();">' +
             '<option value="pollinations-flux"'+((cfg.mediaImageProvider||'pollinations-flux')==='pollinations-flux'?' selected':'')+'>Pollinations Flux (Gratuit · 1 image / 45s)</option>' +
-            '<option value="pollinations-turbo"'+(cfg.mediaImageProvider==='pollinations-turbo'?' selected':'')+'>Pollinations Turbo (Gratuit · rapide · 45s)</option>' +
-            '<option value="ai-horde"'+(cfg.mediaImageProvider==='ai-horde'?' selected':'')+'>AI Horde / Stable Horde (Gratuit sans clé)</option>' +
-            '<option value="gemini-imagen"'+(cfg.mediaImageProvider==='gemini-imagen'?' selected':'')+'>Google Imagen 3 / Imagen 4 (Facturation Gemini requise)</option>' +
-            '<option value="openai-image"'+(cfg.mediaImageProvider==='openai-image'?' selected':'')+'>OpenAI GPT-Image (Clé OpenAI requise)</option>' +
-            '<option value="huggingface-flux"'+(cfg.mediaImageProvider==='huggingface-flux'?' selected':'')+'>Hugging Face FLUX.1 (Clé gratuite hf_...)</option>' +
+            '<option value="pollinations-turbo"'+(cfg.mediaImageProvider==='pollinations-turbo'?' selected':'')+'>Pollinations Turbo (Gratuit · rapide)</option>' +
+            '<option value="pollinations-zimage"'+(cfg.mediaImageProvider==='pollinations-zimage'?' selected':'')+'>Pollinations Z-Image (Gratuit)</option>' +
+            '<option value="ai-horde"'+(cfg.mediaImageProvider==='ai-horde'?' selected':'')+'>AI Horde / Stable Diffusion (Gratuit sans clé)</option>' +
+            '<option value="gemini-imagen"'+(cfg.mediaImageProvider==='gemini-imagen'?' selected':'')+'>Google Imagen 4 / Gemini Image (Clé Gemini)</option>' +
+            '<option value="openai-image"'+(cfg.mediaImageProvider==='openai-image'?' selected':'')+'>OpenAI GPT-Image-1 (Clé OpenAI requise)</option>' +
+            '<option value="huggingface-flux"'+(cfg.mediaImageProvider==='huggingface-flux'?' selected':'')+'>Hugging Face FLUX.1 (Token hf_...)</option>' +
           '</select>' +
         '</div>' +
-        '<div class="form-field" id="apiKeyFieldHf" style="margin-bottom:0;'+(cfg.mediaImageProvider==='huggingface-flux'?'':'display:none')+'">' +
-          '<label class="form-label">Token Hugging Face</label>' +
+      '</div>' +
+
+      /* === 2. GÉNÉRATION AUDIO === */
+      '<div style="background:var(--surface2);border:1px solid var(--border);border-radius:12px;padding:14px;margin:10px 0;">' +
+        '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">' +
+          '<div style="font-size:0.72em;font-weight:700;color:#67e8f9;letter-spacing:0.06em;text-transform:uppercase;">🎵 Génération Audio</div>' +
+          '<label class="eva-switch"><input type="checkbox" id="sMediaAudioEnabled" '+(_audGenOn?'checked':'')+'><span class="eva-switch-track"></span></label>' +
+        '</div>' +
+        '<div style="font-size:0.7em;color:var(--text-muted);margin-bottom:10px;line-height:1.45;">Génération de clips vocaux, bruitages ou ambiances audio dans le chat.</div>' +
+        '<div class="form-field" style="margin-bottom:0;"><label class="form-label">Modèle de génération audio</label>' +
+          '<select class="form-select" id="sMediaAudioProvider">' +
+            '<option value="pollinations-audio"'+((cfg.mediaAudioProvider||'pollinations-audio')==='pollinations-audio'?' selected':'')+'>Pollinations OpenAI Audio (Gratuit sans clé)</option>' +
+            '<option value="gemini-audio"'+(cfg.mediaAudioProvider==='gemini-audio'?' selected':'')+'>Google Gemini 2.5 Audio (Clé Gemini)</option>' +
+            '<option value="openai-audio"'+(cfg.mediaAudioProvider==='openai-audio'?' selected':'')+'>OpenAI TTS-1 HD (Clé OpenAI)</option>' +
+            '<option value="elevenlabs-audio"'+(cfg.mediaAudioProvider==='elevenlabs-audio'?' selected':'')+'>ElevenLabs Sound Effects (Clé ElevenLabs)</option>' +
+          '</select>' +
+        '</div>' +
+      '</div>' +
+
+      /* === 3. GÉNÉRATION VIDÉO === */
+      '<div style="background:var(--surface2);border:1px solid var(--border);border-radius:12px;padding:14px;margin:10px 0 14px;">' +
+        '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">' +
+          '<div style="font-size:0.72em;font-weight:700;color:#c4b5fd;letter-spacing:0.06em;text-transform:uppercase;">🎬 Génération Vidéo</div>' +
+          '<label class="eva-switch"><input type="checkbox" id="sMediaVideoEnabled" '+(_vidGenOn?'checked':'')+'><span class="eva-switch-track"></span></label>' +
+        '</div>' +
+        '<div style="font-size:0.7em;color:var(--text-muted);margin-bottom:10px;line-height:1.45;">Désactivée par défaut. Utilise les modèles vidéo dédiés ci-dessous lorsque activée.</div>' +
+        '<div class="form-field" style="margin-bottom:8px;"><label class="form-label">Modèle de génération vidéo</label>' +
+          '<select class="form-select" id="sMediaVideoProvider" onchange="if(window._syncMediaKeyFields)window._syncMediaKeyFields();">' +
+            '<option value="pollinations-seedance"'+((cfg.mediaVideoProvider||'pollinations-seedance')==='pollinations-seedance'?' selected':'')+'>Seedance (Pollinations · Génération vidéo)</option>' +
+            '<option value="pollinations-veo"'+(cfg.mediaVideoProvider==='pollinations-veo'?' selected':'')+'>Google Veo via Pollinations</option>' +
+            '<option value="gemini-veo"'+(cfg.mediaVideoProvider==='gemini-veo'?' selected':'')+'>Google Veo 2 (Clé Gemini facturée)</option>' +
+            '<option value="openai-sora"'+(cfg.mediaVideoProvider==='openai-sora'?' selected':'')+'>OpenAI Sora 2 (Clé OpenAI)</option>' +
+            '<option value="huggingface-wan"'+(cfg.mediaVideoProvider==='huggingface-wan'?' selected':'')+'>Wan 2.1 T2V 14B (Token Hugging Face hf_...)</option>' +
+          '</select>' +
+        '</div>' +
+        '<div class="form-field" id="apiKeyFieldHf" style="margin-bottom:0;'+(cfg.mediaImageProvider==='huggingface-flux'||cfg.mediaVideoProvider==='huggingface-wan'?'':'display:none')+'">' +
+          '<label class="form-label">Token Hugging Face (Image Flux / Vidéo Wan)</label>' +
           '<input type="password" class="form-input" id="sApiKeyHf" placeholder="hf_..." value="'+esc(cfg.hfApiKey||'')+'">' +
         '</div>' +
       '</div>' +
 
-      /* Contexte */
-      '<div class="form-field"><label class="form-label">Contexte mémorisé (messages)</label>' +
-        '<div style="display:flex;align-items:center;gap:10px"><input type="range" min="4" max="40" step="2" id="sContextLen" value="'+(cfg.contextLength||10)+'" style="flex:1;accent-color:var(--cyan)">' +
-        '<span id="sContextLenVal" style="font-size:0.75em;color:var(--cyan);min-width:30px">'+(cfg.contextLength||10)+'</span>' +
-        '</div>' +
-      '</div>' +
       '</div>' + /* fin settings-section */
       '<div style="display:flex;gap:8px"><button class="btn btn-primary" id="applyAIBtn" onclick="saveAISettings()">Appliquer</button></div>';
 
     setTimeout(function() {
-      var sl = document.getElementById('sContextLen');
-      var sv = document.getElementById('sContextLenVal');
-      if (sl && sv) sl.addEventListener('input', function(){ sv.textContent = this.value; });
+      window._syncMediaKeyFields = function() {
+        var imgSel = document.getElementById('sMediaImageProvider');
+        var vidSel = document.getElementById('sMediaVideoProvider');
+        var hf = document.getElementById('apiKeyFieldHf');
+        if (hf) {
+          var showHf = (imgSel && imgSel.value === 'huggingface-flux') || (vidSel && vidSel.value === 'huggingface-wan');
+          hf.style.display = showHf ? '' : 'none';
+        }
+      };
 
       window._selectAIProv = function(v) {
         /* Mettre à jour le hidden input */
@@ -443,15 +488,25 @@ function renderSettings(section) {
     }
   } else if (section === 'voice') {
     var curTTSProv = cfg.voiceProvider || 'edge-neural';
-    if (curTTSProv === 'piper') curTTSProv = 'eva-custom';
-    var provLabels = {'edge-neural':'Edge Neural','pollinations-audio':'Pollinations Audio','eva-custom':'EVA Voice Personnalisée',native:'Navigateur (Web Speech)',eva:'Kokoro Neural',elevenlabs:'ElevenLabs',openai:'OpenAI TTS'};
-    var curProvLabel = provLabels[curTTSProv] || curTTSProv;
+    if (curTTSProv === 'piper' || curTTSProv === 'eva-custom' || curTTSProv === 'piper-vits') curTTSProv = 'edge-neural';
+    var _ttsBrandIcon = function(k) {
+      var ic = {
+        'edge-neural': '<svg viewBox="0 0 24 24" width="26" height="26"><defs><linearGradient id="gEdge" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#38bdf8"/><stop offset="100%" stop-color="#10b981"/></linearGradient></defs><path fill="url(#gEdge)" d="M21 12.2A9 9 0 1 1 5.6 5.9C7.8 3.8 11.4 3.4 14.3 4.8c2.6 1.2 4.1 3.7 3.7 5.7-.3 1.4-1.7 2.1-3.2 1.8-1.4-.3-2.2-1.3-2.1-2.5-.9-.4-2.1-.2-3 .5a4.5 4.5 0 0 0 2.5 8.1c2.8.1 5.6-1.1 7.3-3.4.9-1.1 1.4-2.1 1.5-2.8Z"/></svg>',
+        'pollinations-audio': '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="#06b6d4" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="2.5" fill="#06b6d4"/><path d="M12 3v4M12 17v4M3 12h4M17 12h4M5.6 5.6l2.8 2.8M15.6 15.6l2.8 2.8M18.4 5.6l-2.8 2.8M8.4 15.6l-2.8 2.8"/></svg>',
+        'gemini-tts': '<svg viewBox="0 0 24 24" width="26" height="26"><defs><linearGradient id="gGemT" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#38bdf8"/><stop offset="55%" stop-color="#6366f1"/><stop offset="100%" stop-color="#ec4899"/></linearGradient></defs><path fill="url(#gGemT)" d="M12 2C12.7 7.3 16.7 11.3 22 12C16.7 12.7 12.7 16.7 12 22C11.3 16.7 7.3 12.7 2 12C7.3 11.3 11.3 7.3 12 2Z"/></svg>',
+        elevenlabs: '<svg viewBox="0 0 24 24" width="26" height="26" fill="#e2e8f0"><rect x="7" y="4" width="3.4" height="16" rx="1.2"/><rect x="13.6" y="4" width="3.4" height="16" rx="1.2"/></svg>',
+        openai: '<svg viewBox="0 0 24 24" width="26" height="26" fill="#e2e8f0"><path d="M22.28 9.82a5.98 5.98 0 0 0-.52-4.91 6.05 6.05 0 0 0-6.51-2.9A6.07 6.07 0 0 0 10.68 0a6.05 6.05 0 0 0-5.77 4.18 5.99 5.99 0 0 0-4 2.9 6.06 6.06 0 0 0 .75 7.1 5.98 5.98 0 0 0 .51 4.91 6.05 6.05 0 0 0 6.52 2.9A5.99 5.99 0 0 0 13.21 24a6.06 6.06 0 0 0 5.77-4.18 5.99 5.99 0 0 0 4-2.9 6.06 6.06 0 0 0-.7-7.1Z"/></svg>',
+        eva: '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="#c084fc" stroke-width="1.9" stroke-linecap="round"><path d="M4 12v-1a8 8 0 0 1 16 0v1"/><rect x="3" y="12" width="3.5" height="6.5" rx="1.5" fill="rgba(192,132,252,0.18)"/><rect x="17.5" y="12" width="3.5" height="6.5" rx="1.5" fill="rgba(192,132,252,0.18)"/><path d="M9.5 14v2M12 12.5v5M14.5 14v2"/></svg>',
+        'native': '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="#94a3b8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" fill="rgba(148,163,184,0.15)"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.8 5.8a9 9 0 0 1 0 12.4"/></svg>'
+      };
+      return ic[k] || '';
+    };
     function ttsCardSt(key) {
       var a = key === curTTSProv;
-      return 'cursor:pointer;border-radius:14px;padding:16px 12px;border:2px solid '+(a?'var(--cyan)':'rgba(255,255,255,0.08)')+';background:'+(a?'rgba(0,220,220,0.07)':'rgba(255,255,255,0.02)')+';transition:all 0.2s;text-align:center;position:relative;';
+      return 'cursor:pointer;border-radius:14px;padding:15px 12px;border:2px solid '+(a?'var(--cyan)':'rgba(255,255,255,0.08)')+';background:'+(a?'rgba(0,220,220,0.07)':'rgba(255,255,255,0.02)')+';transition:all 0.2s;text-align:center;position:relative;';
     }
     function ttsTag(color, lbl) {
-      return '<span style="font-size:0.53em;font-weight:700;letter-spacing:0.06em;background:'+color+';color:#000;border-radius:4px;padding:2px 5px;position:absolute;top:8px;right:8px;">'+lbl+'</span>';
+      return '<span style="font-size:0.53em;font-weight:700;letter-spacing:0.06em;background:'+color+';color:#000;border-radius:4px;padding:2px 6px;position:absolute;top:8px;right:8px;">'+lbl+'</span>';
     }
     function ttsDualTag(c1, l1, c2, l2) {
       return '<div style="position:absolute;top:6px;right:6px;display:flex;flex-direction:column;gap:2px;align-items:flex-end;">' +
@@ -465,94 +520,91 @@ function renderSettings(section) {
 
     c.innerHTML =
       '<div class="settings-section">' +
-      '<div class="settings-section-title">Voix & Audio</div>' +
+      '<div class="settings-section-title">🗣️ Voix &amp; Audio</div>' +
+      '<div style="font-size:0.73em;color:var(--text-muted);margin:-4px 0 12px;line-height:1.5;">Choisissez le moteur vocal d\'E.V.A : voix humaines naturelles en ligne ou synthèse hors-ligne/système.</div>' +
 
       /* Toggles */
       '<div class="settings-row" style="padding:10px 0;border-bottom:1px solid var(--border)">' +
-        '<div><div class="settings-row-label">Synthèse vocale</div><div class="settings-row-sub">EVA vous répond à voix haute</div></div>' +
+        '<div><div class="settings-row-label">🔊 Synthèse vocale</div><div class="settings-row-sub">E.V.A vous répond à voix haute dans le chat et en Jarvis</div></div>' +
         '<label class="eva-switch"><input type="checkbox" id="sTTS"'+(S.ttsOn?' checked':'')+'><span class="eva-switch-track"></span></label>' +
       '</div>' +
       '<div class="settings-row" style="padding:10px 0;border-bottom:1px solid var(--border)">' +
-        '<div><div class="settings-row-label">Wake Word</div><div class="settings-row-sub">Activation par "Hey Eva"</div></div>' +
+        '<div><div class="settings-row-label">🎙️ Mot d\'activation (« Hey Eva »)</div><div class="settings-row-sub">Démarre l\'écoute vocale automatiquement à la voix</div></div>' +
         '<label class="eva-switch"><input type="checkbox" id="sWakeWord"'+(S.wakeWordOn?' checked':'')+'><span class="eva-switch-track"></span></label>' +
       '</div>' +
 
       /* Vitesse */
-      '<div class="form-field"><label class="form-label">Vitesse de parole</label>' +
+      '<div class="form-field" style="margin-top:12px;"><label class="form-label">⏱️ Vitesse de parole</label>' +
         '<div style="display:flex;align-items:center;gap:10px">' +
           '<input type="range" min="0.5" max="2" step="0.1" id="sSpeechRate" value="'+(cfg.speechRate||1.0)+'" style="flex:1;accent-color:var(--cyan)">' +
-          '<span id="sSpeechRateVal" style="font-size:0.78em;color:var(--cyan);min-width:30px">'+(cfg.speechRate||1.0)+'x</span>' +
+          '<span id="sSpeechRateVal" style="font-size:0.78em;color:var(--cyan);min-width:34px;font-weight:700;">'+(cfg.speechRate||1.0)+'x</span>' +
         '</div>' +
       '</div>' +
 
-      /* Hidden select pour saveVoiceSettings() */
       '<input type="hidden" id="sTTSProvider" value="'+curTTSProv+'">' +
 
-      /* === SERVICE DE VOIX — RECOMMANDÉS === */
-      '<div style="font-size:0.65em;color:var(--text-muted);letter-spacing:0.1em;text-transform:uppercase;margin-bottom:10px;">⭐ Recommandés</div>' +
-      '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:12px;margin-bottom:16px;">' +
+      /* === VOIX HUMAINES NATURELLES (GRATUITES) === */
+      '<div style="font-size:0.65em;color:#38bdf8;letter-spacing:0.1em;text-transform:uppercase;margin:14px 0 8px;font-weight:700;">✨ Voix Humaines HD (Gratuites)</div>' +
+      '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:16px;">' +
 
-        /* Edge Neural — voix humaine féminine HD gratuite PC & Web */
         '<div id="ttscard-edge-neural" style="'+ttsCardSt('edge-neural')+'" onclick="window._selectTTS(\'edge-neural\')">' +
-          ttsChk('edge-neural') + ttsDualTag('#0ea5e9','HD','#10b981','GRATUIT') +
-          '<div style="font-weight:700;font-size:0.84em;margin-bottom:4px;margin-top:8px;">Edge Neural</div>' +
-          '<div style="font-size:0.67em;color:var(--text-muted);line-height:1.4;">Voix humaine FR HD<br>PC &amp; Web · Sans clé</div>' +
+          ttsChk('edge-neural') + ttsDualTag('#0ea5e9','HUMAINE HD','#10b981','GRATUIT') +
+          '<div style="margin:6px 0 6px;display:flex;align-items:center;justify-content:center;height:28px;">'+_ttsBrandIcon('edge-neural')+'</div>' +
+          '<div style="font-weight:700;font-size:0.84em;margin-bottom:4px;">Edge Neural</div>' +
+          '<div style="font-size:0.67em;color:var(--text-muted);line-height:1.4;">Voix Microsoft Denise / Éloïse<br>Humaine HD · PC &amp; Web · Sans clé</div>' +
         '</div>' +
 
-        /* Pollinations Audio — Voix HD gratuite sans clé */
         '<div id="ttscard-pollinations-audio" style="'+ttsCardSt('pollinations-audio')+'" onclick="window._selectTTS(\'pollinations-audio\')">' +
-          ttsChk('pollinations-audio') + ttsDualTag('#06b6d4','HD','#10b981','GRATUIT') +
-          '<div style="font-weight:700;font-size:0.84em;margin-bottom:4px;margin-top:8px;">Pollinations Audio</div>' +
-          '<div style="font-size:0.67em;color:var(--text-muted);line-height:1.4;">Voix OpenAI Nova/Sage<br>Cloud gratuit · Sans clé</div>' +
-        '</div>' +
-
-        /* Piper TTS — recommandé : voix neuronale française locale, sans clé */
-        '<div id="ttscard-piper" style="'+ttsCardSt('piper')+'" onclick="window._selectTTS(\'piper\')">' +
-          ttsChk('piper') + ttsDualTag('#a855f7','LOCAL','#06b6d4','GRATUIT') +
-          '<div style="font-weight:700;font-size:0.84em;margin-bottom:4px;margin-top:8px;">Piper TTS</div>' +
-          '<div style="font-size:0.67em;color:var(--text-muted);line-height:1.4;">Voix française Siwis<br>100% local · hors-ligne</div>' +
-        '</div>' +
-
-        /* EVA TTS Kokoro */
-        '<div id="ttscard-eva" style="'+ttsCardSt('eva')+'" onclick="window._selectTTS(\'eva\')">' +
-          ttsChk('eva') + ttsDualTag('#a855f7','LOCAL','#4ade80','GRATUIT') +
-          '<div style="font-weight:700;font-size:0.84em;margin-bottom:4px;margin-top:8px;">Kokoro Neural</div>' +
-          '<div style="font-size:0.67em;color:var(--text-muted);line-height:1.4;">Kokoro 82M FR (~80 Mo)<br>Repli automatique</div>' +
+          ttsChk('pollinations-audio') + ttsDualTag('#06b6d4','HUMAINE HD','#10b981','SANS CLÉ') +
+          '<div style="margin:6px 0 6px;display:flex;align-items:center;justify-content:center;height:28px;">'+_ttsBrandIcon('pollinations-audio')+'</div>' +
+          '<div style="font-weight:700;font-size:0.84em;margin-bottom:4px;">Pollinations Audio</div>' +
+          '<div style="font-size:0.67em;color:var(--text-muted);line-height:1.4;">Voix Nova / Shimmer / Coral<br>Cloud fluide · Sans clé</div>' +
         '</div>' +
       '</div>' +
 
-      /* === AUTRES SERVICES === */
-      '<div style="font-size:0.65em;color:var(--text-muted);letter-spacing:0.1em;text-transform:uppercase;margin-bottom:10px;">Autres services</div>' +
-      '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:10px;margin-bottom:16px;">' +
+      /* === VOIX STUDIO API === */
+      '<div style="font-size:0.65em;color:var(--text-muted);letter-spacing:0.1em;text-transform:uppercase;margin-bottom:8px;font-weight:700;">💎 Voix Studio &amp; API</div>' +
+      '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:16px;">' +
 
-        /* Google Gemini Voice (TTS) */
         '<div id="ttscard-gemini-tts" style="'+ttsCardSt('gemini-tts')+'" onclick="window._selectTTS(\'gemini-tts\')">' +
-          ttsChk('gemini-tts') + ttsDualTag('#38bdf8','GEMINI','#a78bfa','API CLÉ') +
-          '<div style="font-weight:700;font-size:0.82em;margin-bottom:3px;margin-top:8px;">Google Gemini</div>' +
-          '<div style="font-size:0.65em;color:var(--text-muted);">Voix HD Gemini 2.5<br>Clé Gemini réutilisée</div>' +
+          ttsChk('gemini-tts') + ttsDualTag('#38bdf8','STUDIO','#a78bfa','CLÉ GEMINI') +
+          '<div style="margin:6px 0 5px;display:flex;align-items:center;justify-content:center;height:26px;">'+_ttsBrandIcon('gemini-tts')+'</div>' +
+          '<div style="font-weight:700;font-size:0.82em;margin-bottom:3px;">Google Gemini</div>' +
+          '<div style="font-size:0.65em;color:var(--text-muted);">Voix 2.5 Flash HD<br>Réutilise votre clé IA</div>' +
         '</div>' +
 
-        /* ElevenLabs */
         '<div id="ttscard-elevenlabs" style="'+ttsCardSt('elevenlabs')+'" onclick="window._selectTTS(\'elevenlabs\')">' +
-          ttsChk('elevenlabs') + ttsTag('#10b981','PAYANT') +
-          '<div style="font-weight:700;font-size:0.82em;margin-bottom:3px;margin-top:8px;">ElevenLabs</div>' +
-          '<div style="font-size:0.65em;color:var(--text-muted);">Voix ultra-réaliste<br>Clé API requise</div>' +
+          ttsChk('elevenlabs') + ttsTag('#10b981','CLÉ API') +
+          '<div style="margin:6px 0 5px;display:flex;align-items:center;justify-content:center;height:26px;">'+_ttsBrandIcon('elevenlabs')+'</div>' +
+          '<div style="font-weight:700;font-size:0.82em;margin-bottom:3px;">ElevenLabs</div>' +
+          '<div style="font-size:0.65em;color:var(--text-muted);">Réalisme studio maximal<br>Clé API requise</div>' +
         '</div>' +
 
-        /* OpenAI TTS */
         '<div id="ttscard-openai" style="'+ttsCardSt('openai')+'" onclick="window._selectTTS(\'openai\')">' +
-          ttsChk('openai') + ttsTag('#10b981','PAYANT') +
-          '<div style="font-weight:700;font-size:0.82em;margin-bottom:3px;margin-top:8px;">OpenAI TTS</div>' +
-          '<div style="font-size:0.65em;color:var(--text-muted);">Voix GPT HD<br>Clé API requise</div>' +
+          ttsChk('openai') + ttsTag('#10b981','CLÉ API') +
+          '<div style="margin:6px 0 5px;display:flex;align-items:center;justify-content:center;height:26px;">'+_ttsBrandIcon('openai')+'</div>' +
+          '<div style="font-weight:700;font-size:0.82em;margin-bottom:3px;">OpenAI TTS</div>' +
+          '<div style="font-size:0.65em;color:var(--text-muted);">Modèle TTS-1 HD<br>Clé OpenAI requise</div>' +
+        '</div>' +
+      '</div>' +
+
+      /* === HORS-LIGNE & SYSTÈME === */
+      '<div style="font-size:0.65em;color:var(--text-muted);letter-spacing:0.1em;text-transform:uppercase;margin-bottom:8px;font-weight:700;">🔌 Hors-ligne &amp; Système</div>' +
+      '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:16px;">' +
+
+        '<div id="ttscard-eva" style="'+ttsCardSt('eva')+'" onclick="window._selectTTS(\'eva\')">' +
+          ttsChk('eva') + ttsDualTag('#a855f7','NEURAL LOCAL','#4ade80','GRATUIT') +
+          '<div style="margin:6px 0 5px;display:flex;align-items:center;justify-content:center;height:26px;">'+_ttsBrandIcon('eva')+'</div>' +
+          '<div style="font-weight:700;font-size:0.82em;margin-bottom:3px;">Kokoro 82M (Local)</div>' +
+          '<div style="font-size:0.65em;color:var(--text-muted);">Voix neuronale ONNX FR<br>~80 Mo au 1er usage</div>' +
         '</div>' +
 
-        /* Navigateur */
         '<div id="ttscard-native" style="'+ttsCardSt('native')+'" onclick="window._selectTTS(\'native\')">' +
-          ttsChk('native') + ttsTag('#64748b','SYSTÈME') +
-          '<div style="font-weight:700;font-size:0.82em;margin-bottom:3px;margin-top:8px;">Navigateur / OS</div>' +
-          '<div style="font-size:0.65em;color:var(--text-muted);">Synthèse système<br>Aucune configuration</div>' +
+          ttsChk('native') + ttsTag('#64748b','ROBOTIQUE / OS') +
+          '<div style="margin:6px 0 5px;display:flex;align-items:center;justify-content:center;height:26px;">'+_ttsBrandIcon('native')+'</div>' +
+          '<div style="font-weight:700;font-size:0.82em;margin-bottom:3px;">Navigateur / Système</div>' +
+          '<div style="font-size:0.65em;color:var(--text-muted);">Voix intégrée Chrome/Edge/OS<br>Sélecteur de voix inclus</div>' +
         '</div>' +
-
       '</div>' +
 
       /* Options dynamiques du provider sélectionné */
@@ -560,7 +612,7 @@ function renderSettings(section) {
       '</div>' +
       '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
         '<button class="btn btn-secondary" onclick="testVoice()">🔊 Tester la voix</button>' +
-        '<button class="btn btn-primary" onclick="saveVoiceSettings()">Sauvegarder</button>' +
+        '<button class="btn btn-primary" onclick="saveVoiceSettings()">💾 Sauvegarder</button>' +
       '</div>';
 
     setTimeout(function() {
@@ -570,10 +622,9 @@ function renderSettings(section) {
 
       window._selectTTS = function(v) {
         var hi = document.getElementById('sTTSProvider'); if(hi) hi.value = v;
-        /* Application immédiate sans clic Sauvegarder */
         if (S.config) S.config.voiceProvider = v;
         saveCfg();
-        ['edge-neural','pollinations-audio','gemini-tts','native','eva','elevenlabs','openai','piper','eva-custom'].forEach(function(k) {
+        ['edge-neural','pollinations-audio','gemini-tts','native','eva','elevenlabs','openai'].forEach(function(k) {
           var card = document.getElementById('ttscard-'+k);
           if (!card) return;
           var active = k === v;
@@ -604,23 +655,36 @@ function renderSettings(section) {
         (function(){
           var qMod = window.EVAProviders && window.EVAProviders.EVAQuotas;
           var qs = qMod ? qMod.getAll() : [];
-          var uLim = qMod ? (qMod.getUserLimit ? qMod.getUserLimit() : (cfg.dailyQuotaLimit || 0)) : (cfg.dailyQuotaLimit || 0);
-          var activeRows = qs.filter(function(q){ return q.used > 0; });
+          var lims = qMod && qMod.getLimits ? qMod.getLimits(cfg) : {
+            daily: Number(cfg.dailyQuotaLimit) || 0,
+            hourly: Number(cfg.hourlyQuotaLimit) || 0,
+            minute: Number(cfg.minuteQuotaLimit) || 0
+          };
+          var activeRows = qs.filter(function(q){ return q.used > 0 || q.key === (cfg.aiProvider || 'gemini'); });
           var rowsHtml = activeRows.length ? activeRows.slice(0, 6).map(function(q){
-            var maxLbl = Number.isFinite(q.daily) ? (q.used + ' / ' + q.daily) : (q.used + ' req. aujourd\'hui');
+            var maxLbl = Number.isFinite(q.daily) ? (q.usedDay + ' / ' + q.daily + ' (24h)') : (q.usedDay + ' req (24h)');
+            var subWin = q.usedHour + ' req/1h · ' + q.usedMinute + ' req/1min';
             var barColor = Number.isFinite(q.daily) && q.pct >= 85 ? '#ef4444' : 'linear-gradient(90deg,#00d4ff,#8b5cf6)';
             var wPct = Number.isFinite(q.daily) ? q.pct : Math.min(100, q.used * 4);
-            return '<div style="margin-bottom:8px;">' +
-              '<div style="display:flex;justify-content:space-between;font-size:0.74em;margin-bottom:3px;"><span>'+esc(q.label)+'</span><span style="color:var(--text-muted)">'+maxLbl+'</span></div>' +
+            return '<div style="margin-bottom:9px;">' +
+              '<div style="display:flex;justify-content:space-between;font-size:0.74em;margin-bottom:3px;gap:8px;"><span>'+esc(q.label)+'</span><span style="color:var(--text-muted)">'+maxLbl+' · '+subWin+'</span></div>' +
               '<div style="height:5px;background:rgba(255,255,255,0.06);border-radius:999px;overflow:hidden;"><div style="height:100%;width:'+wPct+'%;background:'+barColor+';border-radius:999px;"></div></div>' +
             '</div>';
           }).join('') : '<div style="font-size:0.74em;color:var(--text-muted);margin-bottom:8px;">Aucune requête cloud enregistrée aujourd\'hui · Aucun blocage imposé.</div>';
           return rowsHtml +
-            '<div class="settings-row" style="padding:8px 0;border-top:1px solid var(--border);margin-top:6px;">' +
-              '<div><div class="settings-row-label">Plafond journalier personnel</div><div class="settings-row-sub">0 = illimité (aucune limite artificielle imposée)</div></div>' +
-              '<input type="number" id="sDailyQuotaLimit" min="0" max="5000" step="10" value="'+uLim+'" class="form-input" style="width:86px;padding:4px 8px;font-size:0.76em;">' +
+            '<div style="border-top:1px solid var(--border);margin-top:8px;padding-top:10px;font-size:0.68em;text-transform:uppercase;letter-spacing:0.08em;color:var(--cyan);font-weight:700;">Plafonds personnels (0 = illimité)</div>' +
+            '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:8px 0 10px;">' +
+              '<div><label class="form-label" style="font-size:0.69em;">Plafond 24 heures</label><input type="number" id="sDailyQuotaLimit" min="0" max="50000" step="1" value="'+lims.daily+'" class="form-input" style="padding:6px 10px;font-size:0.78em;"></div>' +
+              '<div><label class="form-label" style="font-size:0.69em;">Plafond / heure (1h)</label><input type="number" id="sHourlyQuotaLimit" min="0" max="10000" step="1" value="'+lims.hourly+'" class="form-input" style="padding:6px 10px;font-size:0.78em;"></div>' +
+              '<div><label class="form-label" style="font-size:0.69em;">Plafond / minute (1 min)</label><input type="number" id="sMinuteQuotaLimit" min="0" max="500" step="1" value="'+lims.minute+'" class="form-input" style="padding:6px 10px;font-size:0.78em;"></div>' +
             '</div>';
         })() +
+        '<div class="form-field" style="padding:8px 0;border-top:1px solid var(--border);margin-bottom:6px;">' +
+          '<label class="form-label">Contexte mémorisé (messages dans la fenêtre IA)</label>' +
+          '<div style="display:flex;align-items:center;gap:10px"><input type="range" min="4" max="40" step="2" id="sContextLen" value="'+(cfg.contextLength||10)+'" oninput="var sv=document.getElementById(\'sContextLenVal\');if(sv)sv.textContent=this.value;" style="flex:1;accent-color:var(--cyan)">' +
+          '<span id="sContextLenVal" style="font-size:0.76em;color:var(--cyan);min-width:30px;font-weight:700;">'+(cfg.contextLength||10)+'</span></div>' +
+          '<div style="font-size:0.66em;color:var(--text-muted);margin-top:2px;">Plus la fenêtre est grande, plus E.V.A consomme de tokens par message.</div>' +
+        '</div>' +
         '<div class="settings-row" style="padding:8px 0;border-top:1px solid var(--border);">' +
           '<div><div class="settings-row-label">Délai anti rate-limit</div><div class="settings-row-sub">Pause configurable entre requêtes cloud ('+(cfg.requestDelayMs||1500)+' ms)</div></div>' +
           '<div style="display:flex;align-items:center;gap:10px;"><input type="number" id="sRequestDelayMs" min="0" max="15000" step="250" value="'+(cfg.requestDelayMs||1500)+'" class="form-input" style="width:82px;padding:4px 8px;font-size:0.76em;"><label class="eva-switch"><input type="checkbox" id="sRequestDelayEnabled" '+(cfg.requestDelayEnabled!==false?'checked':'')+'><span class="eva-switch-track"></span></label></div>' +
@@ -632,7 +696,7 @@ function renderSettings(section) {
         '<div style="display:flex;justify-content:flex-end;margin-top:10px;"><button type="button" class="btn btn-primary" onclick="saveUsageRegulationSettings()">Appliquer la régulation</button></div>' +
         '</div>' +
       '</div>' +
-      '<div id="usageCloudStatsBody"><div class="settings-section" style="text-align:center;padding:24px;"><div class="loader" style="margin:0 auto;"></div><div style="margin-top:10px;font-size:0.78em;color:var(--text-muted);">Chargement des statistiques CloudWorks...</div></div></div>';
+      '<div id="usageCloudStatsBody"><div class="settings-section" style="text-align:center;padding:24px;"><div class="loader" style="margin:0 auto;"></div><div style="margin-top:10px;font-size:0.78em;color:var(--text-muted);">Chargement des statistiques...</div></div></div>';
     c.innerHTML = _regHtml;
 
     // Provider actuel + résolution stricte du modèle associé à ce provider
@@ -676,7 +740,7 @@ function renderSettings(section) {
     var _statsTarget = document.getElementById('usageCloudStatsBody');
     // Fetch from Firestore
     if (!S.user || typeof db === 'undefined') {
-      if (_statsTarget) _statsTarget.innerHTML = '<div class="settings-section" style="text-align:center;color:var(--text-muted);font-size:0.8em;">Connectez-vous pour synchroniser vos statistiques CloudWorks.</div>';
+      if (_statsTarget) _statsTarget.innerHTML = '<div class="settings-section" style="text-align:center;color:var(--text-muted);font-size:0.8em;">Connectez-vous pour synchroniser vos statistiques.</div>';
       return;
     }
 
@@ -702,7 +766,7 @@ function renderSettings(section) {
 
       var html = 
         '<div class="settings-section">' +
-        '<div class="settings-section-title">Statistiques CloudWorks</div>' +
+        '<div class="settings-section-title">Statistiques</div>' +
         
         '<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:16px;">' +
           _statCard('💬', _msgCount || '0', 'Messages', 'var(--cyan)') +
@@ -890,8 +954,15 @@ function renderSettings(section) {
     });
 
 } else if (section === 'brain') {
-    var _bNodes = (S.evaMemory && Array.isArray(S.evaMemory.nodes)) ? S.evaMemory.nodes : [];
-    var _bLinks = (S.evaMemory && Array.isArray(S.evaMemory.links)) ? S.evaMemory.links : [];
+    var _rawBNodes = (S.evaMemory && S.evaMemory.nodes) ? S.evaMemory.nodes : [];
+    var _rawBLinks = (S.evaMemory && S.evaMemory.links) ? S.evaMemory.links : [];
+    var _bNodes = Array.isArray(_rawBNodes) ? _rawBNodes : Object.values(_rawBNodes || {});
+    var _bLinks = Array.isArray(_rawBLinks) ? _rawBLinks : Object.values(_rawBLinks || {});
+    var _bDiag = window._evaBrainDiagnostics || {};
+    var _diagNoteHtml = '';
+    if (Array.isArray(_bDiag.permissionDeniedPaths) && _bDiag.permissionDeniedPaths.length) {
+      _diagNoteHtml += '<div style="background:rgba(245,158,11,0.1);border:1px solid rgba(245,158,11,0.35);color:#fcd34d;padding:9px 11px;border-radius:10px;margin:8px 0;font-size:0.72em;line-height:1.45;">⚠️ Firebase a refusé la lecture de <code>' + esc(_bDiag.permissionDeniedPaths.join(', ')) + '</code> (règles Firestore non déployées pour <code>brain</code>). Utilisez le bouton ci-dessous ou publiez <code>firestore.rules</code>.</div>';
+    }
     var _bListHtml = _bNodes.length
       ? '<div id="brainEntityQuickList" style="display:flex;flex-direction:column;gap:6px;max-height:190px;overflow-y:auto;margin-top:10px;padding-right:2px;">' +
         _bNodes.map(function(nd) {
@@ -922,8 +993,15 @@ function renderSettings(section) {
         '</div>' +
       '</div>' +
       '<div style="font-size:0.73em;color:var(--text-muted);margin-bottom:12px;line-height:1.5">Votre mémoire personnelle : E.V.A y retient vos proches, goûts et projets importants. Touchez un nœud pour voir ou modifier.</div>' +
+      _diagNoteHtml +
       '<div id="brainMapContainer" style="width:100%;height:250px;background:radial-gradient(circle at 50% 45%,rgba(22,27,42,0.95),rgba(11,13,20,0.98));border:1px solid rgba(56,189,248,0.25);border-radius:14px;position:relative;overflow:hidden;margin-bottom:14px;box-shadow:inset 0 0 24px rgba(0,0,0,0.55);">' +
       '<canvas id="brainCanvas" style="position:absolute;top:0;left:0;width:100%;height:100%;"></canvas>' +
+      '</div>' +
+      '<div style="margin-bottom:12px;">' +
+        '<button type="button" class="btn btn-primary" id="brainRecoverBtn" onclick="window._runBrainRecoveryUI()" style="width:100%;display:flex;align-items:center;justify-content:center;gap:8px;">🔄 Récupérer / Reconstruire ma mémoire depuis Firestore &amp; Conversations</button>' +
+        '<div id="brainRecoverStatus" style="font-size:0.7em;color:var(--text-muted);margin-top:5px;">' +
+          (_bDiag.foundSources && _bDiag.foundSources.length ? ('Sources détectées : ' + esc(_bDiag.foundSources.join(' · '))) : 'Vérifie Firestore (evaMemory, brain, bio) et reconstruit les souvenirs perdus depuis vos conversations.') +
+        '</div>' +
       '</div>' +
       '<div class="settings-row">' +
         '<div><div class="settings-row-label">Apprentissage adaptatif</div>' +
@@ -971,6 +1049,24 @@ function renderSettings(section) {
         S.evaMemory.links = (S.evaMemory.links || []).filter(function(l) { return l.source !== nid && l.target !== nid; });
         S.evaMemory.lastUpdated = new Date().toISOString();
         if (S.user && typeof db !== 'undefined') db.collection('users').doc(S.user.uid).set({ evaMemory: S.evaMemory }, { merge: true });
+        renderSettings('brain');
+      };
+      window._runBrainRecoveryUI = async function() {
+        var btn = document.getElementById('brainRecoverBtn');
+        var st = document.getElementById('brainRecoverStatus');
+        if (btn) { btn.disabled = true; btn.textContent = '⏳ Analyse Firestore & reconstruction en cours...'; }
+        if (st) st.textContent = 'Scan des collections brain/memory et des conversations passées...';
+        try {
+          if (typeof window.recoverEvaMemoryFromHistory !== 'function') throw new Error('Module mémoire non chargé');
+          var res = await window.recoverEvaMemoryFromHistory({ scanConversations: true });
+          if (res && res.success) {
+            toast('Cerveau synchronisé : ' + res.totalNodes + ' nœuds, ' + res.totalLinks + ' liens (+' + res.addedNodes + ' récupérés)', 'success');
+          } else {
+            toast((res && res.error) || 'Récupération impossible', 'warning');
+          }
+        } catch (err) {
+          toast('Erreur récupération : ' + (err && err.message ? err.message : err), 'error');
+        }
         renderSettings('brain');
       };
       setTimeout(renderBrainMap, 100);
@@ -1023,126 +1119,133 @@ function renderSettings(section) {
       setTimeout(renderAccountDevices, 100);
   } else if (section === 'notifications') {
     var isPcApp = !!(window.eva && window.eva.app);
+    var ua = (typeof navigator !== 'undefined' && navigator.userAgent) ? navigator.userAgent : '';
+    var isMobileUa = /Android|iPhone|iPad|iPod|Mobile/i.test(ua);
+    var isIos = /iPhone|iPad|iPod/i.test(ua);
+    var isStandalonePwa = !!(window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || !!(window.navigator && window.navigator.standalone);
     var notifPerm = isPcApp ? 'granted' : (('Notification' in window) ? Notification.permission : 'unavailable');
-    var _svgCheck   = '<svg viewBox="0 0 24 24" width="13" height="13" style="display:inline-block;vertical-align:middle;margin-right:3px;stroke:#4ade80;fill:none;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round"><polyline points="20 6 9 17 4 12"/></svg>';
-    var _svgCross   = '<svg viewBox="0 0 24 24" width="13" height="13" style="display:inline-block;vertical-align:middle;margin-right:3px;stroke:#f87171;fill:none;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>';
-    var _svgClock   = '<svg viewBox="0 0 24 24" width="13" height="13" style="display:inline-block;vertical-align:middle;margin-right:3px;stroke:var(--text-muted);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>';
-    var _svgWarn    = '<svg viewBox="0 0 24 24" width="13" height="13" style="display:inline-block;vertical-align:middle;margin-right:3px;stroke:var(--text-dim);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>';
-    var permLabel = isPcApp ? (_svgCheck+'Natives (Windows)') : ({granted:_svgCheck+'Autorisées', denied:_svgCross+'Bloquées', default:_svgClock+'Non configurées', unavailable:_svgWarn+'Non supporté'}[notifPerm] || notifPerm);
-    var permColor = isPcApp ? 'var(--cyan)' : ({granted:'var(--cyan)', denied:'#ff4d6d', default:'var(--text-muted)', unavailable:'var(--text-dim)'}[notifPerm] || 'var(--text-muted)');
-    var hasFcmToken = !!_fcmToken;
-    /* Construire la liste unifiée : fcmDevices (objets) + orphelins dans fcmTokens */
+    var nPrefs = (typeof window.getNotifPrefs === 'function') ? window.getNotifPrefs() : {
+      enabled: true, alarms: true, reminders: true, calendar: true, cloudworks: true, updates: true, sound: true, dndEnabled: false, dndStart: '22:00', dndEnd: '08:00'
+    };
+
+    var envBadge = isPcApp
+      ? { label: 'Application PC Windows', color: '#38bdf8', bg: 'rgba(56,189,248,0.12)', desc: 'Notifications natives Windows 10/11 & barre des tâches (Systray).' }
+      : (isMobileUa
+        ? { label: isStandalonePwa ? 'Mobile (PWA installée)' : 'Navigateur Mobile', color: '#a855f7', bg: 'rgba(168,85,247,0.12)', desc: isIos && !isStandalonePwa ? 'Sur iOS Safari, ajoutez E.V.A à l\'écran d\'accueil pour recevoir les alertes push.' : 'Notifications Service Worker Web Push optimisées mobile.' }
+        : { label: 'Navigateur Web PC', color: '#10b981', bg: 'rgba(16,185,129,0.12)', desc: 'Alertes directes + Firebase Cloud Messaging (arrière-plan navigateur).' });
+
+    var permBadge = notifPerm === 'granted'
+      ? '<span style="color:#4ade80;font-weight:700;font-size:0.78em;">✓ Actives</span>'
+      : notifPerm === 'denied'
+        ? '<span style="color:#f87171;font-weight:700;font-size:0.78em;">✕ Bloquées</span>'
+        : notifPerm === 'unavailable'
+          ? '<span style="color:#fbbf24;font-weight:700;font-size:0.78em;">⚠ Indisponibles</span>'
+          : '<span style="color:#fbbf24;font-weight:700;font-size:0.78em;">⏳ Non configurées</span>';
+
+    var hasFcmToken = !!(typeof _fcmToken !== 'undefined' && _fcmToken);
     var _knownDevices = (S.profile && Array.isArray(S.profile.fcmDevices)) ? S.profile.fcmDevices.filter(function(d){ return d && d.token; }) : [];
     var _knownTokenSet = new Set(_knownDevices.map(function(d){ return d.token; }));
     var _legacyTokens = (S.profile && Array.isArray(S.profile.fcmTokens)) ? S.profile.fcmTokens.filter(function(t){ return t && !_knownTokenSet.has(t); }) : [];
-    var _allDevices = _knownDevices.concat(_legacyTokens.map(function(t){ return { token: t, name: 'Appareil inconnu', ip: '—', registeredAt: null, legacy: true }; }));
-    var fcmDeviceCount = _allDevices.length || (hasFcmToken ? 1 : 0);
-    var _svgActive = '<svg viewBox="0 0 24 24" width="12" height="12" style="display:inline-block;vertical-align:middle;margin-right:3px;stroke:#4ade80;fill:none;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round"><polyline points="20 6 9 17 4 12"/></svg>';
-    var _svgRefresh = '<svg viewBox="0 0 24 24" width="12" height="12" style="display:inline-block;vertical-align:middle;margin-right:3px;stroke:var(--text-muted);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>';
-    var fcmStatus = notifPerm === 'granted' && hasFcmToken
-      ? _svgActive + 'Push actif' + (fcmDeviceCount > 1 ? ' — ' + fcmDeviceCount + ' appareils' : '')
-      : notifPerm === 'granted' ? _svgRefresh + 'Navigateur seulement' : '—';
-    var fcmColor  = notifPerm === 'granted' && hasFcmToken ? 'var(--cyan)' : notifPerm === 'granted' ? 'var(--text-muted)' : 'var(--text-dim)';
+    var _allDevices = _knownDevices.concat(_legacyTokens.map(function(t){ return { token: t, name: 'Appareil enregistré', registeredAt: null, legacy: true }; }));
+
+    var notifLog = Array.isArray(window._evaNotifLog) ? window._evaNotifLog : [];
+    var logHtml = notifLog.length
+      ? notifLog.slice(0, 5).map(function(entry) {
+          var tStr = entry.at ? new Date(entry.at).toLocaleTimeString('fr-FR', { hour:'2-digit', minute:'2-digit', second:'2-digit' }) : '';
+          return '<div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px;padding:7px 0;border-bottom:1px solid rgba(255,255,255,0.06);font-size:0.73em;">' +
+            '<div style="min-width:0;flex:1;"><strong style="color:var(--text);">' + esc(entry.title) + '</strong><div style="color:var(--text-muted);margin-top:2px;">' + esc(entry.body) + '</div></div>' +
+            '<div style="text-align:right;flex-shrink:0;"><div style="color:' + (entry.delivered ? '#4ade80' : '#f87171') + ';font-size:0.88em;">' + esc(entry.channel) + '</div><div style="color:var(--text-dim);">' + tStr + '</div></div>' +
+          '</div>';
+        }).join('')
+      : '<div style="font-size:0.74em;color:var(--text-muted);padding:6px 0;">Aucune notification déclenchée durant cette session.</div>';
+
     c.innerHTML =
       '<div class="settings-section">' +
-      '<div class="settings-section-title">Notifications</div>' +
-      (isPcApp ?
-        '<div style="background:rgba(0,212,255,0.08);border:1px solid rgba(0,212,255,0.25);border-radius:10px;padding:12px 14px;margin-bottom:12px;font-size:0.75em;color:var(--text);line-height:1.5;">' +
-          '<div style="display:flex;align-items:center;gap:8px;margin-bottom:5px;font-weight:700;color:var(--cyan);">' +
-            '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>' +
-            'Notifications Windows natives' +
-          '</div>' +
-          'E.V.A est intégrée au <strong>Centre de notifications de Windows</strong>. Vos rappels, alarmes, événements et notifications de mises à jour s\'affichent nativement, même lorsqu\'E.V.A est en arrière-plan dans la barre des tâches.' +
-        '</div>' +
-        '<div class="settings-row">' +
-          '<div><div class="settings-row-label">Système de notifications</div><div class="settings-row-sub">Centre de notifications Windows 10 & 11</div></div>' +
-          '<div style="color:var(--cyan);font-size:0.82em;font-weight:600">' + _svgCheck + 'Natives actives</div>' +
-        '</div>' +
-        '<div class="settings-row">' +
-          '<div><div class="settings-row-label">Arrière-plan PC</div><div class="settings-row-sub">Actif dans la zone des icônes cachées (Systray)</div></div>' +
-          '<div style="color:var(--cyan);font-size:0.80em;font-weight:600">' + _svgCheck + 'Toujours actif</div>' +
-        '</div>' +
-        '<button class="btn btn-primary" onclick="testNotification()" style="margin-top:12px;width:100%;background:rgba(0,212,255,0.15);border-color:var(--cyan);display:flex;align-items:center;justify-content:center;gap:6px">' +
-          '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg>Tester une notification Windows' +
-        '</button>'
-      :
-        '<div style="background:rgba(123,139,245,0.08);border:1px solid rgba(123,139,245,0.25);border-radius:10px;padding:10px 14px;margin-bottom:12px;font-size:0.72em;color:var(--text-muted);line-height:1.5;">' +
-          '<svg viewBox="0 0 24 24" width="13" height="13" style="display:inline-block;vertical-align:middle;margin-right:5px;stroke:#7b8bf5;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>' +
-          '<strong style="color:#7b8bf5">Nouveau :</strong> Grâce à la technologie Vercel Serverless, vous recevez vos alertes push en temps réel, <strong>même si l’application est fermée</strong> !' +
-        '</div>' +
-        '<div class="settings-row">' +
-          '<div><div class="settings-row-label">Permission navigateur</div><div class="settings-row-sub">Chrome, Edge, Firefox, Opera</div></div>' +
-          '<div style="color:'+permColor+';font-size:0.82em;font-weight:600">'+permLabel+'</div>' +
-        '</div>' +
-        '<div class="settings-row">' +
-          '<div><div class="settings-row-label">Statut Serverless</div><div class="settings-row-sub">Actives en arrière-plan (Cloud Push)</div></div>' +
-          '<div style="color:'+fcmColor+';font-size:0.80em;font-weight:600">'+fcmStatus+'</div>' +
-        '</div>' +
-        (notifPerm !== 'granted' && notifPerm !== 'denied' && notifPerm !== 'unavailable' ?
-          '<button class="btn btn-primary" onclick="activateNotifications()" style="margin-top:10px;width:100%;display:flex;align-items:center;justify-content:center;gap:6px"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>Activer les notifications</button>' +
-          '<div style="font-size:0.71em;color:var(--text-muted);margin-top:8px">Recevez vos alarmes et rappels <strong>en toutes circonstances</strong> — fonctionne nativement sur PC et Android.</div>'
-        : notifPerm === 'granted' ?
-          '<div style="display:flex;gap:8px;margin-top:10px">' +
-          '<button class="btn btn-secondary" onclick="deactivateNotifications()" style="flex:1;display:flex;align-items:center;justify-content:center;gap:6px"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13.73 21a2 2 0 0 1-3.46 0"/><path d="M18.63 13A17.89 17.89 0 0 1 18 8"/><path d="M6.26 6.26A5.86 5.86 0 0 0 6 8c0 7-3 9-3 9h14"/><path d="M18 8a6 6 0 0 0-9.33-5"/><line x1="2" y1="2" x2="22" y2="22"/></svg>Désactiver</button>' +
-          (hasFcmToken ? '' : '<button class="btn btn-primary" onclick="activateNotifications()" style="flex:1;display:flex;align-items:center;justify-content:center;gap:6px"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>Re-enregistrer</button>') +
-          '</div>' +
-          '<button class="btn btn-primary" onclick="testNotification()" style="margin-top:8px;width:100%;background:rgba(123,139,245,0.12);border-color:var(--cyan);display:flex;align-items:center;justify-content:center;gap:6px"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg>Tester une notification</button>' +
-          '<div style="font-size:0.71em;color:var(--text-muted);margin-top:8px;display:flex;align-items:center;gap:5px">' +
-          (hasFcmToken ? '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="var(--cyan)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>Push Serverless actif — Vous recevrez des alertes même site fermé.' : '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="var(--text-muted)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>Notifications non enregistrées. Cliquez sur Re-enregistrer.') +
-          '</div>'
-        : notifPerm === 'denied' ?
-          '<div style="background:rgba(255,77,109,0.1);border:1px solid rgba(255,77,109,0.3);border-radius:10px;padding:12px;margin-top:10px;font-size:0.78em;color:var(--text-muted);display:flex;gap:8px;align-items:flex-start">' +
-          '<svg viewBox="0 0 24 24" width="14" height="14" flex-shrink:0;margin-top:1px fill="none" stroke="#f87171" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;margin-top:1px"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>' +
-          '<span>Les notifications ont été bloquées par votre navigateur. Pour les réactiver, cliquez sur l\'icône de cadenas dans la barre d\'adresse et autorisez les notifications pour E.V.A.</span>' +
-          '</div>'
-        : '')
-      ) +
+      '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:10px;">' +
+        '<div class="settings-section-title" style="margin:0;">🔔 Centre de Notifications</div>' +
+        '<span style="font-size:0.68em;font-weight:700;padding:3px 10px;border-radius:999px;background:'+envBadge.bg+';border:1px solid '+envBadge.color+'44;color:'+envBadge.color+';">' + envBadge.label + '</span>' +
       '</div>' +
+
+      '<div style="background:rgba(255,255,255,0.025);border:1px solid var(--border);border-radius:12px;padding:12px 14px;margin-bottom:14px;">' +
+        '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:6px;">' +
+          '<div style="font-size:0.8em;font-weight:700;color:var(--text);">Statut système : ' + permBadge + '</div>' +
+          (!isPcApp ? '<div style="font-size:0.71em;color:var(--text-muted);">' + (hasFcmToken ? '☁️ Push Cloud actif' : 'Locale / Onglet actif') + '</div>' : '<div style="font-size:0.71em;color:#38bdf8;">Windows Native API</div>') +
+        '</div>' +
+        '<div style="font-size:0.73em;color:var(--text-muted);line-height:1.5;margin-bottom:10px;">' + envBadge.desc + '</div>' +
+        '<div style="display:flex;gap:8px;flex-wrap:wrap;">' +
+          (!isPcApp && notifPerm !== 'granted' && notifPerm !== 'denied' && notifPerm !== 'unavailable'
+            ? '<button class="btn btn-primary" onclick="activateNotifications()" style="flex:1;min-width:160px;">🔔 Autoriser les notifications</button>'
+            : '') +
+          (!isPcApp && notifPerm === 'granted' && !hasFcmToken
+            ? '<button class="btn btn-primary" onclick="activateNotifications()" style="flex:1;min-width:140px;">🔄 Activer Push Cloud</button>'
+            : '') +
+          '<button class="btn btn-secondary" onclick="testNotification()" style="flex:1;min-width:150px;border-color:rgba(56,189,248,0.45);color:#38bdf8;">🧪 Envoyer un test</button>' +
+          (!isPcApp && notifPerm === 'granted' && hasFcmToken
+            ? '<button class="btn btn-secondary" onclick="deactivateNotifications()">🔕 Couper Push ici</button>'
+            : '') +
+        '</div>' +
+        (notifPerm === 'denied'
+          ? '<div style="background:rgba(248,113,113,0.1);border:1px solid rgba(248,113,113,0.3);border-radius:9px;padding:9px 11px;margin-top:10px;font-size:0.73em;color:#fca5a5;">Les notifications sont bloquées dans les réglages du site/navigateur. Cliquez sur l\'icône 🔒 dans la barre d\'adresse (ou Réglages téléphone → Notifications) puis autorisez E.V.A.</div>'
+          : '') +
+      '</div>' +
+
+      '<div class="settings-row">' +
+        '<div><div class="settings-row-label">Activer toutes les notifications</div><div class="settings-row-sub">Synchronisé entre Mobile, Web PC et Application PC</div></div>' +
+        '<label class="eva-switch"><input type="checkbox" '+(nPrefs.enabled?'checked':'')+' onchange="window.saveNotifPref&&window.saveNotifPref({enabled:this.checked});toast(this.checked?\'Notifications activées\':\'Notifications mises en pause\',\'info\');"><span class="eva-switch-track"></span></label>' +
+      '</div>' +
+      '<div class="settings-row">' +
+        '<div><div class="settings-row-label">⏰ Alarmes</div><div class="settings-row-sub">Sonnerie, fenêtre plein écran et boutons Reporter / Arrêter</div></div>' +
+        '<label class="eva-switch"><input type="checkbox" '+(nPrefs.alarms?'checked':'')+' onchange="window.saveNotifPref&&window.saveNotifPref({alarms:this.checked})"><span class="eva-switch-track"></span></label>' +
+      '</div>' +
+      '<div class="settings-row">' +
+        '<div><div class="settings-row-label">📌 Rappels</div><div class="settings-row-sub">Alerte à l\'heure exacte sur PC, Web et Mobile</div></div>' +
+        '<label class="eva-switch"><input type="checkbox" '+(nPrefs.reminders?'checked':'')+' onchange="window.saveNotifPref&&window.saveNotifPref({reminders:this.checked})"><span class="eva-switch-track"></span></label>' +
+      '</div>' +
+      '<div class="settings-row">' +
+        '<div><div class="settings-row-label">📅 Événements Agenda</div><div class="settings-row-sub">Rappel automatique 15 minutes avant vos rendez-vous</div></div>' +
+        '<label class="eva-switch"><input type="checkbox" '+(nPrefs.calendar?'checked':'')+' onchange="window.saveNotifPref&&window.saveNotifPref({calendar:this.checked})"><span class="eva-switch-track"></span></label>' +
+      '</div>' +
+      '<div class="settings-row">' +
+        '<div><div class="settings-row-label">☁️ Tâches CloudWorks PC</div><div class="settings-row-sub">Notifier quand une action sur votre ordinateur se termine</div></div>' +
+        '<label class="eva-switch"><input type="checkbox" '+(nPrefs.cloudworks?'checked':'')+' onchange="window.saveNotifPref&&window.saveNotifPref({cloudworks:this.checked})"><span class="eva-switch-track"></span></label>' +
+      '</div>' +
+      '<div class="settings-row">' +
+        '<div><div class="settings-row-label">🔈 Son de notification</div><div class="settings-row-sub">Jouer un carillon discret lors d\'une nouvelle alerte</div></div>' +
+        '<label class="eva-switch"><input type="checkbox" '+(nPrefs.sound?'checked':'')+' onchange="window.saveNotifPref&&window.saveNotifPref({sound:this.checked})"><span class="eva-switch-track"></span></label>' +
+      '</div>' +
+      '<div class="settings-row" style="flex-wrap:wrap;gap:10px;">' +
+        '<div style="flex:1;min-width:180px;"><div class="settings-row-label">🌙 Ne pas déranger (Heures calmes)</div><div class="settings-row-sub">Suspend les alertes non urgentes la nuit</div></div>' +
+        '<div style="display:flex;align-items:center;gap:8px;">' +
+          '<input type="time" id="sNotifDndStart" value="'+esc(nPrefs.dndStart||'22:00')+'" class="form-input" style="width:92px;padding:4px 6px;font-size:0.75em;" onchange="window.saveNotifPref&&window.saveNotifPref({dndStart:this.value})">' +
+          '<span style="font-size:0.75em;color:var(--text-muted);">→</span>' +
+          '<input type="time" id="sNotifDndEnd" value="'+esc(nPrefs.dndEnd||'08:00')+'" class="form-input" style="width:92px;padding:4px 6px;font-size:0.75em;" onchange="window.saveNotifPref&&window.saveNotifPref({dndEnd:this.value})">' +
+          '<label class="eva-switch"><input type="checkbox" '+(nPrefs.dndEnabled?'checked':'')+' onchange="window.saveNotifPref&&window.saveNotifPref({dndEnabled:this.checked})"><span class="eva-switch-track"></span></label>' +
+        '</div>' +
+      '</div>' +
+      '</div>' +
+
       '<div class="settings-section">' +
-      '<div class="settings-section-title">Types de notifications</div>' +
-      '<div class="settings-row">' +
-        '<div style="display:flex;align-items:center;gap:8px"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="var(--cyan)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg><div><div class="settings-row-label">Alarmes</div><div class="settings-row-sub">Alerte + boutons Arrêter / Reporter (arrière-plan)</div></div></div>' +
-        '<span style="color:var(--cyan);font-size:0.75em">Auto</span>' +
-      '</div>' +
-      '<div class="settings-row">' +
-        '<div style="display:flex;align-items:center;gap:8px"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="var(--cyan)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg><div><div class="settings-row-label">Rappels</div><div class="settings-row-sub">Notification à l\'heure exacte (arrière-plan)</div></div></div>' +
-        '<span style="color:var(--cyan);font-size:0.75em">Auto</span>' +
-      '</div>' +
-      '<div class="settings-row">' +
-        '<div style="display:flex;align-items:center;gap:8px"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="var(--cyan)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg><div><div class="settings-row-label">Événements calendrier</div><div class="settings-row-sub">Alerte 15 min avant (arrière-plan)</div></div></div>' +
-        '<span style="color:var(--cyan);font-size:0.75em">Auto</span>' +
-      '</div>' +
-      '</div>' +
-      '<div class="settings-section">' +
-      '<div class="settings-section-title">Appareils enregistrés</div>' +
+      '<div class="settings-section-title">📱 Appareils Push enregistrés (' + _allDevices.length + ')</div>' +
       (_allDevices.length === 0 ?
-        '<div style="font-size:0.78em;color:var(--text-muted);padding:8px 0">Aucun appareil enregistré. Activez les notifications push pour enregistrer cet appareil.</div>'
+        '<div style="font-size:0.76em;color:var(--text-muted);padding:8px 0">Aucun appareil Push Web/Mobile enregistré. Sur PC Windows, les notifications passent directement par le système Windows sans token FCM.</div>'
       : _allDevices.map(function(d) {
-          var isCurrent = d.token === _fcmToken;
+          var isCurrent = hasFcmToken && d.token === _fcmToken;
           var dateStr = d.registeredAt ? new Date(d.registeredAt).toLocaleDateString('fr-FR', {day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}) : '—';
-          var nameHtml = '<span style="font-weight:600">' + esc(d.name || 'Appareil inconnu') + '</span>' +
-            (isCurrent ? ' <span style="color:var(--cyan);font-size:0.82em">(cet appareil)</span>' : '') +
-            (d.legacy ? ' <span style="color:var(--text-dim);font-size:0.75em;font-style:italic">ancien token</span>' : '');
+          var devIcon = /Android|iPhone|iPad/i.test(d.name || '') ? '📱' : '💻';
           return '<div style="display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--border)">' +
+            '<div style="font-size:1.3em;">' + devIcon + '</div>' +
             '<div style="flex:1;min-width:0">' +
-              '<div style="font-size:0.82em;color:var(--text)">' + nameHtml + '</div>' +
-              '<div style="font-size:0.71em;color:var(--text-muted);margin-top:2px">' +
-                (d.ip && d.ip !== '—' ? 'IP : ' + esc(d.ip) + ' · ' : '') + dateStr +
-              '</div>' +
+              '<div style="font-size:0.82em;color:var(--text);font-weight:600;">' + esc(d.name || 'Appareil') + (isCurrent ? ' <span style="color:var(--cyan);font-size:0.82em">(cet appareil)</span>' : '') + '</div>' +
+              '<div style="font-size:0.71em;color:var(--text-muted);margin-top:2px">' + dateStr + '</div>' +
             '</div>' +
-            '<button class="btn btn-danger" style="padding:4px 10px;font-size:0.75em;flex-shrink:0" onclick="revokeDevice(this.dataset.token)" data-token="' + esc(d.token) + '">Révoquer</button>' +
+            '<button class="btn btn-danger" style="padding:4px 10px;font-size:0.74em;flex-shrink:0" onclick="revokeDevice(this.dataset.token)" data-token="' + esc(d.token) + '">Révoquer</button>' +
           '</div>';
         }).join('')) +
       '</div>' +
+
       '<div class="settings-section">' +
-      '<div class="settings-section-title">Compatibilité</div>' +
-      '<div style="font-size:0.75em;color:var(--text-muted);line-height:2.1">' +
-      (function(){
-        var ok = '<svg viewBox="0 0 24 24" width="12" height="12" style="display:inline-block;vertical-align:middle;margin-right:5px;stroke:#4ade80;fill:none;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round"><polyline points="20 6 9 17 4 12"/></svg>';
-        var no = '<svg viewBox="0 0 24 24" width="12" height="12" style="display:inline-block;vertical-align:middle;margin-right:5px;stroke:#f87171;fill:none;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>';
-        return ok+'Chrome PC &amp; Android<br>'+ok+'Edge PC &amp; Android<br>'+ok+'Firefox PC &amp; Android<br>'+ok+'Opera PC &amp; Android<br>'+ok+'Safari iOS 16.4+ (iPad &amp; iPhone)<br>'+no+'<span style="color:var(--text-dim)">Safari macOS (non supporté)</span>';
-      })() +
-      '</div>' +
+      '<div class="settings-section-title">📜 Activité récente (session)</div>' +
+      '<div id="notifRecentLog">' + logHtml + '</div>' +
       '</div>';
 
   } else if (section === 'dev') {
@@ -1265,18 +1368,32 @@ async function saveProfileSettings() {
 }
 
 async function saveUsageRegulationSettings() {
-  var k = document.getElementById('sDailyQuotaLimit');
-  if (k) {
-    var ql = Math.max(0, parseInt(k.value, 10) || 0);
-    S.config.dailyQuotaLimit = ql;
-    if (window.EVAProviders && window.EVAProviders.EVAQuotas && window.EVAProviders.EVAQuotas.setUserLimit) {
-      window.EVAProviders.EVAQuotas.setUserLimit(ql);
-    }
+  var qMod = window.EVAProviders && window.EVAProviders.EVAQuotas;
+  var dailyEl = document.getElementById('sDailyQuotaLimit');
+  var hourlyEl = document.getElementById('sHourlyQuotaLimit');
+  var minEl = document.getElementById('sMinuteQuotaLimit');
+  var qlDay = dailyEl ? Math.max(0, parseInt(dailyEl.value, 10) || 0) : (Number(S.config.dailyQuotaLimit) || 0);
+  var qlHour = hourlyEl ? Math.max(0, parseInt(hourlyEl.value, 10) || 0) : (Number(S.config.hourlyQuotaLimit) || 0);
+  var qlMin = minEl ? Math.max(0, parseInt(minEl.value, 10) || 0) : (Number(S.config.minuteQuotaLimit) || 0);
+  S.config.dailyQuotaLimit = qlDay;
+  S.config.hourlyQuotaLimit = qlHour;
+  S.config.minuteQuotaLimit = qlMin;
+  if (qMod) {
+    if (qMod.setLimits) qMod.setLimits({ daily: qlDay, hourly: qlHour, minute: qlMin });
+    else if (qMod.setUserLimit) qMod.setUserLimit(qlDay);
   }
+  var k = document.getElementById('sContextLen');
+  if (k) S.config.contextLength = Math.max(4, Math.min(40, parseInt(k.value, 10) || 10));
   k = document.getElementById('sRequestDelayEnabled'); if (k) S.config.requestDelayEnabled = !!k.checked;
   k = document.getElementById('sRequestDelayMs'); if (k) S.config.requestDelayMs = Math.max(0, parseInt(k.value, 10) || 1500);
   k = document.getElementById('sAutoFallback'); if (k) S.config.autoFallback = !!k.checked;
+  if (S.profile) {
+    S.profile.preferences = Object.assign({}, S.profile.preferences || {}, S.config);
+  }
   saveCfg();
+  if (window.EVAChatHandler && window.EVAChatHandler.initChatHandler) {
+    try { await window.EVAChatHandler.initChatHandler(S.config); } catch(_) {}
+  }
   if (S.user && S.user.uid && typeof db !== 'undefined') {
     try { await db.collection('users').doc(S.user.uid).set({ preferences: S.config }, { merge: true }); } catch(e) {}
   }
@@ -1313,15 +1430,24 @@ async function saveAISettings() {
   k = document.getElementById('sRequestDelayEnabled'); if(k) S.config.requestDelayEnabled = !!k.checked;
   k = document.getElementById('sRequestDelayMs'); if(k) S.config.requestDelayMs = Math.max(0, parseInt(k.value, 10) || 1500);
   k = document.getElementById('sAutoFallback'); if(k) S.config.autoFallback = !!k.checked;
-  k = document.getElementById('sMediaEnabled'); if(k) S.config.mediaEnabled = !!k.checked;
+  k = document.getElementById('sMediaImageEnabled'); if(k) S.config.mediaImageEnabled = !!k.checked;
   k = document.getElementById('sMediaImageProvider'); if(k) S.config.mediaImageProvider = k.value;
+  k = document.getElementById('sMediaAudioEnabled'); if(k) S.config.mediaAudioEnabled = !!k.checked;
+  k = document.getElementById('sMediaAudioProvider'); if(k) S.config.mediaAudioProvider = k.value;
+  k = document.getElementById('sMediaVideoEnabled'); if(k) S.config.mediaVideoEnabled = !!k.checked;
+  k = document.getElementById('sMediaVideoProvider'); if(k) S.config.mediaVideoProvider = k.value;
+  if (document.getElementById('sMediaImageEnabled') || document.getElementById('sMediaAudioEnabled') || document.getElementById('sMediaVideoEnabled')) {
+    S.config.mediaEnabled = !!(S.config.mediaImageEnabled || S.config.mediaAudioEnabled || S.config.mediaVideoEnabled);
+  } else {
+    k = document.getElementById('sMediaEnabled'); if(k) S.config.mediaEnabled = !!k.checked;
+  }
   k = document.getElementById('sApiKeyHf'); if(k) S.config.hfApiKey = k.value.trim();
   k = document.getElementById('sApiKeyOpenAI'); if(k) S.config.openaiApiKey = k.value.trim();
   k = document.getElementById('sApiKeyClaude'); if(k) S.config.claudeApiKey = k.value.trim();
   k = document.getElementById('sLMStudioURL'); if(k && k.value.trim()) S.config.lmstudioUrl = k.value.trim();
   k = document.getElementById('sOllamaURL'); if(k && k.value.trim()) S.config.ollamaUrl = k.value.trim();
   k = document.getElementById('sOllamaModel'); if(k && k.value.trim()) S.config.ollamaModel = k.value.trim();
-  k = document.getElementById('sContextLen'); if(k) S.config.contextLength = parseInt(k.value);
+  k = document.getElementById('sContextLen'); if(k) S.config.contextLength = parseInt(k.value, 10) || 10;
 
   /* Sauvegarde locale + profil en memoire */
   if (S.profile) {
@@ -1342,16 +1468,8 @@ async function saveAISettings() {
   /* Reinitialiser le conv state pour appliquer immediatement le nouveau provider */
   S.conv = {};
 
-  /* Pour Qwen : ne pas initialiser maintenant (téléchargement lourd, se fait au 1er message) */
-  if (prov !== 'qwen') {
-    if (window.EVAChatHandler) {
-      await window.EVAChatHandler.initChatHandler(Object.assign({aiProvider:prov},S.config));
-    }
-  } else {
-    /* Réinitialiser l'état du provider Qwen pour forcer re-téléchargement si modèle changé */
-    if (window.EVAChatHandler) {
-      window.EVAChatHandler.initChatHandler(Object.assign({aiProvider:prov},S.config));
-    }
+  if (window.EVAChatHandler) {
+    await window.EVAChatHandler.initChatHandler(S.config);
   }
 
   updateProviderLabel(prov);
@@ -1428,19 +1546,59 @@ function renderTTSProvOpts(provider) {
   } else if (provider === 'eva') {
     el.innerHTML =
       '<div style="background:rgba(168,85,247,0.07);border:1px solid rgba(168,85,247,0.25);border-radius:8px;padding:10px 12px;margin-bottom:10px;font-size:0.69em;color:rgba(192,132,252,0.9);line-height:1.5;">' +
-      '<strong>Kokoro Neural (Kokoro-82M)</strong> — Synthèse locale navigateur avec phonémiseur FR intégré (~80 Mo au 1er usage) et bascule automatique vers Piper/voix gratuite si votre appareil ne supporte pas ONNX.' +
+      '<strong>Kokoro Neural (Kokoro-82M)</strong> — Synthèse neuronale 100% locale dans le navigateur (~80 Mo au 1er usage, phonémiseur FR intégré) avec bascule automatique vers Edge Neural si votre appareil ne supporte pas WebAssembly/ONNX.' +
       '</div>';
 
   } else if (provider === 'native') {
+    var curNativeURI = c.nativeVoiceURI || '';
+    var hasWinSapi = !!(window.eva && window.eva.speech);
     el.innerHTML =
-      '<div class="form-field"><label class="form-label">Langue</label>' +
+      '<div style="background:rgba(100,116,139,0.1);border:1px solid rgba(148,163,184,0.28);border-radius:8px;padding:10px 12px;margin-bottom:10px;font-size:0.69em;color:rgba(203,213,225,0.9);line-height:1.5;">' +
+      '<strong>Navigateur / Système</strong> — Voix standard du navigateur ou du système. Les voix marquées <em>[Naturelle / Online]</em> (Edge / Google) sont nettement plus humaines que les voix SAPI classiques.' +
+      '</div>' +
+      '<div class="form-field"><label class="form-label">Langue préférée</label>' +
       '<select class="form-select" id="sTTSLang">' +
       '<option value="fr-FR"'+((c.voiceLang||'fr-FR')==='fr-FR'?' selected':'')+'>🇫🇷 Français (France)</option>' +
       '<option value="fr-BE"'+(c.voiceLang==='fr-BE'?' selected':'')+'>🇧🇪 Français (Belgique)</option>' +
       '<option value="fr-CA"'+(c.voiceLang==='fr-CA'?' selected':'')+'>🇨🇦 Français (Canada)</option>' +
       '<option value="en-US"'+(c.voiceLang==='en-US'?' selected':'')+'>🇺🇸 English (US)</option>' +
       '<option value="en-GB"'+(c.voiceLang==='en-GB'?' selected':'')+'>🇬🇧 English (UK)</option>' +
+      '</select></div>' +
+      '<div class="form-field"><label class="form-label">Voix navigateur / OS spécifique</label>' +
+      '<select class="form-select" id="sNativeVoiceURI">' +
+      '<option value="">Automatique (meilleure voix disponible)</option>' +
+      (hasWinSapi ? '<option value="__sapi__"'+(curNativeURI==='__sapi__'?' selected':'')+'>🖥️ Windows SAPI natif (Electron hors-ligne)</option>' : '') +
       '</select></div>';
+    setTimeout(function() {
+      var sel = document.getElementById('sNativeVoiceURI');
+      if (!sel || !('speechSynthesis' in window)) return;
+      var populate = function() {
+        var vs = window.speechSynthesis.getVoices() || [];
+        if (!vs.length) return;
+        var baseOpts = '<option value="">Automatique (meilleure voix disponible)</option>' +
+          (hasWinSapi ? '<option value="__sapi__"'+(curNativeURI==='__sapi__'?' selected':'')+'>🖥️ Windows SAPI natif (Electron hors-ligne)</option>' : '');
+        var sorted = vs.slice().sort(function(a, b) {
+          var aFr = (a.lang || '').toLowerCase().indexOf('fr') === 0 ? 0 : 1;
+          var bFr = (b.lang || '').toLowerCase().indexOf('fr') === 0 ? 0 : 1;
+          if (aFr !== bFr) return aFr - bFr;
+          var aNat = /natural|neural|online|google/i.test(a.name) ? 0 : 1;
+          var bNat = /natural|neural|online|google/i.test(b.name) ? 0 : 1;
+          if (aNat !== bNat) return aNat - bNat;
+          return (a.name || '').localeCompare(b.name || '');
+        });
+        sel.innerHTML = baseOpts + sorted.map(function(v) {
+          var isNat = /natural|neural|online|google/i.test(v.name || '');
+          var tag = isNat ? '✨ Naturelle' : '🤖 Système';
+          var val = v.voiceURI || v.name;
+          return '<option value="' + esc(val) + '"' + (curNativeURI === val ? ' selected' : '') + '>' +
+            tag + ' · ' + esc(v.name) + ' (' + esc(v.lang || '?') + ')</option>';
+        }).join('');
+      };
+      populate();
+      if (typeof window.speechSynthesis.addEventListener === 'function') {
+        window.speechSynthesis.addEventListener('voiceschanged', populate, { once: true });
+      }
+    }, 30);
 
   } else if (provider === 'elevenlabs') {
     /* IMPORTANT: type="text" pas "password" — les champs password peuvent être vidés par le navigateur avant lecture */
@@ -1455,28 +1613,6 @@ function renderTTSProvOpts(provider) {
       '<label class="form-label">ID de voix <span style="color:var(--text-muted);font-size:0.8em">optionnel</span></label>' +
       '<input type="text" class="form-input" id="sElevenLabsVoiceId" style="'+keyInputStyle+'" value="'+esc(savedVoiceId)+'" placeholder="ex: 21m00Tcm4TlvDq8ikWAM  (laisser vide = voix Rachel par défaut)" autocomplete="off" spellcheck="false">' +
       '<div style="'+hintStyle+'">Sur <em>elevenlabs.io</em> → Mes Voix → cliquer sur ta voix → l\'ID est dans l\'URL ou dans l\'onglet ID</div></div>';
-
-  } else if (provider === 'piper') {
-    var piperVoice = c.piperVoice || 'fr_FR-siwis-medium';
-    var piperVoices = [
-      { id:'fr_FR-siwis-medium', label:'Siwis (féminine, classique) ⭐' },
-      { id:'fr_FR-upmc-medium',  label:'UPMC (féminine, autre timbre)' }
-    ];
-    /* Voix retirées :
-       • *-low (siwis-low, gilles-low, mls_1840-low) → vocab 130 trop petit
-         pour le phonémiseur piper-phonemize@1.0.0 (crash ONNX)
-       • masculines (tom-medium) et multi-locuteurs (mls-medium) →
-         retirées sur demande, EVA est une voix féminine. */
-    el.innerHTML =
-      '<div style="background:rgba(74,222,128,0.07);border:1px solid rgba(74,222,128,0.25);border-radius:8px;padding:10px 12px;margin-bottom:10px;font-size:0.69em;color:rgba(167,243,208,0.95);line-height:1.5;">' +
-      '🇫🇷 <strong>Piper TTS</strong> — Synthèse vocale neuronale 100 % locale (WebAssembly). Voix française féminine claire et naturelle. Aucune clé requise. Au premier usage, ~63 Mo se téléchargent puis tout fonctionne hors-ligne.' +
-      '</div>' +
-      '<div class="form-field"><label class="form-label">Voix française</label>' +
-      '<select class="form-select" id="sPiperVoice">' +
-      piperVoices.map(function(v){
-        return '<option value="'+v.id+'"'+(piperVoice===v.id?' selected':'')+'>'+v.label+'</option>';
-      }).join('') +
-      '</select></div>';
 
   } else if (provider === 'gemini-tts') {
     var gemKey = c.geminiTtsApiKey || c.geminiApiKey || '';
@@ -1574,15 +1710,8 @@ async function saveVoiceSettings() {
   k = document.getElementById('sOpenAITTSVoice');
   if (k) S.config.openAITTSVoice = k.value;
 
-  /* Voix Piper TTS — locale, sans clé */
-  k = document.getElementById('sPiperVoice');
-  if (k && k.value) {
-    S.config.piperVoice = k.value;
-    /* Pré-chargement du modèle dès la sauvegarde pour éviter la latence au premier message */
-    if (window.PiperTTS && window.PiperTTS.warmup) {
-      try { window.PiperTTS.warmup({ piperVoice: k.value }); } catch(e) {}
-    }
-  }
+  k = document.getElementById('sNativeVoiceURI');
+  if (k) S.config.nativeVoiceURI = k.value;
 
   k = document.getElementById('sEdgeVoice');
   if (k && k.value) S.config.edgeVoice = k.value;
@@ -1628,7 +1757,7 @@ async function saveVoiceSettings() {
     } catch(e) { console.warn('[EVA] Firebase voice prefs save:', e); }
   }
 
-  var provLabel = {'edge-neural':'Edge Neural (Denise)','gemini-tts':'Google Gemini Voice','eva-custom':'EVA Voice Perso','native':'Navigateur','eva':'Kokoro Neural','elevenlabs':'ElevenLabs','openai':'OpenAI TTS','piper':'Piper TTS (FR)'}[S.config.voiceProvider||'edge-neural'] || S.config.voiceProvider;
+  var provLabel = {'edge-neural':'Edge Neural (Denise)','pollinations-audio':'Pollinations Audio','gemini-tts':'Google Gemini Voice','native':'Navigateur / Système','eva':'Kokoro 82M Local','elevenlabs':'ElevenLabs','openai':'OpenAI TTS'}[S.config.voiceProvider||'edge-neural'] || S.config.voiceProvider;
   toast('✓ Paramètres audio sauvegardés — provider : ' + provLabel, 'success');
 
   /* Re-render les options pour afficher l'état mis à jour des clés */
@@ -1958,9 +2087,13 @@ function renderBrainMap() {
   var w = canvas.width = canvas.offsetWidth;
   var h = canvas.height = canvas.offsetHeight;
 
-  var nodesData = (S.evaMemory && Array.isArray(S.evaMemory.nodes)) ? S.evaMemory.nodes : [];
-  var linksData = (S.evaMemory && Array.isArray(S.evaMemory.links)) ? S.evaMemory.links : [];
+  var rawN = S.evaMemory && S.evaMemory.nodes;
+  var rawL = S.evaMemory && S.evaMemory.links;
+  var nodesData = Array.isArray(rawN) ? rawN.filter(Boolean) : (rawN && typeof rawN === 'object' ? Object.values(rawN).filter(Boolean) : []);
+  var linksData = Array.isArray(rawL) ? rawL.filter(Boolean) : (rawL && typeof rawL === 'object' ? Object.values(rawL).filter(Boolean) : []);
   if (!S.evaMemory) S.evaMemory = {nodes:[], links:[]};
+  S.evaMemory.nodes = nodesData;
+  S.evaMemory.links = linksData;
 
   // Ajout d'une toolbar (UI) superposée
   var oldToolbar = document.getElementById('brainToolbar');
@@ -2689,16 +2822,21 @@ function testVoice() {
   var rate    = parseFloat((document.getElementById('sSpeechRate')||{}).value) || 1;
   var provSel = document.getElementById('sTTSProvider');
   var testCfg = Object.assign({}, S.config, {
-    voiceProvider: provSel ? provSel.value : (S.config.voiceProvider || 'eva-custom'),
+    voiceProvider: provSel ? provSel.value : (S.config.voiceProvider || 'edge-neural'),
     speechRate: rate
   });
   /* Lire les champs de la section ouverte */
   var k;
   k = document.getElementById('sTTSLang');       if(k) testCfg.voiceLang = k.value;
+  k = document.getElementById('sNativeVoiceURI'); if(k) testCfg.nativeVoiceURI = k.value;
   k = document.getElementById('sElevenLabsKey'); if(k) testCfg.elevenLabsApiKey = k.value.trim();
+  k = document.getElementById('sElevenLabsVoiceId'); if(k) testCfg.elevenLabsVoiceId = k.value.trim();
   k = document.getElementById('sOpenAITTSKey');  if(k) testCfg.openAITTSApiKey  = k.value.trim();
   k = document.getElementById('sOpenAITTSVoice'); if(k) testCfg.openAITTSVoice = k.value;
   k = document.getElementById('sEdgeVoice');      if(k) testCfg.edgeVoice = k.value;
+  k = document.getElementById('sPollinationsAudioVoice'); if(k) testCfg.pollinationsAudioVoice = k.value;
+  k = document.getElementById('sGeminiTtsKey');   if(k) testCfg.geminiTtsApiKey = k.value.trim();
+  k = document.getElementById('sGeminiTtsVoice'); if(k) testCfg.geminiTtsVoice = k.value;
   k = document.getElementById('sEvaVoice');      if(k) testCfg.evaVoice = k.value;
   console.log('[testVoice] provider:', testCfg.voiceProvider, '| elevenKey:', testCfg.elevenLabsApiKey ? '✓' : '✗');
   window.EVATTS.speakText("Bonjour ! Je suis E.V.A, votre assistante virtuelle. Ravie de vous parler !", testCfg);

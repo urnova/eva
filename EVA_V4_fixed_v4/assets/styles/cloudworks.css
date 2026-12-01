@@ -2076,3 +2076,38 @@ body[data-view="cloudworks"] .eva-panel {
   padding-top: 6px;
   border-top: 1px solid rgba(255, 255, 255, 0.06);
 }
+
+/* Badges Expérimental CloudWorks */
+.cw-nav-exp-badge {
+  margin-left: auto;
+  font-size: 0.56em;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: rgba(245, 158, 11, 0.16);
+  color: #fbbf24;
+  border: 1px solid rgba(245, 158, 11, 0.38);
+  flex-shrink: 0;
+}
+.cw-exp-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.68em;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.16), rgba(217, 119, 6, 0.14));
+  color: #fbbf24;
+  border: 1px solid rgba(245, 158, 11, 0.4);
+  cursor: pointer;
+  transition: background 0.18s, border-color 0.18s;
+}
+.cw-exp-badge:hover {
+  background: rgba(245, 158, 11, 0.25);
+  border-color: rgba(251, 191, 36, 0.65);
+}

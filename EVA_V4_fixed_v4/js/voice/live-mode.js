@@ -626,12 +626,13 @@
     parts.push(
       '[RÈGLES STRICTES DU MODE LIVE]\n' +
       '1. RÉPONDS UNIQUEMENT À CE QUE L\'UTILISATEUR DEMANDE : ne mentionne JAMAIS spontanément ses souvenirs, fichiers PDF, e-mails, rendez-vous ou la météo s\'il ne t\'en parle pas.\n' +
-      '2. OUTILS À LA DEMANDE EXCLUSIVEMENT : appelle le bon outil (get_weather, get_user_location, search_memory, remember_fact, query_workspace, send_email, create_note, create_calendar_event, create_reminder, manage_contacts, execute_pc_task, search_web) dès que l\'utilisateur demande l\'action ou partage un fait durable.\n' +
-      '3. MÉTÉO INSTANTANÉE : dès qu\'on te demande la météo, appelle get_weather (sans ville si position activée).\n' +
-      '4. E-MAILS & AGENDA : pour envoyer un e-mail, appelle send_email (prépare une carte de validation humaine ; si plusieurs comptes expéditeurs existent, précise/demande lequel utiliser). Pour l\'agenda, consulte query_workspace(service="agenda").\n' +
-      '5. HEURE & DATE EXACTES : appelle OBLIGATOIREMENT get_current_datetime pour lire l\'heure locale exacte (' + clk.timeZone + ').\n' +
-      '6. CAMÉRA : tu n\'as AUCUN bouton pour activer/couper la caméra ; ne propose jamais de l\'allumer.\n' +
-      '7. STYLE ORAL : 1 à 3 phrases naturelles en français clair, zéro markdown, zéro astérisque.'
+      '2. OUTILS À LA DEMANDE EXCLUSIVEMENT : appelle le bon outil (get_weather, get_user_location, search_memory, remember_fact, query_workspace, send_email, create_note, create_calendar_event, create_reminder, manage_contacts, execute_pc_task, search_web, send_bug_report) dès que l\'utilisateur demande l\'action ou partage un fait durable.\n' +
+      '3. RAPPORTS BUGS DÉVELOPPEURS : si l\'utilisateur te demande d\'envoyer un rapport de bug ou de signaler un problème aux développeurs, appelle send_bug_report avec une description claire du bug.\n' +
+      '4. MÉTÉO INSTANTANÉE : dès qu\'on te demande la météo, appelle get_weather (sans ville si position activée).\n' +
+      '5. E-MAILS & AGENDA : pour envoyer un e-mail, appelle send_email (prépare une carte de validation humaine ; si plusieurs comptes expéditeurs existent, précise/demande lequel utiliser). Pour l\'agenda, consulte query_workspace(service="agenda").\n' +
+      '6. HEURE & DATE EXACTES : appelle OBLIGATOIREMENT get_current_datetime pour lire l\'heure locale exacte (' + clk.timeZone + ').\n' +
+      '7. CAMÉRA : tu n\'as AUCUN bouton pour activer/couper la caméra ; ne propose jamais de l\'allumer.\n' +
+      '8. STYLE ORAL : 1 à 3 phrases naturelles en français clair, zéro markdown, zéro astérisque.'
     );
     return parts.filter(Boolean).join('\n\n');
   }
@@ -784,6 +785,19 @@
           },
           required: ['query']
         }
+      },
+      {
+        name: 'send_bug_report',
+        description: 'Envoie automatiquement un rapport de bug ou une suggestion aux développeurs d\'E.V.A (signé De la part d\'E.V.A). À appeler quand l\'utilisateur demande de remonter un bug, un problème sur un site ou dans l\'application.',
+        parameters: {
+          type: 'OBJECT',
+          properties: {
+            description: { type: 'STRING', description: 'Description claire et complète du bug ou du problème' },
+            reportType: { type: 'STRING', description: 'bug-general, bug-conversation ou feature' },
+            priority: { type: 'STRING', description: 'low, medium, high ou critical' }
+          },
+          required: ['description']
+        }
       }
     ]
   }];
@@ -806,7 +820,8 @@
       create_note: ['note', 'Notes — Sauvegarde...'],
       create_reminder: ['note', 'Rappel — Création...'],
       manage_contacts: ['mail', 'Carnet de contacts...'],
-      search_web: ['search', 'Recherche Web...']
+      search_web: ['search', 'Recherche Web...'],
+      send_bug_report: ['note', 'Envoi du rapport développeurs...']
     };
     var bInfo = badgeMap[name] || ['search', 'Exécution : ' + name + '...'];
     _setLiveToolStatus(bInfo[0], bInfo[1]);
@@ -1051,6 +1066,23 @@
         return { ok: false, message: 'Recherche web indisponible.' };
       }
 
+      if (name === 'send_bug_report') {
+        if (typeof w.submitEvaAutoReport === 'function') {
+          var rRes = await w.submitEvaAutoReport({
+            description: String(args.description || 'Bug signalé depuis le Mode Live'),
+            reportType: args.reportType || 'bug-general',
+            priority: args.priority || 'high',
+            includeExcerpt: true,
+            source: 'eva-live'
+          });
+          _setLiveToolStatus('note', rRes && rRes.success ? 'Rapport envoyé ✓' : 'Erreur rapport', 2000);
+          return rRes && rRes.success
+            ? { ok: true, reportId: rRes.reportId, authorBadge: rRes.authorBadge, message: 'Rapport envoyé aux développeurs de la part d\'E.V.A.' }
+            : { ok: false, message: (rRes && rRes.error) || 'Impossible d\'envoyer le rapport.' };
+        }
+        return { ok: false, message: 'Système de rapport indisponible.' };
+      }
+
       _setLiveToolStatus('', '', 0);
       return { ok: false, error: 'Outil inconnu : ' + name };
     } catch (err) {
@@ -1179,6 +1211,14 @@
       if (w.toast) w.toast('Clé API Google Gemini requise pour le Mode Live.', 'warning');
       closeLiveMode();
       return;
+    }
+    if (w.EVAProviders && w.EVAProviders.EVAQuotas && typeof w.EVAProviders.EVAQuotas.check === 'function') {
+      var qL = w.EVAProviders.EVAQuotas.check('gemini', cfg);
+      if (qL && qL.allowed === false) {
+        if (w.toast) w.toast('Plafond personnel Gemini atteint (' + qL.used + '/' + qL.limit + '). Mode Live bloqué.', 'error');
+        closeLiveMode();
+        return;
+      }
     }
     if (_geminiModelIdx >= _geminiModels.length) _geminiModelIdx = 0;
     var modelName = _geminiModels[_geminiModelIdx];

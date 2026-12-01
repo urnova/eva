@@ -659,194 +659,6 @@ body[data-view="cloudworks"] .eva-panel {
 }
 
 
-/* ================================================
-   CW-AGENT — Styles validation et journal Phase 1
-   ================================================ */
-
-
-/* ==============================================================
-   AGENT CLOUDWORKS UI (Redesign Orange / Flow)
-   ============================================================== */
-
-.cw-agentic-status {
-  background: rgba(25, 20, 20, 0.6);
-  border-left: 3px solid #f97316;
-  border-radius: 6px;
-  padding: 12px 16px;
-  margin: 10px 0;
-  font-family: monospace;
-  position: relative;
-  overflow: hidden;
-  box-shadow: 0 4px 15px rgba(249, 115, 22, 0.05);
-}
-
-.cw-task-header {
-  font-weight: 700;
-  color: #f97316;
-  font-size: 0.95em;
-  margin-bottom: 12px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-}
-.cw-task-header::before {
-  content: '⚙️';
-  animation: cwSpin 3s linear infinite;
-}
-
-@keyframes cwSpin {
-  100% { transform: rotate(360deg); }
-}
-
-.cw-task-steps {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  max-height: 250px;
-  overflow-y: auto;
-  padding-right: 8px;
-  position: relative;
-}
-
-.cw-task-steps::before {
-  content: '';
-  position: absolute;
-  left: 5px;
-  top: 5px;
-  bottom: 15px;
-  width: 2px;
-  background: rgba(249, 115, 22, 0.2);
-  z-index: 0;
-}
-
-.cw-task-step {
-  font-size: 0.85em;
-  color: #d1d5db;
-  padding-left: 20px;
-  position: relative;
-  z-index: 1;
-  animation: cwFadeIn 0.3s ease-out forwards;
-}
-
-.cw-task-step::before {
-  content: '';
-  position: absolute;
-  left: 2px;
-  top: 6px;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: #f97316;
-  box-shadow: 0 0 5px #f97316;
-}
-
-.cw-task-step.running { color: #f97316; font-weight: 600; }
-.cw-task-step.done { color: #4ade80; }
-.cw-task-step.done::before { background: #4ade80; box-shadow: 0 0 5px #4ade80; }
-.cw-task-step.error { color: #ef4444; }
-.cw-task-step.error::before { background: #ef4444; box-shadow: 0 0 5px #ef4444; }
-
-@keyframes cwFadeIn {
-  from { opacity: 0; transform: translateX(-10px); }
-  to { opacity: 1; transform: translateX(0); }
-}
-
-/* Carte de validation */
-.cw-approval-card {
-  background: rgba(30, 20, 15, 0.8);
-  border: 1px solid rgba(249, 115, 22, 0.5);
-  border-left: 4px solid #f97316;
-  border-radius: 8px;
-  padding: 12px;
-  margin: 12px 0 12px 20px;
-  position: relative;
-  z-index: 2;
-  box-shadow: 0 4px 12px rgba(0,0,0,0.3);
-}
-
-.cw-approval-header {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-bottom: 8px;
-}
-
-.cw-approval-risk {
-  font-size: 0.65em;
-  font-weight: 800;
-  padding: 3px 8px;
-  border-radius: 4px;
-  text-transform: uppercase;
-  letter-spacing: 1px;
-}
-.cw-approval-risk.cw-risk-ecriture  { background: #ef4444; color: #fff; }
-.cw-approval-risk.cw-risk-creation  { background: #f97316; color: #000; }
-.cw-approval-risk.cw-risk-reseau    { background: #a78bfa; color: #000; }
-.cw-approval-risk.cw-risk-analyse   { background: #06b6d4; color: #000; }
-
-.cw-approval-tool {
-  font-weight: 700;
-  font-size: 0.9em;
-  color: #fff;
-  letter-spacing: 0.5px;
-}
-
-.cw-approval-args {
-  font-size: 0.75em;
-  background: rgba(0,0,0,0.5);
-  border-radius: 6px;
-  padding: 8px 10px;
-  overflow-x: auto;
-  color: #fca5a5;
-  border: 1px solid rgba(255,255,255,0.05);
-  margin-bottom: 12px;
-}
-
-.cw-approval-timer {
-  position: absolute;
-  top: 12px;
-  right: 12px;
-  font-size: 0.8em;
-  font-weight: 700;
-  color: #f97316;
-  background: rgba(249, 115, 22, 0.1);
-  padding: 2px 8px;
-  border-radius: 12px;
-}
-
-.cw-approval-actions {
-  display: flex;
-  gap: 8px;
-}
-.cw-approval-actions .cw-btn {
-  flex: 1;
-  padding: 6px 0;
-  font-size: 0.8em;
-  font-weight: 600;
-  border-radius: 6px;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-  cursor: pointer;
-  transition: all 0.2s;
-  border: none;
-}
-.cw-approval-actions .cw-btn-danger {
-  background: rgba(239, 68, 68, 0.1);
-  color: #ef4444;
-  border: 1px solid rgba(239, 68, 68, 0.3);
-}
-.cw-approval-actions .cw-btn-danger:hover { background: #ef4444; color: #fff; }
-.cw-approval-actions .cw-btn-success {
-  background: rgba(74, 222, 128, 0.1);
-  color: #4ade80;
-  border: 1px solid rgba(74, 222, 128, 0.3);
-}
-.cw-approval-actions .cw-btn-success:hover { background: #4ade80; color: #111; }
-
-
-
 /* ═══════════════════════════════════════════════════════════════
    V4 MATTE OBSIDIAN REDESIGN — CLOUDWORKS + MAIL VIEW + AGENDA GWS
    ═══════════════════════════════════════════════════════════════ */
@@ -1355,10 +1167,6 @@ body[data-view="cloudworks"] .eva-panel {
   border-bottom: 1px solid rgba(255, 255, 255, 0.07);
   background: rgba(255, 255, 255, 0.02);
 }
-.cw-section-header.cw-toggle-header {
-  cursor: pointer;
-  user-select: none;
-}
 .cw-section-icon {
   width: 30px;
   height: 30px;
@@ -1382,124 +1190,6 @@ body[data-view="cloudworks"] .eva-panel {
   display: flex;
   flex-direction: column;
   gap: 12px;
-}
-.cw-chevron {
-  font-size: 0.8em;
-  color: #9a9aa8;
-  transition: transform 0.2s ease;
-}
-.cw-section.collapsed .cw-section-body {
-  display: none;
-}
-.cw-llm-info {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-}
-.cw-info-row {
-  background: #131317;
-  border: 1px solid rgba(255, 255, 255, 0.06);
-  border-radius: 10px;
-  padding: 9px 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  min-width: 0;
-}
-.cw-info-label {
-  font-size: 0.7em;
-  color: #8b8d9a;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-}
-.cw-info-value {
-  font-size: 0.83em;
-  font-weight: 600;
-  color: #ededf2;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.cw-llm-actions {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-.cw-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  padding: 8px 14px;
-  border-radius: 9px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  background: #202026;
-  color: #ededf2;
-  font-family: inherit;
-  font-size: 0.8em;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.15s ease;
-}
-.cw-btn:hover { background: #292932; border-color: rgba(255, 255, 255, 0.22); }
-.cw-btn:disabled { opacity: 0.45; cursor: not-allowed; }
-.cw-btn-primary {
-  background: linear-gradient(135deg, #00d4ff, #6366f1);
-  border-color: transparent;
-  color: #061018;
-  font-weight: 700;
-}
-.cw-btn-primary:hover { filter: brightness(1.08); }
-.cw-btn-warning {
-  background: rgba(245, 158, 11, 0.12);
-  border-color: rgba(245, 158, 11, 0.35);
-  color: #fbbf24;
-}
-.cw-btn-danger {
-  background: rgba(248, 113, 113, 0.1);
-  border-color: rgba(248, 113, 113, 0.3);
-  color: #fca5a5;
-}
-.cw-btn-full { width: 100%; }
-.cw-agentic-box {
-  background: #131317;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 12px;
-  padding: 12px 14px;
-  display: flex;
-  flex-direction: column;
-  gap: 9px;
-}
-.cw-agentic-label {
-  font-size: 0.78em;
-  font-weight: 600;
-  color: #cbd5e1;
-}
-.cw-agentic-box .cw-textarea {
-  width: 100%;
-  box-sizing: border-box;
-  min-height: 62px;
-  resize: vertical;
-}
-.cw-stat-badges {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
-}
-.cw-stat-badge {
-  font-size: 0.72em;
-  padding: 3px 9px;
-  border-radius: 999px;
-  background: #131317;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  color: #cbd5e1;
-  font-weight: 600;
-}
-.cw-badge-online {
-  color: #4ade80;
-  border-color: rgba(74, 222, 128, 0.3);
-  background: rgba(74, 222, 128, 0.08);
 }
 
 /* ── Connector inline MCP & Codemod config drawer ── */
@@ -1723,8 +1413,6 @@ body[data-view="cloudworks"] .eva-panel {
 }
 @media (max-width: 640px) {
   .cw-wrap { padding: 12px 12px 32px !important; }
-  .cw-llm-info { grid-template-columns: 1fr; }
-  .cw-quick-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .drive-grid { grid-template-columns: 1fr; }
   .drive-file-card { flex-wrap: wrap; }
   .drive-file-actions { width: 100%; justify-content: flex-end; }
@@ -1733,20 +1421,17 @@ body[data-view="cloudworks"] .eva-panel {
   .mail-grid { grid-template-columns: 1fr; }
 }
 
-/* ═══ PC CLOUDWORKS EXECUTIVE PRO ═══ */
+/* ═══════════════════════════════════════════════════════════════
+   CLOUDWORKS EXECUTIVE PRO (WEB & MOBILE)
+   ═══════════════════════════════════════════════════════════════ */
 #viewCloudworks .cw-page-header {
   padding: 16px 24px !important;
   background: #121216 !important;
   border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
 }
 #viewCloudworks .cw-page-title {
-  font-family: Inter, system-ui, sans-serif !important;
-  font-weight: 700 !important;
   font-size: 1.08em !important;
   letter-spacing: -0.015em !important;
-  background: none !important;
-  -webkit-text-fill-color: #f4f4f8 !important;
-  color: #f4f4f8 !important;
 }
 #viewCloudworks .cw-page-badge {
   font-family: Inter, system-ui, sans-serif !important;
@@ -1765,66 +1450,167 @@ body[data-view="cloudworks"] .eva-panel {
   margin: 0 auto !important;
   padding: 20px 24px 48px !important;
 }
-.cw-pc-grid,
-.cw-pc-bottom {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px;
-  margin-bottom: 14px;
-  align-items: stretch;
+#viewCloudworks .cw-stats-bar {
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  gap: 12px !important;
+  margin-bottom: 16px !important;
 }
-.cw-pc-grid > .cw-section,
-.cw-pc-bottom > .cw-section {
-  margin-bottom: 0 !important;
+#viewCloudworks .cw-stat-card {
+  padding: 14px 16px !important;
+  border-radius: 14px !important;
+  gap: 12px !important;
+}
+#viewCloudworks .cw-stat-icon {
+  width: 40px !important;
+  height: 40px !important;
+  border-radius: 10px !important;
+}
+#viewCloudworks .cw-stat-val {
+  font-size: 1.45em !important;
+  font-weight: 700 !important;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1 !important;
+}
+#viewCloudworks .cw-stat-lbl {
+  font-size: 0.74em !important;
+  color: #9a9aa8 !important;
+  margin-top: 2px !important;
+}
+.cw-web-bento {
+  align-items: stretch !important;
+  margin-bottom: 18px !important;
+}
+.cw-web-card-col {
+  display: flex !important;
+  flex-direction: column !important;
   height: 100%;
+  margin-bottom: 0 !important;
 }
-.cw-section-header {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 13px 16px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
-}
-.cw-section-body {
-  padding: 16px;
-}
-.cw-svg-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  color: #cbd5e1;
-}
-.cw-quick-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
-  margin-bottom: 14px;
-}
-.cw-quick-btn {
+.cw-web-card-body {
+  flex: 1 1 auto;
   display: flex;
   flex-direction: column;
+  gap: 12px;
+  padding: 16px !important;
+}
+.cw-web-prompt {
+  width: 100% !important;
+  min-height: 92px !important;
+  resize: vertical;
+  box-sizing: border-box !important;
+}
+.cw-web-card-footer {
+  margin-top: auto;
+  display: flex;
   align-items: center;
-  justify-content: center;
-  gap: 6px;
-  padding: 12px 10px;
-  background: #131317 !important;
-  border: 1px solid rgba(255, 255, 255, 0.08) !important;
-  border-radius: 11px !important;
-  color: #e4e4ec;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.cw-deploy-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.cw-deploy-step {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 11px;
+  background: #121216;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 9px;
   font-size: 0.78em;
+  color: #e2e8f0;
+}
+.cw-deploy-tag {
+  font-size: 0.85em;
   font-weight: 600;
-  cursor: pointer;
 }
-.cw-quick-btn:hover {
-  border-color: rgba(0, 212, 255, 0.35) !important;
-  background: rgba(0, 212, 255, 0.06) !important;
+.cw-deploy-tag.cyan { color: #38bdf8; }
+.cw-deploy-tag.green { color: #34d399; }
+.cw-block-label {
+  font-size: 0.76em;
+  font-weight: 700;
+  color: #94a3b8;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  margin: 18px 0 10px;
 }
-.cw-quick-icon { display: inline-flex; color: #38bdf8; }
-@media (max-width: 860px) {
-  .cw-pc-grid,
-  .cw-pc-bottom {
-    grid-template-columns: 1fr;
-  }
+#viewCloudworks .cw-card {
+  padding: 14px 16px !important;
+  border-radius: 14px !important;
+}
+.cw-card-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.cw-card-right-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+#viewCloudworks .cw-card-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: none !important;
+}
+.cw-activity-box {
+  padding: 8px 14px !important;
+}
+.cw-log-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 2px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  font-size: 0.8em;
+}
+.cw-log-row:last-child { border-bottom: none; }
+.cw-log-pill {
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.76em;
+  font-weight: 600;
+  flex-shrink: 0;
+}
+.cw-log-pill.ok { background: rgba(52, 211, 153, 0.14); color: #34d399; }
+.cw-log-pill.err { background: rgba(248, 113, 113, 0.14); color: #f87171; }
+.cw-log-pill.run { background: rgba(56, 189, 248, 0.14); color: #38bdf8; }
+.cw-log-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #e4e4ec;
+}
+.cw-log-time {
+  color: #71717a;
+  font-size: 0.84em;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+@media (max-width: 640px) {
+  #viewCloudworks .cw-page-header { padding: 12px 14px !important; }
+  #viewCloudworks .cw-wrap { padding: 14px 12px 36px !important; }
+  #viewCloudworks .cw-stats-bar { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; gap: 8px !important; }
+  #viewCloudworks .cw-stat-card { padding: 10px 10px !important; flex-direction: column; align-items: flex-start !important; gap: 6px !important; }
+  #viewCloudworks .cw-stat-icon { width: 32px !important; height: 32px !important; }
+  #viewCloudworks .cw-stat-val { font-size: 1.2em !important; }
+  .cw-card-right-group { width: 100%; justify-content: flex-end; }
+  .cw-log-row { flex-wrap: wrap; gap: 6px; }
+  .cw-log-time { margin-left: auto; }
 }
 
 /* ═══ MULTI-ACCOUNT WORKSPACE STRIP, MODE BANNER, MAIL & DRIVE OVERHAUL ═══ */
@@ -2289,4 +2075,39 @@ body[data-view="cloudworks"] .eva-panel {
   flex-wrap: wrap;
   padding-top: 6px;
   border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+/* Badges Expérimental CloudWorks */
+.cw-nav-exp-badge {
+  margin-left: auto;
+  font-size: 0.56em;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: rgba(245, 158, 11, 0.16);
+  color: #fbbf24;
+  border: 1px solid rgba(245, 158, 11, 0.38);
+  flex-shrink: 0;
+}
+.cw-exp-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.68em;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.16), rgba(217, 119, 6, 0.14));
+  color: #fbbf24;
+  border: 1px solid rgba(245, 158, 11, 0.4);
+  cursor: pointer;
+  transition: background 0.18s, border-color 0.18s;
+}
+.cw-exp-badge:hover {
+  background: rgba(245, 158, 11, 0.25);
+  border-color: rgba(251, 191, 36, 0.65);
 }
