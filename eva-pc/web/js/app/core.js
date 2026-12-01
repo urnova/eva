@@ -771,7 +771,9 @@ function renderMdDom(text, container) {
         '</div>';
         var rows = '';
         if (!items.length) {
-          rows = '<div class="eva-agent-empty">Aucun élément trouvé pour cette période ou recherche.</div>';
+          var emptyMsg = payload.emptyMessage ||
+            (payload.windowDays ? ('Aucun événement prévu dans les ' + payload.windowDays + ' prochains jours.') : 'Aucun élément trouvé pour cette période ou recherche.');
+          rows = '<div class="eva-agent-empty">' + _escMd(emptyMsg) + '</div>';
         } else {
           rows = items.map(function(it, idx) {
             var styleAttr = 'style="--eva-idx:' + idx + '"';

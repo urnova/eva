@@ -69,6 +69,8 @@ async function routeMessage(id,prompt){
   {role:'assistant',content:'{"route":"action"}'},
   {role:'user',content:'N\'ouvre pas YouTube et ne fais rien'},
   {role:'assistant',content:'{"route":"conversation"}'},
+  {role:'user',content:'Tu as cherché sur une période de combien de jours ?'},
+  {role:'assistant',content:'{"route":"conversation"}'},
   {role:'user',content:prompt}
  ];
  const response=await w.eva.system.llmChat(messages,{sessionId:id,jsonSchema:schema,maxTokens:64,temperature:0,stopTriggers:[]});

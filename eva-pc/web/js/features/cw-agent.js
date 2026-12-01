@@ -189,7 +189,7 @@ CWAgent.prototype.run=async function(prompt,emit){
     'Outils disponibles: folder_create (creer un dossier), file_create (creer tout fichier texte/code: .html, .py, .css, .txt, .md, .json, .csv — jamais .js/.bat/.ps1), web_browse (ouvrir un site web ou URL comme YouTube, Google, Gmail), app_launch (ouvrir une application Windows comme Edge, Chrome, Bloc-notes, Calculatrice, ou un fichier cree .html/.py/.txt/.pdf, ou un navigateur sur une URL), app_resolve (verifier une app locale), folder_organize (trier dossier), file_list, file_read, file_search, pdf_create, excel_create, screenshot_take, system_status, data_analyze, command_run.\n'+
     'Regles :\n'+
     '- Pour ouvrir un site web (YouTube, Google, Twitch, URL...), utilise web_browse (ou app_launch avec URL) directement sans app_resolve.\n'+
-    '- Pour ouvrir une application Windows (Edge, Chrome, Discord, Spotify, Calculatrice, Bloc-notes...), utilise app_launch directement.\n'+
+    '- Pour ouvrir une application Windows (Chrome, Edge, Firefox, Brave, Discord, Spotify, Calculatrice, Bloc-notes...), utilise app_launch directement avec le nom exact de l application et args=null — n ouvre JAMAIS Edge ou google.com quand Chrome est demande.\n'+
     '- Si un dossier ET un ou plusieurs fichiers (.html, .py, .txt, etc.) sont demandes : mets folder_create, puis UN step file_create distinct par fichier, puis app_launch si ouverture demandee.\n'+
     '- Utilise toujours file_create (JAMAIS document_create) pour les pages web HTML et les scripts Python.\n'+
     '- N invente pas d etapes inutiles.';

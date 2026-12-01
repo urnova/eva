@@ -1,31 +1,101 @@
+var _convsSyncUid = null;
+var _convsPinnedUnsub = null;
+var _convsRecentUnsub = null;
+var _convsPinnedMap = {};
+var _convsRecentMap = {};
+var _convsLoadedDispatched = false;
+
+function _convTsMs(v) {
+  if (!v) return 0;
+  if (typeof v.toMillis === 'function') return v.toMillis();
+  if (typeof v === 'object' && typeof v.seconds === 'number') return v.seconds * 1000;
+  if (v instanceof Date) return v.getTime();
+  return Number(v) || 0;
+}
+
+function _cleanupConvsSync() {
+  if (_convsPinnedUnsub) { try { _convsPinnedUnsub(); } catch(_) {} _convsPinnedUnsub = null; }
+  if (_convsRecentUnsub) { try { _convsRecentUnsub(); } catch(_) {} _convsRecentUnsub = null; }
+  _convsPinnedMap = {};
+  _convsRecentMap = {};
+  _convsSyncUid = null;
+}
+
+function _mergeAndRenderConvs() {
+  var tempMap = Object.assign({}, _convsRecentMap, _convsPinnedMap);
+  var all = Object.values(tempMap);
+  all.sort(function(a, b) {
+    if (a.isPinned && !b.isPinned) return -1;
+    if (!a.isPinned && b.isPinned) return 1;
+    if (a.isPinned && b.isPinned) {
+      return _convTsMs(b.pinnedAt) - _convTsMs(a.pinnedAt);
+    }
+    return _convTsMs(b.updatedAt) - _convTsMs(a.updatedAt);
+  });
+  S.convs = all;
+  if (S.convId) {
+    var active = tempMap[S.convId];
+    if (active && active.title) {
+      var hdr = document.getElementById('convTitleHeader');
+      if (hdr && hdr.textContent !== active.title) hdr.textContent = active.title;
+    }
+  }
+  var si = document.getElementById('searchInput');
+  renderConvs(si ? si.value : '');
+  if (!_convsLoadedDispatched) {
+    _convsLoadedDispatched = true;
+    document.dispatchEvent(new CustomEvent('eva:appFullyLoaded'));
+  }
+}
+
 async function loadConvs() {
-  if (!S.user) { document.dispatchEvent(new CustomEvent('eva:appFullyLoaded')); return; }
+  if (!S.user) {
+    _cleanupConvsSync();
+    if (!_convsLoadedDispatched) {
+      _convsLoadedDispatched = true;
+      document.dispatchEvent(new CustomEvent('eva:appFullyLoaded'));
+    }
+    return;
+  }
+  var uid = S.user.uid;
+  if (_convsSyncUid === uid && _convsRecentUnsub) {
+    _mergeAndRenderConvs();
+    return;
+  }
+  _cleanupConvsSync();
+  _convsSyncUid = uid;
+  _convsLoadedDispatched = false;
+
   try {
-    var pinnedSnap = await db.collection('users').doc(S.user.uid)
-      .collection('conversations').where('isPinned', '==', true).get();
-    var recentSnap = await db.collection('users').doc(S.user.uid)
-      .collection('conversations').orderBy('updatedAt','desc').limit(50).get();
-    
-    var tempMap = {};
-    pinnedSnap.forEach(function(d){ tempMap[d.id] = Object.assign({id:d.id},d.data()); });
-    recentSnap.forEach(function(d){ tempMap[d.id] = Object.assign({id:d.id},d.data()); });
-    
-    var all = Object.values(tempMap);
-    all.sort(function(a, b) {
-      if (a.isPinned && !b.isPinned) return -1;
-      if (!a.isPinned && b.isPinned) return 1;
-      if (a.isPinned && b.isPinned) {
-          return (b.pinnedAt || 0) - (a.pinnedAt || 0);
-      }
-      return (b.updatedAt || 0) - (a.updatedAt || 0);
+    var col = db.collection('users').doc(uid).collection('conversations');
+    _convsPinnedUnsub = col.where('isPinned', '==', true).onSnapshot(function(snap) {
+      var nextPinned = {};
+      snap.forEach(function(d) { nextPinned[d.id] = Object.assign({ id: d.id }, d.data()); });
+      _convsPinnedMap = nextPinned;
+      _mergeAndRenderConvs();
+    }, function(e) {
+      console.warn('loadConvs pinned onSnapshot:', e);
     });
-    
-    S.convs = all;
-    renderConvs();
-  } catch(e) { console.error('loadConvs:',e); }
-  
-  // Signaler que l'interface est prete pour enlever le splash screen
-  document.dispatchEvent(new CustomEvent('eva:appFullyLoaded'));
+
+    _convsRecentUnsub = col.orderBy('updatedAt', 'desc').limit(50).onSnapshot(function(snap) {
+      var nextRecent = {};
+      snap.forEach(function(d) { nextRecent[d.id] = Object.assign({ id: d.id }, d.data()); });
+      _convsRecentMap = nextRecent;
+      _mergeAndRenderConvs();
+    }, function(e) {
+      console.error('loadConvs recent onSnapshot:', e);
+      if (!_convsLoadedDispatched) {
+        _convsLoadedDispatched = true;
+        document.dispatchEvent(new CustomEvent('eva:appFullyLoaded'));
+      }
+    });
+  } catch(e) {
+    console.error('loadConvs:', e);
+    if (!_convsLoadedDispatched) {
+      _convsLoadedDispatched = true;
+      document.dispatchEvent(new CustomEvent('eva:appFullyLoaded'));
+    }
+  }
 }
 
 window._convTab = window._convTab || 'chat';

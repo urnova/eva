@@ -14,7 +14,7 @@ async function saveChatMsg(role,text){
  }
  await convsCol.doc(w.S.convId).collection('messages').add({role,content:text,timestamp:now});
 }
-const PC_HINT_RE=/(ouvr|lanc|cr[eé]|fais|g[eé]n[eè]re|[eé]cris|effac|supprim|d[eé]plac|rang|tri|copi|coll|renomm|ferm|quitt|tue|kill|arr[eê]t|red[eé]marr|[eé]teins|verrouill|veille|captur|screenshot|ex[eé]cut|install|d[eé]sinstall|t[eé]l[eé]charg|cherch.*sur\s|va\s+sur\s|script|powershell|cmd|terminal|syst[eè]me|sysinfo|cpu|gpu|ram|disque|batterie|volume|luminosit|wifi|bluetooth|fichier|dossier|r[eé]pertoire|bureau|desktop|document|t[eé]l[eé]chargement|downloads|html|\.html?|\.py|python|txt|\.txt|pdf|\.pdf|json|csv|xlsx|word|excel|powerpoint|app|appli|logiciel|programme|fen[eê]tre|pc|ordinateur|machine|whatsapp|discord|spotify|chrome|edge|firefox|brave|youtube|google|github|tetris|bloc[- ]?notes?|notepad|calculatrice|calc|vscode|explorateur|explorer|param[eè]tres)/i;
+const PC_HINT_RE=/(ouvr|lanc|cr[eé]|fais|g[eé]n[eè]re|[eé]cris|effac|supprim|d[eé]plac|rang|tri|copi|coll|renomm|ferm|quitt|tue|kill|arr[eê]t|red[eé]marr|[eé]teins|verrouill|veille|captur|screenshot|ex[eé]cut|install|d[eé]sinstall|t[eé]l[eé]charg|cherch[^\n]{0,40}\bsur\s+(?:le\s+pc|l['’]ordinateur|le\s+bureau|mes?\s+(?:fichiers?|dossiers?|documents?)|windows|google|youtube)\b|va\s+sur\s|script|powershell|cmd|terminal|syst[eè]me|sysinfo|cpu|gpu|ram|disque|batterie|volume|luminosit|wifi|bluetooth|fichier|dossier|r[eé]pertoire|bureau|desktop|t[eé]l[eé]chargement|downloads|\.html?|\.py|python|\.txt|\.pdf|json|csv|xlsx|word|excel|powerpoint|app\b|appli|logiciel|programme|fen[eê]tre|\bpc\b|ordinateur|machine|whatsapp|discord|spotify|chrome|edge|firefox|brave|youtube|github|tetris|bloc[- ]?notes?|notepad|calculatrice|calc|vscode|explorateur|explorer|param[eè]tres)/i;
 async function route(text){
  if(!text||!w.S?.user||!w.CWBus)return false;
  if(/^\/chat\s/i.test(text))return false;
@@ -22,7 +22,8 @@ async function route(text){
  if(routing){w.toast?.('Routage deja en cours','info');return true;}
  const forced=/^\/pc\s/i.test(text),prompt=forced?text.replace(/^\/pc\s/i,''):text;
  const isPureWebInfo=/\b(m[eé]t[eé]o|quel temps|temp[eé]rature|actualit[eé]s?|news|qui est|qu['’]est[- ]ce|d[eé]finition|prix|cours)\b/i.test(prompt)&&!/\b(dossier|fichier|bureau|app|appli|logiciel|programme|chrome|edge|tetris|pdf|excel)\b/i.test(prompt);
- if(!forced&&(isPureWebInfo||!PC_HINT_RE.test(prompt)))return false;
+ const isEvaWorkspaceOrMeta=/\b(p[ée]riode|combien\s+de\s+jours|rendez[-\s]?vous|agenda|calendrier|e-?mails?|gmail|drive|contacts?)\b/i.test(prompt)&&!/\b(bureau|desktop|disque|\bpc\b|windows|explorer|chrome|edge|firefox|brave|app\b|appli|logiciel)\b/i.test(prompt);
+ if(!forced&&(isPureWebInfo||isEvaWorkspaceOrMeta||!PC_HINT_RE.test(prompt)))return false;
  if(!forced&&w.eva?.cloudworks?.status){
   try{const st=await w.eva.cloudworks.status();if(!st?.enabled)return false;}catch(_){return false;}
  }

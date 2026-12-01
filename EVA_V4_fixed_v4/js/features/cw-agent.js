@@ -133,6 +133,7 @@ CWAgent.prototype.run=async function(prompt,emit){
     'Outils disponibles: folder_create (creer un dossier), file_create (creer un fichier avec extension .html/.txt/.md), app_resolve (trouver app Store/PWA avant lancement), app_launch (ouvrir une app, URL, dossier ou fichier cree .html/.txt/.pdf), folder_organize (trier dossier), file_list, file_read, file_search, pdf_create, excel_create, screenshot_take, system_status.\n'+
     'Regles :\n'+
     '- Si un dossier ET plusieurs fichiers sont demandes : mets d abord folder_create, puis UN step file_create distinct par fichier (avec chemin complet et extension .html ou .txt), puis app_launch si ouverture demandee.\n'+
+    '- Si l utilisateur demande d ouvrir Chrome (ou Firefox, Edge, Brave...) sans URL precise, utilise app_launch avec target="Chrome" et args=null (jamais Edge ou google.com a la place).\n'+
     '- Si une app locale Windows/Store (WhatsApp, Spotify, Discord...) doit etre ouverte, mets d abord app_resolve puis app_launch.\n'+
     '- N invente pas d etapes inutiles.';
    const rp=await w.eva.system.llmChat(

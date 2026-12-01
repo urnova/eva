@@ -6,6 +6,8 @@
   var _muteMic = false;
   var _camOn = false;
   var _camFacing = 'environment';
+  var _camDeviceId = '';
+  var _videoDevices = [];
   var _camStream = null;
   var _camTimer = null;
   var _camCanvas = null;
@@ -32,7 +34,18 @@
   /* Transcriptions du tour courant (sauvegarde automatique en session vocale) */
   var _turnUserTxt = '';
   var _turnEvaTxt = '';
+  var _turnEvaPartTxt = '';
+  var _hasOutputTranscript = false;
   var _bargeFrames = 0;
+
+  function _isGeminiThoughtText(t) {
+    var s = String(t || '').trim();
+    if (!s) return true;
+    if (/^\*\*[^*\n]{2,90}\*\*/.test(s)) return true;
+    if (/^(?:Initiating|Formulating|Considering|Analyzing|Thinking|Planning|Assessing)\b/i.test(s)) return true;
+    if (/\b(?:I've registered the user|My primary focus is now|I intend to introduce myself|The user's greeting)\b/i.test(s)) return true;
+    return false;
+  }
 
   var SVG_MIC = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>';
   var SVG_MIC_OFF = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><line x1="2" y1="2" x2="22" y2="22"/><path d="M18.89 13.23A7.12 7.12 0 0 0 19 12v-2"/><path d="M5 10v2a7 7 0 0 0 12 5"/><path d="M15 9.34V5a3 3 0 0 0-5.68-1.33"/><path d="M9 9v3a3 3 0 0 0 5.12 2.12"/><line x1="12" y1="19" x2="12" y2="22"/></svg>';
@@ -69,6 +82,9 @@
     '.eva-live-cam-wrap.visible{display:block;}',
     '#evaLiveCamVideo{width:100%;height:100%;object-fit:cover;display:block;}',
     '.eva-live-cam-flip{position:absolute;bottom:6px;right:6px;width:28px;height:28px;border-radius:50%;border:1px solid rgba(255,255,255,0.22);background:rgba(10,12,18,0.72);color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;}',
+    '.eva-live-cam-bar{display:none;align-items:center;gap:6px;padding:4px 8px;border-radius:999px;background:rgba(18,19,25,0.92);border:1px solid rgba(0,212,255,0.28);max-width:min(100%,460px);}',
+    '.eva-live-cam-bar.visible{display:inline-flex;}',
+    '.eva-live-cam-select{background:#12131a;color:#e5e7eb;border:1px solid rgba(255,255,255,0.12);border-radius:999px;padding:4px 10px;font-size:0.75em;max-width:240px;outline:none;cursor:pointer;}',
     '.eva-live-bottom{position:relative;z-index:2;width:min(100%,600px);display:flex;flex-direction:column;gap:10px;align-items:center;flex-shrink:0;}',
     '.eva-live-quickform{width:min(100%,520px);display:flex;align-items:center;gap:8px;background:rgba(20,21,28,0.92);border:1px solid rgba(255,255,255,0.1);border-radius:999px;padding:5px 6px 5px 16px;box-shadow:0 8px 24px rgba(0,0,0,0.4);}',
     '.eva-live-quickform:focus-within{border-color:rgba(0,212,255,0.45);}',
@@ -117,6 +133,10 @@
         '</div>' +
       '</div>' +
       '<div class="eva-live-bottom">' +
+        '<div class="eva-live-cam-bar" id="evaLiveCamBar">' +
+          '<span style="font-size:0.72em;color:#67e8f9;font-weight:600;padding-left:4px;">Caméra :</span>' +
+          '<select id="evaLiveCamSelect" class="eva-live-cam-select" aria-label="Sélectionner une caméra"></select>' +
+        '</div>' +
         '<form class="eva-live-quickform" id="evaLiveQuickForm">' +
           '<input type="text" id="evaLiveInput" placeholder="Écrire à E.V.A en direct..." autocomplete="off">' +
           '<button type="submit" aria-label="Envoyer">' + SVG_SEND + '</button>' +
@@ -147,12 +167,25 @@
     };
 
     ov.querySelector('#evaLiveCamFlipBtn').onclick = function() {
-      _camFacing = (_camFacing === 'environment') ? 'user' : 'environment';
-      if (_camOn) {
-        _stopLiveCamera();
-        _startLiveCamera();
-      }
+      _cycleOrFlipCamera();
     };
+
+    var camSel = ov.querySelector('#evaLiveCamSelect');
+    if (camSel) {
+      camSel.onchange = function() {
+        var val = String(this.value || '');
+        if (val.indexOf('facing:') === 0) {
+          _camDeviceId = '';
+          _camFacing = val.slice(7) === 'user' ? 'user' : 'environment';
+        } else if (val.indexOf('dev:') === 0) {
+          _camDeviceId = val.slice(4);
+        }
+        if (_camOn) {
+          _stopLiveCamera(true);
+          _startLiveCamera();
+        }
+      };
+    }
 
     // Bouton Interrompre : coupe immédiatement la parole en cours d'E.V.A
     ov.querySelector('#evaLiveSkipBtn').onclick = function() {
@@ -170,6 +203,8 @@
         _flushGeminiAudioQueue();
         _turnUserTxt = val;
         _turnEvaTxt = '';
+        _turnEvaPartTxt = '';
+        _hasOutputTranscript = false;
         _setLiveState('thinking', val, '');
         _geminiWs.send(JSON.stringify({
           clientContent: { turns: [{ role: 'user', parts: [{ text: val }] }], turnComplete: true }
@@ -188,6 +223,50 @@
     if (rt && replyTxt !== undefined) rt.textContent = replyTxt;
   }
 
+  async function _refreshCameraOptions(activeDeviceId) {
+    var sel = document.getElementById('evaLiveCamSelect');
+    if (!sel) return;
+    var isTouchMobile = /Android|iPhone|iPad|iPod|Mobile|Tablet/i.test(navigator.userAgent || '') || (navigator.maxTouchPoints > 1 && !(w.eva));
+    try {
+      if (navigator.mediaDevices && navigator.mediaDevices.enumerateDevices) {
+        var all = await navigator.mediaDevices.enumerateDevices();
+        _videoDevices = all.filter(function(d) { return d && d.kind === 'videoinput'; });
+      }
+    } catch (_) { _videoDevices = []; }
+
+    var opts = [];
+    if (isTouchMobile || !_videoDevices.length) {
+      opts.push('<option value="facing:environment"' + (!_camDeviceId && _camFacing === 'environment' ? ' selected' : '') + '>Caméra arrière</option>');
+      opts.push('<option value="facing:user"' + (!_camDeviceId && _camFacing === 'user' ? ' selected' : '') + '>Caméra avant</option>');
+    }
+    _videoDevices.forEach(function(d, idx) {
+      var label = (d.label && d.label.trim()) ? d.label.trim() : ('Caméra ' + (idx + 1));
+      var selected = (_camDeviceId && _camDeviceId === d.deviceId) || (!isTouchMobile && !_camDeviceId && activeDeviceId && activeDeviceId === d.deviceId);
+      opts.push('<option value="dev:' + String(d.deviceId).replace(/"/g, '&quot;') + '"' + (selected ? ' selected' : '') + '>' + label.replace(/</g, '&lt;') + '</option>');
+    });
+    sel.innerHTML = opts.join('');
+    var bar = document.getElementById('evaLiveCamBar');
+    if (bar) bar.classList.toggle('visible', !!_camOn);
+  }
+
+  function _cycleOrFlipCamera() {
+    var isTouchMobile = /Android|iPhone|iPad|iPod|Mobile|Tablet/i.test(navigator.userAgent || '') || (navigator.maxTouchPoints > 1 && !(w.eva));
+    if (!isTouchMobile && _videoDevices.length > 1) {
+      var curTrack = _camStream && _camStream.getVideoTracks ? _camStream.getVideoTracks()[0] : null;
+      var curId = _camDeviceId || (curTrack && curTrack.getSettings ? curTrack.getSettings().deviceId : '') || '';
+      var idx = _videoDevices.findIndex(function(d) { return d.deviceId === curId; });
+      var next = _videoDevices[(idx + 1) % _videoDevices.length];
+      _camDeviceId = next ? next.deviceId : '';
+    } else {
+      _camDeviceId = '';
+      _camFacing = (_camFacing === 'environment') ? 'user' : 'environment';
+    }
+    if (_camOn) {
+      _stopLiveCamera(true);
+      _startLiveCamera();
+    }
+  }
+
   /* ── Caméra temps réel (1 fps JPEG vers Gemini Live) ── */
   async function _startLiveCamera() {
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
@@ -195,19 +274,28 @@
       return;
     }
     try {
+      var vConstraint = _camDeviceId
+        ? { deviceId: { exact: _camDeviceId }, width: { ideal: 640 }, height: { ideal: 480 } }
+        : { facingMode: _camFacing, width: { ideal: 640 }, height: { ideal: 480 } };
       try {
-        _camStream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: _camFacing, width: { ideal: 640 }, height: { ideal: 480 } }
-        });
+        _camStream = await navigator.mediaDevices.getUserMedia({ video: vConstraint });
       } catch (_) {
-        _camStream = await navigator.mediaDevices.getUserMedia({ video: true });
+        _camStream = _camDeviceId
+          ? await navigator.mediaDevices.getUserMedia({ video: { deviceId: { exact: _camDeviceId } } }).catch(function() { return navigator.mediaDevices.getUserMedia({ video: true }); })
+          : await navigator.mediaDevices.getUserMedia({ video: true });
       }
       _camOn = true;
+      var activeTrack = _camStream && _camStream.getVideoTracks ? _camStream.getVideoTracks()[0] : null;
+      var activeDevId = (activeTrack && activeTrack.getSettings && activeTrack.getSettings().deviceId) || _camDeviceId || '';
+      await _refreshCameraOptions(activeDevId);
+
       var wrap = document.getElementById('evaLiveCamWrap');
       var vid = document.getElementById('evaLiveCamVideo');
       var btn = document.getElementById('evaLiveCamBtn');
+      var bar = document.getElementById('evaLiveCamBar');
       if (vid) { vid.srcObject = _camStream; try { await vid.play(); } catch(_) {} }
       if (wrap) wrap.classList.add('visible');
+      if (bar) bar.classList.add('visible');
       if (btn) { btn.classList.add('active'); btn.innerHTML = SVG_CAM + '<span>Caméra ON</span>'; }
 
       if (!_camCanvas) _camCanvas = document.createElement('canvas');
@@ -237,7 +325,7 @@
     }
   }
 
-  function _stopLiveCamera() {
+  function _stopLiveCamera(keepBar) {
     _camOn = false;
     if (_camTimer) { clearInterval(_camTimer); _camTimer = null; }
     if (_camStream) {
@@ -247,8 +335,10 @@
     var wrap = document.getElementById('evaLiveCamWrap');
     var vid = document.getElementById('evaLiveCamVideo');
     var btn = document.getElementById('evaLiveCamBtn');
+    var bar = document.getElementById('evaLiveCamBar');
     if (vid) vid.srcObject = null;
     if (wrap) wrap.classList.remove('visible');
+    if (bar && !keepBar) bar.classList.remove('visible');
     if (btn) { btn.classList.remove('active'); btn.innerHTML = SVG_CAM_OFF + '<span>Caméra</span>'; }
   }
 
@@ -804,6 +894,8 @@
     _geminiReady = false;
     _turnUserTxt = '';
     _turnEvaTxt = '';
+    _turnEvaPartTxt = '';
+    _hasOutputTranscript = false;
     _bargeFrames = 0;
     _setLiveState('thinking', 'Connexion à E.V.A Live...', '');
 
@@ -922,6 +1014,7 @@
               _setLiveState(undefined, _turnUserTxt.trim(), undefined);
             }
             if (msg.serverContent.outputTranscription && msg.serverContent.outputTranscription.text) {
+              _hasOutputTranscript = true;
               _turnEvaTxt += msg.serverContent.outputTranscription.text;
               _setLiveState('speaking', undefined, _turnEvaTxt.trim());
             }
@@ -931,19 +1024,24 @@
                 if (part.inlineData && part.inlineData.data && String(part.inlineData.mimeType || '').indexOf('audio/pcm') !== -1) {
                   _playGeminiPcm24k(part.inlineData.data);
                 }
-                if (part.text) {
-                  _turnEvaTxt += (_turnEvaTxt ? ' ' : '') + part.text;
-                  _setLiveState('speaking', undefined, _turnEvaTxt.trim());
+                if (part.text && !part.thought && !_hasOutputTranscript && !_isGeminiThoughtText(part.text)) {
+                  _turnEvaPartTxt += (_turnEvaPartTxt ? ' ' : '') + part.text;
+                  _setLiveState('speaking', undefined, _turnEvaPartTxt.trim());
                 }
               });
             }
             if (msg.serverContent.turnComplete) {
-              if (_turnUserTxt.trim() || _turnEvaTxt.trim()) {
+              var finalReply = _turnEvaTxt.trim() || _turnEvaPartTxt.trim();
+              if (_turnUserTxt.trim() || finalReply) {
                 var saveU = _turnUserTxt.trim();
-                var saveE = _turnEvaTxt.trim();
                 _turnUserTxt = '';
                 _turnEvaTxt = '';
-                _saveLiveExchange(saveU, saveE);
+                _turnEvaPartTxt = '';
+                _hasOutputTranscript = false;
+                _saveLiveExchange(saveU, finalReply);
+              } else {
+                _turnEvaPartTxt = '';
+                _hasOutputTranscript = false;
               }
               if (!_geminiQueuedSources.length) {
                 _setLiveState(_muteMic ? 'muted' : 'listening');
@@ -996,6 +1094,8 @@
     _geminiModelIdx = 0;
     _turnUserTxt = '';
     _turnEvaTxt = '';
+    _turnEvaPartTxt = '';
+    _hasOutputTranscript = false;
     _liveConvId = null;
 
     // Préparer une nouvelle session vocale si aucune conversation Gemini Live en cours
@@ -1009,6 +1109,8 @@
     if (mb) { mb.classList.remove('muted'); mb.innerHTML = SVG_MIC + '<span>Micro actif</span>'; }
     var cb = document.getElementById('evaLiveCamBtn');
     if (cb) { cb.classList.remove('active'); cb.innerHTML = SVG_CAM_OFF + '<span>Caméra</span>'; }
+    var cbar = document.getElementById('evaLiveCamBar');
+    if (cbar) cbar.classList.remove('visible');
 
     _setLiveState('listening', 'Initialisation audio...', '');
     await _initMicAnalyser();
@@ -1019,11 +1121,14 @@
   function closeLiveMode() {
     if (!_active) return;
     _active = false;
-    if (_turnUserTxt.trim() || _turnEvaTxt.trim()) {
-      _saveLiveExchange(_turnUserTxt.trim(), _turnEvaTxt.trim());
+    var finalReply = _turnEvaTxt.trim() || _turnEvaPartTxt.trim();
+    if (_turnUserTxt.trim() || finalReply) {
+      _saveLiveExchange(_turnUserTxt.trim(), finalReply);
     }
     _turnUserTxt = '';
     _turnEvaTxt = '';
+    _turnEvaPartTxt = '';
+    _hasOutputTranscript = false;
     _stopLiveCamera();
     _closeGeminiLiveWs();
     _stopMicAnalyser();

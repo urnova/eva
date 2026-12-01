@@ -424,9 +424,12 @@ window.evaProcessConnectorActions = async function(userText, cleanContent) {
       } else if (entry.kind === 'agenda') {
         var evs = d.events || [];
         var winTxt = d.windowDays ? (' dans les **' + d.windowDays + ' prochains jours**') : ' pour cette période';
+        var hintTxt = (!evs.length && d.nextUpcomingEvent)
+          ? (' Prochain événement trouvé : **' + d.nextUpcomingEvent.title + '** (' + d.nextUpcomingEvent.when + '). Dites « sur 1 mois » pour élargir la recherche.')
+          : '';
         fallbackLines.push(evs.length
           ? ('Voici vos **' + evs.length + '** prochains événements' + winTxt + (d.account ? (' (' + d.account + ')') : '') + ' :')
-          : ('Aucun événement prévu' + winTxt + (d.account ? (' (' + d.account + ')') : '') + '.'));
+          : ('Aucun événement prévu' + winTxt + (d.account ? (' (' + d.account + ')') : '') + '.' + hintTxt));
       } else if (entry.kind === 'drive') {
         var fs = d.files || [];
         fallbackLines.push(fs.length

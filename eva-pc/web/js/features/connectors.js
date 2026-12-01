@@ -1184,10 +1184,42 @@
       merged.sort(function(a, b) {
         return String(a.start || '').localeCompare(String(b.start || ''));
       });
+      var nextUpcomingEvent = null;
+      if (!merged.length && daysAhead === 14 && !action.timeMax && !action.query && rangeVal !== 'all') {
+        try {
+          var extMaxDate = new Date(Date.now() + 45 * 86400000);
+          var peekList = [];
+          await Promise.all(targetCalAccs.map(async function(acc) {
+            try {
+              var pr = await callCalendarBackend({
+                op: 'list',
+                accountId: acc.accountId,
+                accountEmail: acc.email,
+                timeMin: maxDate.toISOString(),
+                timeMax: extMaxDate.toISOString(),
+                maxResults: 2
+              });
+              (pr.items || []).forEach(function(ev) {
+                peekList.push({
+                  title: ev.summary || '(Sans titre)',
+                  when: _formatEventTime(ev),
+                  start: (ev.start && (ev.start.dateTime || ev.start.date)) || '',
+                  accountEmail: acc.email
+                });
+              });
+            } catch (_) {}
+          }));
+          if (peekList.length) {
+            peekList.sort(function(a, b) { return String(a.start || '').localeCompare(String(b.start || '')); });
+            nextUpcomingEvent = peekList[0];
+          }
+        } catch (_) {}
+      }
       return {
         mode: 'google',
         account: targetCalAccs.map(function(a) { return a.email; }).join(', '),
         windowDays: rangeVal === 'all' ? null : daysAhead,
+        nextUpcomingEvent: nextUpcomingEvent,
         events: merged,
         ...(reauthEmails.length ? { partialReauthAccounts: reauthEmails } : {})
       };
@@ -1642,13 +1674,23 @@
       if (!cRes) return null;
       if (cRes.disabled || cRes.needsAuth || cRes.pendingConfirmation) return cRes;
       var cItems = cRes.events || [];
+      var calTitle = 'Agenda ' + (cRes.mode === 'google' ? 'Google' : 'E.V.A') + (cRes.windowDays ? (' · ' + cRes.windowDays + ' prochains jours') : '');
+      var emptyMsg = '';
+      if (!cItems.length && cRes.windowDays) {
+        emptyMsg = 'Aucun événement prévu dans les ' + cRes.windowDays + ' prochains jours.';
+        if (cRes.nextUpcomingEvent) {
+          emptyMsg += ' Prochain événement : « ' + cRes.nextUpcomingEvent.title + ' » (' + cRes.nextUpcomingEvent.when + ').';
+        }
+      }
       return {
         kind: 'agenda',
         data: cRes,
         cardBlock: '```eva-agenda\n' + _safeCardJson({
-          title: 'Agenda ' + (cRes.mode === 'google' ? 'Google' : 'E.V.A'),
+          title: calTitle,
           account: cRes.account || '',
           mode: cRes.mode || 'google',
+          windowDays: cRes.windowDays || null,
+          emptyMessage: emptyMsg,
           events: cItems.slice(0, 10)
         }) + '\n```'
       };

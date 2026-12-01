@@ -63,7 +63,11 @@ function resolveSiteUrl(raw:string):string|null{
  return null;
 }
 function normalizeAppAlias(raw:string):string{
- const clean=String(raw||'').trim().replace(/^["']|["']$/g,'');
+ let clean=String(raw||'').trim().replace(/^["']|["']$/g,'');
+ clean=clean
+  .replace(/^(?:l['’]?\s*)?(?:appli(?:cation)?|logiciel|programme)\s+/i,'')
+  .replace(/\s+(?:l['’]?\s*)?(?:appli(?:cation)?|logiciel|programme)$/i,'')
+  .trim();
  const low=clean.toLowerCase();
  return Object.hasOwn(APP_ALIASES,low)?APP_ALIASES[low]:clean;
 }
@@ -103,12 +107,25 @@ async function localPath(value,write=false){
  if(write&&roots.some(r=>p.toLowerCase()===r.toLowerCase()||p.toLowerCase().startsWith(r.toLowerCase()+path.sep)))throw Error('PROTECTED_PATH');
  return p;
 }
+function cleanPsStderr(stderr:string):string{
+ const s=String(stderr||'');
+ if(!s.includes('<Objs')&&!s.includes('#< CLIXML'))return s;
+ const errs=[];
+ const re=/<S\s+S="Error">([\s\S]*?)<\/S>/gi;
+ let m;
+ while((m=re.exec(s))!==null){
+  const line=m[1].replace(/_x000D_|_x000A_/g,' ').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&amp;/g,'&').replace(/&quot;/g,'"').trim();
+  if(line&&!/^\+\s|~+/.test(line)&&!/^Au caract[eè]re Ligne:/i.test(line))errs.push(line);
+ }
+ if(errs.length)return errs.join(' ').replace(/\s+/g,' ').trim();
+ return s.replace(/#< CLIXML[\s\S]*?<\/Objs>/gi,'').trim()||s;
+}
 function execFile(file,args=[],signal,timeout=30000){return new Promise((resolve,reject)=>{
- cp.execFile(file,args,{windowsHide:true,timeout,maxBuffer:1024*1024,signal,encoding:'utf8'},(e,stdout,stderr)=>e?reject(Error((stderr||e.message).slice(0,1500))):resolve(stdout));
+ cp.execFile(file,args,{windowsHide:true,timeout,maxBuffer:1024*1024,signal,encoding:'utf8'},(e,stdout,stderr)=>e?reject(Error((cleanPsStderr(stderr)||e.message).slice(0,1500))):resolve(stdout));
 });}
 function ps(script,params,signal){
  const data=Buffer.from(JSON.stringify(params),'utf8').toString('base64');
- const prefix="$ErrorActionPreference='Stop'; [Console]::OutputEncoding=[Text.Encoding]::UTF8; $p=ConvertFrom-Json ([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('"+data+"'))); ";
+ const prefix="$ProgressPreference='SilentlyContinue'; $ErrorActionPreference='Stop'; [Console]::OutputEncoding=[Text.Encoding]::UTF8; $p=ConvertFrom-Json ([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('"+data+"'))); ";
  return execFile('powershell.exe',['-NoLogo','-NoProfile','-NonInteractive','-EncodedCommand',Buffer.from(prefix+script,'utf16le').toString('base64')],signal);
 }
 function privateIP(ip){
@@ -326,12 +343,58 @@ export function installCWRuntime({ipcMain,dialog,shell,BrowserWindow,store,mainW
         if($exePath){ break }
        }
       };
+      if(-not $exePath){
+       $pf86=[Environment]::GetEnvironmentVariable('ProgramFiles(x86)');
+       $knownExes=@{
+        'chrome.exe'=@(($env:ProgramFiles+"\\Google\\Chrome\\Application\\chrome.exe"),($pf86+"\\Google\\Chrome\\Application\\chrome.exe"),($env:LOCALAPPDATA+"\\Google\\Chrome\\Application\\chrome.exe"));
+        'msedge.exe'=@(($pf86+"\\Microsoft\\Edge\\Application\\msedge.exe"),($env:ProgramFiles+"\\Microsoft\\Edge\\Application\\msedge.exe"),($env:LOCALAPPDATA+"\\Microsoft\\Edge\\Application\\msedge.exe"));
+        'firefox.exe'=@(($env:ProgramFiles+"\\Mozilla Firefox\\firefox.exe"),($pf86+"\\Mozilla Firefox\\firefox.exe"),($env:LOCALAPPDATA+"\\Mozilla Firefox\\firefox.exe"));
+        'brave.exe'=@(($env:ProgramFiles+"\\BraveSoftware\\Brave-Browser\\Application\\brave.exe"),($pf86+"\\BraveSoftware\\Brave-Browser\\Application\\brave.exe"),($env:LOCALAPPDATA+"\\BraveSoftware\\Brave-Browser\\Application\\brave.exe"));
+        'opera.exe'=@(($env:LOCALAPPDATA+"\\Programs\\Opera\\opera.exe"),($env:LOCALAPPDATA+"\\Programs\\Opera GX\\opera.exe"),($env:ProgramFiles+"\\Opera\\launcher.exe"));
+        'code.exe'=@(($env:LOCALAPPDATA+"\\Programs\\Microsoft VS Code\\Code.exe"),($env:ProgramFiles+"\\Microsoft VS Code\\Code.exe"))
+       };
+       $tl=$t.ToLowerInvariant();
+       if($knownExes.ContainsKey($tl)){
+        foreach($cand in $knownExes[$tl]){
+         if($cand -and (Test-Path $cand)){ $exePath=$cand; break }
+        }
+       }
+      };
+      if(-not $exePath){
+       $searchKey=($t -replace '\\.exe$','');
+       $uninstKeys=@("HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*","HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*","HKLM:\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*");
+       foreach($uk in $uninstKeys){
+        $uItem=Get-ItemProperty $uk -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -like ("*"+$searchKey+"*") -or $_.DisplayIcon -like ("*"+$t+"*") } | Select-Object -First 1;
+        if($uItem){
+         if($uItem.DisplayIcon){ $m=[regex]::Match($uItem.DisplayIcon,'([^",]+\\.exe)'); if($m.Success -and (Test-Path $m.Groups[1].Value)){ $exePath=$m.Groups[1].Value; break } }
+         if($uItem.InstallLocation){
+          $candExe=Join-Path $uItem.InstallLocation $t;
+          if(Test-Path $candExe){ $exePath=$candExe; break }
+         }
+        }
+       }
+      };
       if($exePath){
        if($arg){ Start-Process -FilePath $exePath -ArgumentList $arg -ErrorAction Stop }
        else{ Start-Process -FilePath $exePath -ErrorAction Stop };
        Write-Output ("EXE:"+$exePath); exit 0
       };
-      if($arg){ throw "BROWSER_EXE_NOT_FOUND" };
+      if($arg -and ($arg -notmatch '^about:blank$')){
+       foreach($dir in @($env:ProgramData+"\\Microsoft\\Windows\\Start Menu\\Programs",$env:APPDATA+"\\Microsoft\\Windows\\Start Menu\\Programs")){
+        if(Test-Path $dir){
+         $scKey=($t -replace '\\.exe$','');
+         $lnkB=Get-ChildItem -Path $dir -Recurse -Filter "*.lnk" -ErrorAction SilentlyContinue | Where-Object { $_.BaseName -ieq $raw -or $_.BaseName -ieq $scKey -or $_.BaseName -like ("*"+$scKey+"*") } | Select-Object -First 1;
+         if($lnkB){
+          $sh=New-Object -ComObject WScript.Shell; $sc=$sh.CreateShortcut($lnkB.FullName);
+          if($sc.TargetPath -and (Test-Path $sc.TargetPath)){
+           Start-Process -FilePath $sc.TargetPath -ArgumentList $arg -ErrorAction Stop;
+           Write-Output ("EXE:"+$sc.TargetPath); exit 0
+          }
+         }
+        }
+       };
+       throw ("Navigateur introuvable sur ce PC : "+$raw)
+      };
       $apps=@(Get-StartApps);
       $rawEsc=[regex]::Escape($raw);
       $app=$apps | Where-Object { $_.AppID -ieq $raw -or $_.AppID -ieq $t } | Select-Object -First 1;
