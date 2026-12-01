@@ -262,11 +262,11 @@ def main():
 
     pre_speech_blocks = []
     MAX_PRE_SPEECH = 6
-    MAX_SPEECH_SAMPLES = SAMPLE_RATE * 16
+    MAX_SPEECH_SAMPLES = SAMPLE_RATE * 35
     speech_blocks = []
     in_speech = False
     silence_blocks_count = 0
-    SILENCE_THRESHOLD_BLOCKS = 8
+    SILENCE_THRESHOLD_BLOCKS = 11
     NOISE_FLOOR = 0.0012
     peak_rms = 0.0
     speech_started_at = 0.0

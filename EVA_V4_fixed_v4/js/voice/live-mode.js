@@ -75,6 +75,15 @@
     '#evaLiveOverlay[data-state="speaking"] .eva-live-wave span{background:linear-gradient(180deg,#34d399,#22d3ee);}',
     '#evaLiveOverlay[data-state="thinking"] .eva-live-wave span{background:linear-gradient(180deg,#c4b5fd,#38bdf8);}',
     '#evaLiveOverlay[data-state="muted"] .eva-live-wave span{opacity:0.3;}',
+    '.eva-live-tool-pill{display:inline-flex;align-items:center;gap:8px;padding:6px 14px;border-radius:999px;background:rgba(15,23,42,0.82);border:1px solid rgba(56,189,248,0.34);box-shadow:0 6px 22px rgba(0,0,0,0.45),0 0 18px rgba(56,189,248,0.14);font-size:0.78em;font-weight:600;color:#e0f2fe;opacity:0;transform:translateY(6px) scale(0.96);pointer-events:none;transition:opacity 0.22s ease,transform 0.22s ease,border-color 0.22s ease,box-shadow 0.22s ease;max-width:min(92vw,440px);backdrop-filter:blur(10px);}',
+    '.eva-live-tool-pill.visible{opacity:1;transform:translateY(0) scale(1);}',
+    '.eva-live-tool-pill[data-kind="brain"]{border-color:rgba(167,139,250,0.48);color:#ede9fe;box-shadow:0 6px 22px rgba(0,0,0,0.45),0 0 20px rgba(167,139,250,0.22);}',
+    '.eva-live-tool-pill[data-kind="cloudworks"]{border-color:rgba(251,146,60,0.5);color:#ffedd5;box-shadow:0 6px 22px rgba(0,0,0,0.45),0 0 20px rgba(249,115,22,0.22);}',
+    '.eva-live-tool-pill[data-kind="mail"]{border-color:rgba(56,189,248,0.5);color:#e0f2fe;}',
+    '.eva-live-tool-pill[data-kind="calendar"]{border-color:rgba(52,211,153,0.5);color:#d1fae5;box-shadow:0 6px 22px rgba(0,0,0,0.45),0 0 20px rgba(16,185,129,0.2);}',
+    '.eva-live-tool-pill[data-kind="weather"],.eva-live-tool-pill[data-kind="search"]{border-color:rgba(96,165,250,0.5);color:#dbeafe;}',
+    '.eva-live-tool-dot{width:8px;height:8px;border-radius:50%;background:currentColor;box-shadow:0 0 10px currentColor;animation:evaLiveToolPulse 1s ease-in-out infinite;flex-shrink:0;}',
+    '@keyframes evaLiveToolPulse{0%,100%{transform:scale(0.82);opacity:0.65;}50%{transform:scale(1.25);opacity:1;}}',
     '.eva-live-transcript{height:96px;flex-shrink:0;overflow-y:auto;width:100%;padding:0 14px;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:5px;scrollbar-width:thin;}',
     '.eva-live-user{font-size:0.84em;color:#94a3b8;max-width:540px;line-height:1.4;}',
     '.eva-live-reply{font-size:0.98em;line-height:1.5;color:#f8fafc;font-weight:500;max-width:580px;}',
@@ -126,6 +135,10 @@
           '<span></span><span></span><span></span><span></span><span></span><span></span>' +
           '<span></span><span></span><span></span><span></span><span></span><span></span>' +
           '<span></span><span></span><span></span><span></span>' +
+        '</div>' +
+        '<div class="eva-live-tool-pill" id="evaLiveToolPill" data-kind="search" aria-live="polite">' +
+          '<span class="eva-live-tool-dot"></span>' +
+          '<span id="evaLiveToolText"></span>' +
         '</div>' +
         '<div class="eva-live-transcript">' +
           '<div class="eva-live-user" id="evaLiveUserText">Parlez naturellement à E.V.A...</div>' +
@@ -516,13 +529,56 @@
     };
   }
 
-  /* ── Prompt système allégé & discipliné pour Gemini Live ── */
+  var _liveToolTimer = null;
+  var _liveMemTouchedThisTurn = false;
+  function _setLiveToolStatus(kind, label, autoHideMs) {
+    var pill = document.getElementById('evaLiveToolPill');
+    var txt = document.getElementById('evaLiveToolText');
+    if (!pill || !txt) return;
+    if (_liveToolTimer) { clearTimeout(_liveToolTimer); _liveToolTimer = null; }
+    if (!label) {
+      pill.classList.remove('visible');
+      return;
+    }
+    pill.setAttribute('data-kind', kind || 'search');
+    txt.textContent = String(label);
+    pill.classList.add('visible');
+    if (autoHideMs && autoHideMs > 0) {
+      _liveToolTimer = setTimeout(function() {
+        pill.classList.remove('visible');
+      }, autoHideMs);
+    }
+  }
+
+  function _formatLiveMemoryGraph(mem) {
+    if (!mem || !Array.isArray(mem.nodes) || !mem.nodes.length) return '';
+    var txt = 'Entités:\n';
+    var nodeMap = {};
+    mem.nodes.forEach(function(n) {
+      var lbl = (n.id === 'utilisateur' ? 'Utilisateur' : (n.label || n.id));
+      nodeMap[n.id] = lbl;
+      if (n.details) txt += '- [' + lbl + '] : ' + n.details + '\n';
+      else txt += '- [' + lbl + ']\n';
+    });
+    if (Array.isArray(mem.links) && mem.links.length) {
+      txt += '\nRelations:\n';
+      mem.links.forEach(function(l) {
+        var src = nodeMap[l.source] || l.source;
+        var tgt = nodeMap[l.target] || l.target;
+        txt += '[' + src + '] -> ' + (l.label || 'lié à') + ' -> [' + tgt + ']\n';
+      });
+    }
+    return txt.trim();
+  }
+
+  /* ── Prompt système complet (Mémoire Évolutive + Outils + Position) pour Gemini Live ── */
   function _buildLiveEvaSystemPrompt() {
     var S = w.S || {};
     var p = S.profile || {};
     var nick = (p.nickname || p.displayName || '').split(' ')[0] || '';
     var clk = _getLiveClockInfo();
     var enabledSvcs = [];
+    var contactsList = [];
     if (w.EVAConnectors && typeof w.EVAConnectors.loadState === 'function') {
       try {
         var st = w.EVAConnectors.loadState();
@@ -530,27 +586,52 @@
         if (st.gmail && st.gmail.mode !== 'off') enabledSvcs.push('Gmail');
         if (st.gdrive && st.gdrive.mode !== 'off') enabledSvcs.push('Google Drive');
       } catch(_) {}
+      try {
+        if (typeof w.EVAConnectors.getContacts === 'function') contactsList = w.EVAConnectors.getContacts() || [];
+      } catch(_) {}
     }
-    if (Array.isArray(S.cwDevices) && S.cwDevices.some(function(d) { return d && d.online; })) {
-      enabledSvcs.push('PC CloudWorks en ligne');
+    var onlinePcs = Array.isArray(S.cwDevices) ? S.cwDevices.filter(function(d) { return d && d.online; }) : [];
+    if (onlinePcs.length) {
+      enabledSvcs.push('PC CloudWorks en ligne (' + onlinePcs.map(function(d){ return d.deviceName || d.deviceId; }).join(', ') + ')');
     }
+
+    var memTxt = (S.adaptationEnabled !== false && S.evaMemory) ? _formatLiveMemoryGraph(S.evaMemory) : '';
+    var locCached = (w.EVALocation && typeof w.EVALocation.getCached === 'function') ? w.EVALocation.getCached() : null;
+    var geoOn = !!(w.EVALocation && typeof w.EVALocation.isEnabled === 'function' && w.EVALocation.isEnabled());
 
     var parts = [
       'Tu es E.V.A (Evolutionary Virtual Assistant), créée par Enzo (Astral Technologie). Tu es EVA, jamais Gemini ou une autre IA.',
       nick ? ('Tu échanges à l\'oral en direct avec ' + nick + '.') : 'Tu échanges à l\'oral en direct avec ton utilisateur.',
-      p.bio ? ('Note profil : ' + String(p.bio).slice(0, 180)) : '',
+      p.bio ? ('Contexte profil : ' + String(p.bio).slice(0, 250)) : '',
+      S.keyPersonality ? String(S.keyPersonality).slice(0, 200) : '',
       'Horloge locale utilisateur au démarrage : ' + clk.frDate + ', ' + clk.hhmm + ' (date ISO : ' + clk.isoDate + ', fuseau : ' + clk.timeZone + ' ' + clk.offsetStr + ').',
-      enabledSvcs.length ? ('Services connectés disponibles sur demande : ' + enabledSvcs.join(', ') + '.') : ''
+      geoOn
+        ? (locCached && locCached.city
+            ? ('Position utilisateur autorisée : ' + locCached.city + (locCached.countryCode ? ' (' + locCached.countryCode + ')' : '') + '.')
+            : 'Position utilisateur : Autorisée (appelle get_user_location ou get_weather si besoin d\'infos locales).')
+        : 'Position utilisateur : Désactivée par l\'utilisateur (ne devine pas sa ville ; pour la météo sans ville précisée, informe-le qu\'il peut activer « Ma position » dans les Paramètres ou Outils).',
+      enabledSvcs.length ? ('Services connectés disponibles sur demande : ' + enabledSvcs.join(', ') + '.') : '',
+      contactsList.length
+        ? ('Contacts enregistrés :\n' + contactsList.slice(0, 20).map(function(c){ return '- ' + c.name + ' <' + c.email + '>' + (c.notes ? ' (' + c.notes + ')' : ''); }).join('\n'))
+        : '',
+      memTxt
+        ? ('MÉMOIRE ÉVOLUTIVE (Cerveau Personnel de l\'utilisateur — à consulter et mettre à jour comme en mode texte) :\n' +
+           'Règle vitale : [Utilisateur] est ton interlocuteur humain. Analyse ses propos par rapport à ce graphe :\n' +
+           '- S\'il affirme ou corrige un fait personnel durable (proche, couleur des yeux, déménagement, goût, métier, projet), appelle remember_fact (mode="replace" s\'il corrige une info fausse/périmée, "append" sinon) !\n' +
+           '- Si l\'info est DÉJÀ connue à l\'identique, ne modifie rien.\n' +
+           '- N\'enregistre JAMAIS de requêtes ponctuelles (recette de cuisine, météo, recherche web, mail ou commande PC).\n\n' + memTxt)
+        : 'MÉMOIRE ÉVOLUTIVE : Utilise search_memory pour vérifier un souvenir et remember_fact uniquement pour mémoriser des faits personnels durables (proches, goûts, vie privée) — jamais pour une recette, météo ou commande ponctuelle.'
     ];
 
     parts.push(
       '[RÈGLES STRICTES DU MODE LIVE]\n' +
       '1. RÉPONDS UNIQUEMENT À CE QUE L\'UTILISATEUR DEMANDE : ne mentionne JAMAIS spontanément ses souvenirs, fichiers PDF, e-mails, rendez-vous ou la météo s\'il ne t\'en parle pas.\n' +
-      '2. OUTILS À LA DEMANDE EXCLUSIVEMENT : n\'appelle un outil (search_memory, query_workspace, create_note, create_calendar_event, execute_pc_task, search_web, remember_fact) QUE si l\'utilisateur le demande explicitement.\n' +
-      '3. HEURE & DATE EXACTES : si l\'utilisateur te demande l\'heure, la date ou conteste l\'heure, appelle OBLIGATOIREMENT l\'outil get_current_datetime pour lire l\'heure locale exacte (' + clk.timeZone + ').\n' +
-      '4. CAMÉRA : tu n\'as AUCUN pouvoir ni bouton pour activer ou couper la caméra. Ne propose JAMAIS d\'allumer ou d\'éteindre la caméra ; commente simplement ce que tu vois uniquement si l\'utilisateur le demande.\n' +
-      '5. BRUIT / AUDIO FLOU : si le micro capte un bruit ambiant ou une phrase inaudible/incomplète, demande poliment de répéter sans inventer ni lancer d\'outil.\n' +
-      '6. STYLE ORAL : 1 à 3 phrases naturelles en français clair, zéro markdown, zéro astérisque.'
+      '2. OUTILS À LA DEMANDE EXCLUSIVEMENT : appelle le bon outil (get_weather, get_user_location, search_memory, remember_fact, query_workspace, send_email, create_note, create_calendar_event, create_reminder, manage_contacts, execute_pc_task, search_web) dès que l\'utilisateur demande l\'action ou partage un fait durable.\n' +
+      '3. MÉTÉO INSTANTANÉE : dès qu\'on te demande la météo, appelle get_weather (sans ville si position activée).\n' +
+      '4. E-MAILS & AGENDA : pour envoyer un e-mail, appelle send_email (prépare une carte de validation humaine ; si plusieurs comptes expéditeurs existent, précise/demande lequel utiliser). Pour l\'agenda, consulte query_workspace(service="agenda").\n' +
+      '5. HEURE & DATE EXACTES : appelle OBLIGATOIREMENT get_current_datetime pour lire l\'heure locale exacte (' + clk.timeZone + ').\n' +
+      '6. CAMÉRA : tu n\'as AUCUN bouton pour activer/couper la caméra ; ne propose jamais de l\'allumer.\n' +
+      '7. STYLE ORAL : 1 à 3 phrases naturelles en français clair, zéro markdown, zéro astérisque.'
     );
     return parts.filter(Boolean).join('\n\n');
   }
@@ -564,8 +645,23 @@
         parameters: { type: 'OBJECT', properties: {} }
       },
       {
+        name: 'get_user_location',
+        description: 'Récupère la ville et position de l\'utilisateur si la géolocalisation est activée.',
+        parameters: { type: 'OBJECT', properties: {} }
+      },
+      {
+        name: 'get_weather',
+        description: 'Donne la météo en temps réel et les prévisions. Utilise la ville indiquée ou la position de l\'utilisateur si activée.',
+        parameters: {
+          type: 'OBJECT',
+          properties: {
+            city: { type: 'STRING', description: 'Ville optionnelle (laisser vide pour utiliser la position autorisée)' }
+          }
+        }
+      },
+      {
         name: 'execute_pc_task',
-        description: 'Exécute une tâche ou commande sur le PC connecté via CloudWorks (ouvrir application, lancer un site, créer/modifier des fichiers, prendre une capture d\'écran, automatiser).',
+        description: 'Exécute une tâche ou commande sur le PC connecté via CloudWorks (ouvrir application, lancer un site, créer/modifier des fichiers, capture d\'écran, automatiser).',
         parameters: {
           type: 'OBJECT',
           properties: {
@@ -577,7 +673,7 @@
       },
       {
         name: 'search_memory',
-        description: 'Recherche un souvenir, fait personnel, proche ou projet enregistré dans le cerveau évolutif d\'E.V.A.',
+        description: 'Recherche un souvenir, proche, préférence ou projet dans le cerveau évolutif d\'E.V.A.',
         parameters: {
           type: 'OBJECT',
           properties: {
@@ -588,13 +684,14 @@
       },
       {
         name: 'remember_fact',
-        description: 'Enregistre une information personnelle durable sur l\'utilisateur ou son entourage dans la mémoire évolutive d\'E.V.A.',
+        description: 'Enregistre ou corrige une information personnelle durable (famille, couple, apparence, goûts, métier, domicile) dans la mémoire évolutive. Ne jamais utiliser pour une recette, météo ou requête ponctuelle.',
         parameters: {
           type: 'OBJECT',
           properties: {
-            entity: { type: 'STRING', description: 'Nom ou sujet de l\'entité (ex: Marie, Projet X)' },
-            details: { type: 'STRING', description: 'Fait durable à mémoriser' },
-            relation: { type: 'STRING', description: 'Lien court avec l\'utilisateur (1 à 3 mots, ex: habite à, travaille sur)' }
+            entity: { type: 'STRING', description: 'Nom ou sujet de l\'entité (ex: utilisateur, Marion, Copine)' },
+            details: { type: 'STRING', description: 'Fait durable à mémoriser ou texte corrigé complet' },
+            relation: { type: 'STRING', description: 'Lien court avec l\'utilisateur (1 à 3 mots, ex: est en couple avec, a pour frère)' },
+            mode: { type: 'STRING', description: '"append" pour ajouter (défaut), "replace" pour corriger une information erronée/obsolète' }
           },
           required: ['entity', 'details']
         }
@@ -612,6 +709,19 @@
         }
       },
       {
+        name: 'create_reminder',
+        description: 'Crée un rappel ou une alarme dans E.V.A.',
+        parameters: {
+          type: 'OBJECT',
+          properties: {
+            title: { type: 'STRING', description: 'Intitulé du rappel' },
+            time: { type: 'STRING', description: 'Heure HH:MM' },
+            date: { type: 'STRING', description: 'Date YYYY-MM-DD optionnelle' }
+          },
+          required: ['title']
+        }
+      },
+      {
         name: 'create_calendar_event',
         description: 'Ajoute un événement dans l\'agenda (Google Calendar si connecté ou agenda interne E.V.A).',
         parameters: {
@@ -626,14 +736,42 @@
       },
       {
         name: 'query_workspace',
-        description: 'Consulte les événements Agenda, emails Gmail ou fichiers Google Drive connectés de l\'utilisateur.',
+        description: 'Consulte les événements Agenda, e-mails Gmail ou fichiers Google Drive connectés de l\'utilisateur.',
         parameters: {
           type: 'OBJECT',
           properties: {
             service: { type: 'STRING', description: 'Service à interroger : agenda, gmail ou drive' },
-            query: { type: 'STRING', description: 'Terme de recherche ou plage (ex: aujourd\'hui, facture)' }
+            query: { type: 'STRING', description: 'Terme de recherche optionnel' },
+            range: { type: 'STRING', description: 'Pour agenda : 2weeks, month, year ou all' }
           },
           required: ['service']
+        }
+      },
+      {
+        name: 'send_email',
+        description: 'Prépare l\'envoi d\'un e-mail via Gmail avec carte de confirmation humaine obligatoire.',
+        parameters: {
+          type: 'OBJECT',
+          properties: {
+            to: { type: 'STRING', description: 'Prénom du contact ou adresse e-mail destinataire' },
+            subject: { type: 'STRING', description: 'Objet du mail' },
+            body: { type: 'STRING', description: 'Corps complet du mail' },
+            accountEmail: { type: 'STRING', description: 'Adresse expéditeur souhaitée si précisée' }
+          },
+          required: ['to', 'subject', 'body']
+        }
+      },
+      {
+        name: 'manage_contacts',
+        description: 'Consulte ou enregistre un contact dans le carnet E.V.A.',
+        parameters: {
+          type: 'OBJECT',
+          properties: {
+            op: { type: 'STRING', description: 'list ou upsert' },
+            name: { type: 'STRING', description: 'Nom du contact' },
+            email: { type: 'STRING', description: 'Email du contact' },
+            notes: { type: 'STRING', description: 'Relation/note (ex: copine)' }
+          }
         }
       },
       {
@@ -654,9 +792,28 @@
     var name = call && call.name;
     var args = (call && call.args) || {};
     var S = w.S || {};
+    var badgeMap = {
+      get_current_datetime: ['search', 'Horloge locale...'],
+      get_user_location: ['weather', 'Localisation...'],
+      get_weather: ['weather', 'Météo en direct...'],
+      execute_pc_task: ['cloudworks', 'CloudWorks — Action sur votre PC...'],
+      search_memory: ['brain', 'Consultation du Cerveau...'],
+      remember_fact: ['brain', 'Mise à jour de la mémoire...'],
+      query_workspace: [args && /gmail|mail/i.test(String(args.service || '')) ? 'mail' : (args && /drive/i.test(String(args.service || '')) ? 'search' : 'calendar'),
+        args && /gmail|mail/i.test(String(args.service || '')) ? 'Agent Gmail — Lecture...' : (args && /drive/i.test(String(args.service || '')) ? 'Google Drive...' : 'Google Agenda...')],
+      send_email: ['mail', 'Agent Gmail — Préparation du mail...'],
+      create_calendar_event: ['calendar', 'Google Agenda — Création...'],
+      create_note: ['note', 'Notes — Sauvegarde...'],
+      create_reminder: ['note', 'Rappel — Création...'],
+      manage_contacts: ['mail', 'Carnet de contacts...'],
+      search_web: ['search', 'Recherche Web...']
+    };
+    var bInfo = badgeMap[name] || ['search', 'Exécution : ' + name + '...'];
+    _setLiveToolStatus(bInfo[0], bInfo[1]);
     try {
       if (name === 'get_current_datetime') {
         var clkNow = _getLiveClockInfo();
+        _setLiveToolStatus(bInfo[0], 'Horloge lue ✓', 1500);
         return {
           ok: true,
           localDate: clkNow.frDate,
@@ -666,6 +823,31 @@
           utcOffset: clkNow.offsetStr
         };
       }
+      if (name === 'get_user_location') {
+        if (!w.EVALocation || !w.EVALocation.isEnabled()) {
+          _setLiveToolStatus('weather', 'Position désactivée', 1800);
+          return { ok: false, disabled: true, message: 'L\'accès à la position est désactivé. L\'utilisateur peut l\'activer dans Paramètres → Profil ou via le bouton « Ma position ».' };
+        }
+        var loc = await w.EVALocation.resolve();
+        _setLiveToolStatus('weather', loc && loc.city ? ('Position : ' + loc.city) : 'Position indisponible', 1800);
+        return loc ? { ok: true, city: loc.city, countryCode: loc.countryCode, lat: loc.lat, lon: loc.lon } : { ok: false, message: 'Impossible de déterminer la position actuellement.' };
+      }
+      if (name === 'get_weather') {
+        if (!w.EVAWebSearch || typeof w.EVAWebSearch.fetchWeather !== 'function') {
+          return { ok: false, message: 'Service météo indisponible.' };
+        }
+        var targetCity = String(args.city || '').trim();
+        var defLoc = (typeof w.EVAWebSearch.resolveDefaultCityAndCountry === 'function')
+          ? await w.EVAWebSearch.resolveDefaultCityAndCountry()
+          : { city: null, countryCode: 'FR', coords: null };
+        if (!targetCity && !defLoc.city && !defLoc.coords) {
+          _setLiveToolStatus('weather', 'Position requise', 1800);
+          return { ok: false, needsLocation: true, message: 'Position désactivée et aucune ville précisée. Invite brièvement l\'utilisateur à activer « Ma position » dans Paramètres ou Outils, ou à donner sa ville.' };
+        }
+        var wTxt = await w.EVAWebSearch.fetchWeather(targetCity || defLoc.city, defLoc.countryCode, targetCity ? null : defLoc.coords);
+        _setLiveToolStatus('weather', 'Météo récupérée ✓', 1800);
+        return wTxt ? { ok: true, weather: wTxt } : { ok: false, message: 'Météo momentanément indisponible.' };
+      }
       if (name === 'execute_pc_task') {
         var dev = null;
         var devices = Array.isArray(S.cwDevices) ? S.cwDevices : [];
@@ -674,14 +856,19 @@
           dev = devices.find(function(d) { return (d.deviceName || '').toLowerCase().includes(qn) && d.online; });
         }
         if (!dev) dev = devices.find(function(d) { return d.online; }) || devices[0];
-        if (!dev) return { ok: false, message: 'Aucun PC CloudWorks enregistré sur ce compte.' };
+        if (!dev) {
+          _setLiveToolStatus('cloudworks', 'Aucun PC en ligne', 2000);
+          return { ok: false, message: 'Aucun PC CloudWorks en ligne sur ce compte.' };
+        }
         if (w.CWBus && typeof w.CWBus.submit === 'function') {
           var tid = await w.CWBus.submit('agentic_task', { prompt: String(args.prompt || '') }, { deviceId: dev.deviceId || dev.id });
           if (typeof w.appendCloudWorksTracker === 'function') w.appendCloudWorksTracker(tid, String(args.prompt || 'Tâche PC'));
+          _setLiveToolStatus('cloudworks', 'CloudWorks lancé sur ' + (dev.deviceName || 'le PC') + ' ✓', 2400);
           return { ok: true, message: 'Tâche envoyée sur ' + (dev.deviceName || 'le PC') + ' (ID ' + tid + ').', taskId: tid };
         }
         if (typeof w.executeEvaAction === 'function') {
           await w.executeEvaAction({ type: 'agentic_task', prompt: String(args.prompt || ''), deviceId: dev.deviceId || dev.id });
+          _setLiveToolStatus('cloudworks', 'CloudWorks lancé ✓', 2400);
           return { ok: true, message: 'Tâche PC lancée via CloudWorks.' };
         }
         return { ok: false, message: 'Module CloudWorks non prêt.' };
@@ -691,11 +878,16 @@
         var mem = S.evaMemory || {};
         var q = String(args.query || '').toLowerCase().trim();
         var hits = (mem.nodes || []).filter(function(n) {
-          return (n.label || '').toLowerCase().includes(q) || (n.details || '').toLowerCase().includes(q);
+          return !q || (n.label || '').toLowerCase().includes(q) || (n.details || '').toLowerCase().includes(q);
         });
+        var relHits = (mem.links || []).filter(function(l) {
+          return !q || (l.source || '').toLowerCase().includes(q) || (l.target || '').toLowerCase().includes(q) || (l.label || '').toLowerCase().includes(q);
+        });
+        _setLiveToolStatus('brain', 'Cerveau consulté ✓', 1600);
         return {
           ok: true,
-          matches: hits.slice(0, 10).map(function(n) { return { label: n.label || n.id, details: n.details || '' }; }),
+          matches: hits.slice(0, 12).map(function(n) { return { id: n.id, label: n.label || n.id, details: n.details || '' }; }),
+          relations: relHits.slice(0, 12),
           totalNodes: (mem.nodes || []).length
         };
       }
@@ -703,17 +895,34 @@
       if (name === 'remember_fact') {
         var ent = String(args.entity || '').trim();
         var det = String(args.details || '').trim();
+        var mode = String(args.mode || 'append').toLowerCase();
         if (!ent || !det) return { ok: false, error: 'Entité ou détail manquant.' };
+        _liveMemTouchedThisTurn = true;
         if (!S.evaMemory) S.evaMemory = { nodes: [{ id: 'utilisateur', label: 'Utilisateur', type: 'person', group: 1 }], links: [] };
-        var id = ent.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '') || ('ent_' + Date.now());
-        var existing = (S.evaMemory.nodes || []).find(function(n) { return n.id === id || (n.label || '').toLowerCase() === ent.toLowerCase(); });
+        if (!Array.isArray(S.evaMemory.nodes)) S.evaMemory.nodes = [];
+        if (!Array.isArray(S.evaMemory.links)) S.evaMemory.links = [];
+        var id = ent.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '') || ('ent_' + Date.now());
+        if (id === 'user' || id === 'moi') id = 'utilisateur';
+        var existing = S.evaMemory.nodes.find(function(n) { return n.id === id || (n.label || '').toLowerCase() === ent.toLowerCase(); });
         if (existing) {
-          existing.details = existing.details ? (existing.details + ' | ' + det) : det;
-        } else {
-          S.evaMemory.nodes.push({ id: id, label: ent, type: 'concept', details: det, group: 2 });
-          if (args.relation) {
-            S.evaMemory.links.push({ source: 'utilisateur', target: id, label: String(args.relation).slice(0, 24) });
+          if (mode === 'replace') {
+            existing.details = det;
+          } else {
+            var curD = String(existing.details || '').trim();
+            if (!curD) existing.details = det;
+            else if (curD.toLowerCase().indexOf(det.toLowerCase()) === -1) existing.details = curD + ' · ' + det;
           }
+        } else {
+          S.evaMemory.nodes.push({ id: id, label: ent, type: 'concept', details: det, group: id === 'utilisateur' ? 1 : 2 });
+        }
+        var targetId = existing ? existing.id : id;
+        if (args.relation && targetId !== 'utilisateur') {
+          var relLbl = String(args.relation).slice(0, 28);
+          var hasRel = S.evaMemory.links.some(function(l) {
+            return ((l.source === 'utilisateur' && l.target === targetId) || (l.source === targetId && l.target === 'utilisateur')) &&
+              String(l.label || '').toLowerCase() === relLbl.toLowerCase();
+          });
+          if (!hasRel) S.evaMemory.links.push({ source: 'utilisateur', target: targetId, label: relLbl });
         }
         if (w.db && S.user) {
           var memPayload = {
@@ -726,6 +935,10 @@
           if (S.profile) S.profile.evaMemory = memPayload;
           await w.db.collection('users').doc(S.user.uid).set({ evaMemory: memPayload }, { merge: true });
         }
+        if (typeof w.renderBrainMap === 'function' && document.getElementById('brainCanvas')) {
+          setTimeout(w.renderBrainMap, 100);
+        }
+        _setLiveToolStatus('brain', 'Cerveau mis à jour ✓', 2000);
         return { ok: true, saved: ent + ' : ' + det };
       }
 
@@ -738,6 +951,21 @@
           createdAt: typeof w.timestamp === 'function' ? w.timestamp() : Date.now(),
           updatedAt: typeof w.timestamp === 'function' ? w.timestamp() : Date.now()
         });
+        _setLiveToolStatus('note', 'Note enregistrée ✓', 1800);
+        return { ok: true, title: args.title };
+      }
+
+      if (name === 'create_reminder') {
+        if (!w.db || !S.user) return { ok: false, error: 'Non connecté' };
+        await w.db.collection('users').doc(S.user.uid).collection('reminders').add({
+          title: args.title || 'Rappel vocal',
+          time: args.time || '',
+          date: args.date || _getLiveClockInfo().isoDate,
+          done: false,
+          source: 'Gemini Live',
+          createdAt: typeof w.timestamp === 'function' ? w.timestamp() : Date.now()
+        });
+        _setLiveToolStatus('note', 'Rappel créé ✓', 1800);
         return { ok: true, title: args.title };
       }
 
@@ -747,7 +975,10 @@
             var gRes = await w.EVAConnectors.runActionStructured({
               type: 'gws_calendar', op: 'create', title: args.title, date: args.date, time: args.time || '09:00'
             });
-            if (gRes && !gRes.authMissing && !gRes.disabled) return { ok: true, result: gRes };
+            if (gRes && !gRes.authMissing && !gRes.disabled) {
+              _setLiveToolStatus('calendar', 'Carte validation Agenda prête ✓', 2000);
+              return { ok: true, result: gRes };
+            }
           } catch(_) {}
         }
         if (w.db && S.user) {
@@ -758,6 +989,7 @@
             description: 'Ajouté en Mode Live',
             createdAt: typeof w.timestamp === 'function' ? w.timestamp() : Date.now()
           });
+          _setLiveToolStatus('calendar', 'Événement ajouté ✓', 1800);
           return { ok: true, message: 'Événement ajouté dans votre agenda E.V.A.' };
         }
         return { ok: false, error: 'Agenda indisponible' };
@@ -768,33 +1000,71 @@
           return { ok: false, message: 'Connecteurs Workspace non chargés.' };
         }
         var svc = String(args.service || 'agenda').toLowerCase();
-        var act = svc === 'gmail' || svc === 'mail'
+        var act = (svc === 'gmail' || svc === 'mail')
           ? { type: 'gws_gmail', op: args.query ? 'search' : 'list', query: args.query || '' }
           : svc === 'drive'
             ? { type: 'gdrive_query', op: 'search', query: args.query || '' }
-            : { type: 'gws_calendar', op: 'list', query: args.query || '' };
+            : { type: 'gws_calendar', op: 'list', query: args.query || '', range: args.range || '' };
         var r = await w.EVAConnectors.runActionStructured(act);
+        _setLiveToolStatus(bInfo[0], (svc === 'gmail' || svc === 'mail') ? 'Gmail consulté ✓' : (svc === 'drive' ? 'Drive consulté ✓' : 'Agenda consulté ✓'), 1800);
         return r || { ok: true, items: [] };
+      }
+
+      if (name === 'send_email') {
+        if (!w.EVAConnectors || typeof w.EVAConnectors.runActionStructured !== 'function') {
+          return { ok: false, message: 'Connecteur Gmail non chargé.' };
+        }
+        var sendRes = await w.EVAConnectors.runActionStructured({
+          type: 'gws_gmail',
+          op: 'send',
+          to: String(args.to || ''),
+          subject: String(args.subject || 'Message'),
+          body: String(args.body || ''),
+          accountEmail: String(args.accountEmail || ''),
+          _structured: false
+        });
+        _setLiveToolStatus('mail', 'Validation mail prête dans le chat ✓', 2200);
+        return sendRes || { ok: true, pendingConfirmation: true, message: 'Brouillon prêt avec carte de validation dans le chat.' };
+      }
+
+      if (name === 'manage_contacts') {
+        if (!w.EVAConnectors || typeof w.EVAConnectors.runActionStructured !== 'function') {
+          return { ok: false, message: 'Carnet de contacts indisponible.' };
+        }
+        var ctRes = await w.EVAConnectors.runActionStructured({
+          type: 'eva_contact',
+          op: args.op || 'list',
+          name: args.name || '',
+          email: args.email || '',
+          notes: args.notes || ''
+        });
+        _setLiveToolStatus('mail', 'Contacts ✓', 1500);
+        return ctRes || { ok: true };
       }
 
       if (name === 'search_web') {
         if (w.EVAWebSearch && typeof w.EVAWebSearch.search === 'function') {
           var webData = await w.EVAWebSearch.search(String(args.query || ''));
+          _setLiveToolStatus('search', 'Recherche terminée ✓', 1600);
           return { ok: true, results: String(webData || 'Aucun résultat trouvé.').slice(0, 3500) };
         }
         return { ok: false, message: 'Recherche web indisponible.' };
       }
 
+      _setLiveToolStatus('', '', 0);
       return { ok: false, error: 'Outil inconnu : ' + name };
     } catch (err) {
+      _setLiveToolStatus('search', 'Erreur outil', 1800);
       return { ok: false, error: (err && err.message) || String(err) };
     }
   }
 
-  /* ── Sauvegarde automatique dans l'onglet Vocal avec tag Gemini Live ── */
+  /* ── Sauvegarde automatique dans l'onglet Vocal + Mise à jour Cerveau comme en mode texte ── */
   async function _saveLiveExchange(userText, evaText) {
     var uTxt = String(userText || '').trim();
     var eTxt = String(evaText || '').trim();
+    var hadDirectMemTouch = _liveMemTouchedThisTurn;
+    _liveMemTouchedThisTurn = false;
     if (!uTxt && !eTxt) return;
     if (!uTxt) uTxt = '[Audio Live]';
     if (!eTxt) return;
@@ -822,6 +1092,9 @@
           if (item) Object.assign(item, patch);
         }
         if (typeof w.renderConvs === 'function') w.renderConvs();
+      }
+      if (!hadDirectMemTouch && S.adaptationEnabled && uTxt !== '[Audio Live]' && uTxt.length >= 6 && typeof w.extractUserInsights === 'function') {
+        w.extractUserInsights(uTxt, eTxt).catch(function(){});
       }
     } catch (e) {
       console.warn('[GeminiLive] Erreur sauvegarde session vocale:', e);
@@ -1005,7 +1278,7 @@
 
           // Exécution des outils natifs (CloudWorks, Cerveau, Notes, Agenda, Drive, Gmail, Web)
           if (msg.toolCall && Array.isArray(msg.toolCall.functionCalls)) {
-            _setLiveState('thinking', undefined, 'Exécution de l\'action demandée...');
+            _setLiveState('thinking', undefined, undefined);
             var responses = [];
             for (var fi = 0; fi < msg.toolCall.functionCalls.length; fi++) {
               var call = msg.toolCall.functionCalls[fi];
@@ -1147,6 +1420,7 @@
     _turnEvaTxt = '';
     _turnEvaPartTxt = '';
     _hasOutputTranscript = false;
+    _setLiveToolStatus('', '', 0);
     _stopLiveCamera();
     _closeGeminiLiveWs();
     _stopMicAnalyser();

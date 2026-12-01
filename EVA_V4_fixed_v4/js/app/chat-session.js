@@ -164,8 +164,7 @@ var CONV_MODELS = {
   gemini: [
     { id:'gemini-2.5-flash',      label:'Gemini 2.5 Flash — Rapide & Gratuit' },
     { id:'gemini-2.5-flash-lite', label:'Gemini 2.5 Flash-Lite — Ultra-rapide' },
-    { id:'gemini-2.5-pro',        label:'Gemini 2.5 Pro — Raisonnement' },
-    { id:'gemini-2.0-flash',      label:'Gemini 2.0 Flash' }
+    { id:'gemini-2.5-pro',        label:'Gemini 2.5 Pro — Raisonnement' }
   ],
   pollinations: [
     { id:'openai',          label:'GPT-4o Mini — Rapide' },

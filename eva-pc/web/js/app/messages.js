@@ -764,7 +764,22 @@ async function handleSend(customText) {
     '- Analyse de documents (PDF, Word, Excel, PowerPoint, TXT, CSV) : ' + (_attachCaps.document ? 'ACTIVÉE.' : 'INDISPONIBLE.') + '\n' +
     '- Recherche approfondie : ' + (_deepOn ? 'ACTIVÉE (analyse multi-sources injectée).' : 'Standard (recherche web automatique si besoin).') +
     (_connAddendum ? '\n' + _connAddendum.trim() : '');
-  var _dateCtx = '\n\n[ DONNÉES TEMPS RÉEL INJECTÉES PAR LE SYSTÈME ]\nDate : ' + _dateStr + '\nHeure actuelle : ' + _timeStr + '\nTimezone : ' + Intl.DateTimeFormat().resolvedOptions().timeZone + _capsCtx;
+  var _locCtx = '';
+  if (S.config && S.config.geolocationEnabled) {
+    var _cachedLoc = (window.EVALocation && typeof window.EVALocation.getCached === 'function')
+      ? window.EVALocation.getCached() : (S.userLocation || null);
+    if (_cachedLoc && (_cachedLoc.city || Number.isFinite(_cachedLoc.lat))) {
+      _locCtx = '\nPosition actuelle autorisée : ' + (_cachedLoc.city || 'Inconnue') + (_cachedLoc.countryCode ? ' (' + _cachedLoc.countryCode + ')' : '') + (Number.isFinite(_cachedLoc.lat) && Number.isFinite(_cachedLoc.lon) ? (' [lat: ' + _cachedLoc.lat.toFixed(3) + ', lon: ' + _cachedLoc.lon.toFixed(3) + ']') : '');
+    } else {
+      _locCtx = '\nPosition utilisateur : Autorisée (résolution en cours).';
+      if (window.EVALocation && typeof window.EVALocation.resolve === 'function') {
+        try { window.EVALocation.resolve().catch(function(){}); } catch(_) {}
+      }
+    }
+  } else {
+    _locCtx = '\nPosition utilisateur : Désactivée (activer dans Paramètres → Profil ou le bouton « Ma position » dans les outils du chat).';
+  }
+  var _dateCtx = '\n\n[ DONNÉES TEMPS RÉEL INJECTÉES PAR LE SYSTÈME ]\nDate : ' + _dateStr + '\nHeure actuelle : ' + _timeStr + '\nTimezone : ' + Intl.DateTimeFormat().resolvedOptions().timeZone + _locCtx + _capsCtx;
 
   var _activeProv = (S.config && S.config.aiProvider) || 'puter';
   var sysPrompt;

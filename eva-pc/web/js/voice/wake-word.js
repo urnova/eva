@@ -360,10 +360,10 @@ function _handleTranscript(text, isFinal) {
           if (state === 'triggered' && currentUtterance && currentUtterance.length > 1 && !_isOnlyWakeWord(currentUtterance)) {
             _dispatchFinalCommand(currentUtterance);
           }
-        }, 1100);
+        }, 1500);
       }
 
-      _resetTriggerTimeout(8000);
+      _resetTriggerTimeout(14000);
     }
   } else if (state === 'triggered') {
     // Dans l'état triggered, toute parole suivante constitue la consigne
@@ -372,7 +372,7 @@ function _handleTranscript(text, isFinal) {
 
     // Si le résultat est uniquement le mot-clé ("éva"), ignorer et rester en écoute
     if (_isOnlyWakeWord(candidateCmd)) {
-      _resetTriggerTimeout(8000);
+      _resetTriggerTimeout(14000);
       return;
     }
 
@@ -382,13 +382,13 @@ function _handleTranscript(text, isFinal) {
       // 1. Retour visuel temps réel sur la bulle
       var isBg = _isBackgroundSync();
       if (isBg && window.eva && window.eva.overlay) {
-        window.eva.overlay.setState('listening', currentUtterance);
+        window.eva.overlay.show('listening', currentUtterance);
       } else if (window.setEvaStatusHeader) {
         window.setEvaStatusHeader('🎤 ' + currentUtterance, 'listening');
       }
 
       // 2. Repousser le timeout d'inactivité global car l'utilisateur parle
-      _resetTriggerTimeout(8000);
+      _resetTriggerTimeout(14000);
 
       // 3. Détection de fin de parole :
       // A. Si Vosk donne isFinal -> dispatch immédiat
@@ -397,14 +397,14 @@ function _handleTranscript(text, isFinal) {
         return;
       }
 
-      // B. VAD silence : 1.1s de silence après la parole -> validation automatique
+      // B. VAD silence : 1.5s de silence après la parole -> validation automatique
       if (_silenceTimer) clearTimeout(_silenceTimer);
       _silenceTimer = setTimeout(function() {
         if (state === 'triggered' && currentUtterance && currentUtterance.length > 1 && !_isOnlyWakeWord(currentUtterance)) {
-          console.log('[WakeWord] Silence détecté (1.1s) -> validation commande :', currentUtterance);
+          console.log('[WakeWord] Silence détecté (1.5s) -> validation commande :', currentUtterance);
           _dispatchFinalCommand(currentUtterance);
         }
-      }, 1100);
+      }, 1500);
     }
   }
 }

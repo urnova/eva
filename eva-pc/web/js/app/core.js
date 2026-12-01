@@ -793,6 +793,9 @@ function renderMdDom(text, container) {
           '<span class="eva-agent-count">' + items.length + ' élément' + (items.length > 1 ? 's' : '') + '</span>' +
         '</div>';
         var rows = '';
+        var noticeHtml = payload.notice
+          ? '<div class="eva-agent-notice">' + _escMd(payload.notice) + '</div>'
+          : '';
         if (!items.length) {
           var emptyMsg = payload.emptyMessage ||
             (payload.windowDays ? ('Aucun événement prévu dans les ' + payload.windowDays + ' prochains jours.') : 'Aucun élément trouvé pour cette période ou recherche.');
@@ -831,7 +834,7 @@ function renderMdDom(text, container) {
             '</div>';
           }).join('');
         }
-        cardEl.innerHTML = hdr + '<div class="eva-agent-card-list">' + rows + '</div>';
+        cardEl.innerHTML = hdr + noticeHtml + '<div class="eva-agent-card-list">' + rows + '</div>';
       } catch(e) {
         console.warn('[EVA Card] parse error:', part.lang, e && e.message);
         cardEl.innerHTML = '<div class="eva-agent-empty">Carte connecteur indisponible</div>';

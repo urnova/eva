@@ -995,8 +995,11 @@ const EVAQuotas = {
     }
     return store;
   },
-  getUserLimit() {
-    return Math.max(0, Number(window.S?.config?.dailyQuotaLimit) || 0);
+  getUserLimit(cfgOverride) {
+    const raw = (cfgOverride && cfgOverride.dailyQuotaLimit !== undefined)
+      ? cfgOverride.dailyQuotaLimit
+      : window.S?.config?.dailyQuotaLimit;
+    return Math.max(0, Number(raw) || 0);
   },
   setUserLimit(val) {
     const v = Math.max(0, parseInt(val, 10) || 0);
@@ -1006,10 +1009,10 @@ const EVAQuotas = {
     }
     return v;
   },
-  check(provider) {
+  check(provider, cfgOverride) {
     const store = this._load();
     const used = store.counts[String(provider || 'unknown')] || 0;
-    const ul = this.getUserLimit();
+    const ul = this.getUserLimit(cfgOverride);
     const daily = ul > 0 ? ul : Infinity;
     return { allowed: !Number.isFinite(daily) || used < daily, used, daily };
   },
@@ -1041,8 +1044,9 @@ class GeminiProvider {
   async sendMessage(messages, systemPrompt) {
     const apiKey = (this.config.geminiApiKey || '').trim();
     if (!apiKey) return { success: false, error: 'Clé API Google Gemini manquante.' };
-    const primaryModel = this.config.geminiModel || 'gemini-2.5-flash';
-    const fallbackPool = ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash'];
+    const rawPrimary = this.config.geminiModel || 'gemini-2.5-flash';
+    const primaryModel = /^gemini-2\.0-flash/i.test(rawPrimary) ? 'gemini-2.5-flash' : rawPrimary;
+    const fallbackPool = ['gemini-2.5-flash', 'gemini-2.5-flash-lite'];
     const modelsToTry = [primaryModel].concat(fallbackPool.filter(m => m !== primaryModel));
     const contents = (messages || []).map(m => ({
       role: m.role === 'assistant' ? 'model' : 'user',

@@ -194,11 +194,11 @@ async function extractUserInsights(lastUserMsg, lastEvaMsg) {
       'À partir UNIQUEMENT des faits personnels EXPLICITEMENT affirmés par l\'Utilisateur ci-dessous, renvoie UNIQUEMENT un JSON représentant les **AJOUTS OU ENRICHISSEMENTS** sûrs à apporter au graphe.\n' +
       'RÈGLES STRICTES (À RESPECTER IMPÉRATIVEMENT) :\n' +
       '0. N\'enregistre QUE des faits personnels intimes et durables affirmés à la 1ère personne (famille, couple, amis, lieu de vie, métier, études, projets de vie, goûts). En cas de doute, renvoie des tableaux VIDES.\n' +
-      '1. INTERDICTION FORMELLE d\'enregistrer : adresses e-mail, destinataires de mails, contenus d\'e-mails/Agenda/Drive, commandes système, URLs, recherches web, tutos ou discussions générales.\n' +
+      '1. INTERDICTION FORMELLE d\'enregistrer : adresses e-mail, destinataires de mails, contenus d\'e-mails/Agenda/Drive, commandes système, URLs, recherches web, tutos, recettes ou discussions générales.\n' +
       '2. INTERDICTION D\'INVENTER OU DÉDUIRE des relations familiales : n\'associe JAMAIS une adresse e-mail ou un prénom inconnu à un proche (père, mère, copine, etc.) si l\'Utilisateur ne l\'a pas dit textuellement.\n' +
-      '3. NE SUPPRIME JAMAIS ET N\'ÉCRASE JAMAIS les fiches existantes : lors d\'un update_nodes, "details" doit contenir UNIQUEMENT le NOUVEL ajout complémentaire ou l\'ensemble enrichi sans rien perdre des informations déjà présentes dans le graphe.\n' +
+      '3. AJOUT vs CORRECTION : si le fait complète un nœud existant sans le contredire, utilise "update_nodes". Si l\'Utilisateur CORRIGE explicitement une info erronée ou périmée d\'un nœud existant (ex: "elle a les yeux bleus, pas bruns" ou changement de ville), utilise "correct_nodes" avec le texte corrigé complet du nœud en conservant ses autres attributs encore vrais. Si l\'info est déjà connue à l\'identique, ne renvoie rien.\n' +
       '4. Laisse "remove_nodes": [] TOUJOURS VIDE sauf si l\'Utilisateur demande explicitement d\'oublier ou supprimer un souvenir précis.\n' +
-      '5. Structure exacte : {"_etape1_analyse": "...", "add_nodes": [{"id":"slug_simple", "label":"Nom", "type":"person|concept|project|preference", "details":"..."}], "update_nodes": [{"id":"id_existant", "details":"Complément à conserver"}], "remove_nodes": [], "add_links": [{"source":"id1", "target":"id2", "label":"1 à 3 mots"}]}\n' +
+      '5. Structure exacte : {"_etape1_analyse": "...", "add_nodes": [{"id":"slug_simple", "label":"Nom", "type":"person|concept|project|preference", "details":"..."}], "update_nodes": [{"id":"id_existant", "details":"Complément à conserver"}], "correct_nodes": [{"id":"id_existant", "details":"Fiche corrigée complète"}], "remove_nodes": [], "add_links": [{"source":"id1", "target":"id2", "label":"1 à 3 mots"}]}\n' +
       '6. NŒUD CENTRAL : L\'utilisateur a TOUJOURS l\'id "utilisateur". Crée des liens naturels (ex: [mère] -> habite à -> [Paris]) mais uniquement si explicitement mentionnés.\n\n' +
       'GRAPHE ACTUEL :\n' + existingMemory + '\n\n' +
       'EXTRAIT RÉCENT :\n' + recentMsgs;
@@ -259,6 +259,21 @@ async function extractUserInsights(lastUserMsg, lastEvaMsg) {
               updated = true;
             }
           }
+        }
+      });
+    }
+
+    // 2b. Corriger explicitement un attribut contredit d'un nœud existant
+    if (Array.isArray(patch.correct_nodes)) {
+      patch.correct_nodes.forEach(function(cn) {
+        if (!cn || !cn.id) return;
+        var target = currentMem.nodes.find(function(ex) { return ex.id === cn.id; });
+        if (!target || !cn.details) return;
+        var cleanCor = String(cn.details).trim();
+        if (emailPattern.test(cleanCor)) cleanCor = cleanCor.replace(emailPattern, '').trim();
+        if (cleanCor && cleanCor !== target.details) {
+          target.details = cleanCor;
+          updated = true;
         }
       });
     }

@@ -137,39 +137,152 @@ function extractCity(msg) {
   return null;
 }
 
-var _geoCache = null;
-var _geoCacheAt = 0;
-async function _detectUserLocation() {
+function _isGeoEnabled() {
+  try {
+    return !!(window.S && window.S.config && window.S.config.geolocationEnabled);
+  } catch(_) { return false; }
+}
+
+function _getCachedGeo() {
+  if (!_isGeoEnabled()) return null;
   if (_geoCache && (Date.now() - _geoCacheAt < 1800000)) return _geoCache;
   try {
-    var ss = typeof sessionStorage !== 'undefined' ? sessionStorage.getItem('eva_ip_geo') : null;
-    if (ss) {
-      var parsed = JSON.parse(ss);
-      if (parsed && parsed.ts && (Date.now() - parsed.ts < 1800000) && parsed.city) {
+    if (window.S && window.S.userLocation && window.S.userLocation.city && (Date.now() - (window.S.userLocation.ts || 0) < 1800000)) {
+      _geoCache = window.S.userLocation;
+      _geoCacheAt = _geoCache.ts;
+      return _geoCache;
+    }
+  } catch(_) {}
+  try {
+    var raw = (typeof localStorage !== 'undefined' ? localStorage.getItem('eva_user_location') : null) ||
+              (typeof sessionStorage !== 'undefined' ? sessionStorage.getItem('eva_ip_geo') : null);
+    if (raw) {
+      var parsed = JSON.parse(raw);
+      if (parsed && parsed.ts && (Date.now() - parsed.ts < 1800000) && (parsed.city || Number.isFinite(parsed.lat))) {
         _geoCache = parsed; _geoCacheAt = parsed.ts;
+        if (window.S) window.S.userLocation = parsed;
         return parsed;
       }
     }
   } catch(_) {}
-  var endpoints = [
-    { url: 'https://get.geojs.io/v1/ip/geo.json', map: function(d){ return d && d.city ? { city: d.city, countryCode: (d.country_code || d.country || '').toUpperCase(), lat: Number(d.latitude), lon: Number(d.longitude) } : null; } },
-    { url: 'https://ipwho.is/', map: function(d){ return d && d.success !== false && d.city ? { city: d.city, countryCode: (d.country_code || '').toUpperCase(), lat: Number(d.latitude), lon: Number(d.longitude) } : null; } }
-  ];
-  for (var i = 0; i < endpoints.length; i++) {
+  return null;
+}
+
+function _storeGeo(mapped) {
+  if (!mapped) return null;
+  mapped.ts = Date.now();
+  _geoCache = mapped;
+  _geoCacheAt = mapped.ts;
+  try { if (window.S) window.S.userLocation = mapped; } catch(_) {}
+  try { if (typeof sessionStorage !== 'undefined') sessionStorage.setItem('eva_ip_geo', JSON.stringify(mapped)); } catch(_) {}
+  try { if (typeof localStorage !== 'undefined') localStorage.setItem('eva_user_location', JSON.stringify(mapped)); } catch(_) {}
+  return mapped;
+}
+
+function _clearGeoCache() {
+  _geoCache = null;
+  _geoCacheAt = 0;
+  try { if (window.S) window.S.userLocation = null; } catch(_) {}
+  try { if (typeof sessionStorage !== 'undefined') sessionStorage.removeItem('eva_ip_geo'); } catch(_) {}
+  try { if (typeof localStorage !== 'undefined') localStorage.removeItem('eva_user_location'); } catch(_) {}
+}
+
+function _browserGeoPos(timeoutMs) {
+  return new Promise(function(resolve) {
+    if (typeof navigator === 'undefined' || !navigator.geolocation || typeof navigator.geolocation.getCurrentPosition !== 'function') {
+      resolve(null);
+      return;
+    }
+    var done = false;
+    var timer = setTimeout(function() { if (!done) { done = true; resolve(null); } }, timeoutMs || 3500);
     try {
-      var r = await _fetchWithTimeout(endpoints[i].url, 2500);
-      if (r.ok) {
-        var mapped = endpoints[i].map(await r.json());
-        if (mapped && mapped.city) {
-          mapped.ts = Date.now();
-          _geoCache = mapped; _geoCacheAt = mapped.ts;
-          try { sessionStorage.setItem('eva_ip_geo', JSON.stringify(mapped)); } catch(_) {}
-          return mapped;
-        }
+      navigator.geolocation.getCurrentPosition(
+        function(pos) {
+          if (done) return;
+          done = true;
+          clearTimeout(timer);
+          if (pos && pos.coords) {
+            resolve({ lat: pos.coords.latitude, lon: pos.coords.longitude });
+          } else {
+            resolve(null);
+          }
+        },
+        function() {
+          if (done) return;
+          done = true;
+          clearTimeout(timer);
+          resolve(null);
+        },
+        { enableHighAccuracy: false, timeout: timeoutMs || 3500, maximumAge: 600000 }
+      );
+    } catch(_) {
+      if (!done) { done = true; clearTimeout(timer); resolve(null); }
+    }
+  });
+}
+
+var _geoCache = null;
+var _geoCacheAt = 0;
+var _geoInflight = null;
+async function _detectUserLocation(forceRefresh) {
+  if (!_isGeoEnabled()) return null;
+  if (!forceRefresh) {
+    var cached = _getCachedGeo();
+    if (cached) return cached;
+  }
+  if (_geoInflight && !forceRefresh) return _geoInflight;
+
+  _geoInflight = (async function() {
+    try {
+      var gps = await _browserGeoPos(3500);
+      if (gps && Number.isFinite(gps.lat) && Number.isFinite(gps.lon)) {
+        var cityName = '';
+        var countryCode = 'FR';
+        try {
+          var rev = await _fetchWithTimeout(
+            'https://nominatim.openstreetmap.org/reverse?format=json&lat=' + encodeURIComponent(gps.lat) + '&lon=' + encodeURIComponent(gps.lon) + '&accept-language=fr',
+            2500
+          );
+          if (rev && rev.ok) {
+            var rJson = await rev.json();
+            var addr = (rJson && rJson.address) || {};
+            cityName = addr.city || addr.town || addr.village || addr.municipality || addr.county || '';
+            countryCode = String(addr.country_code || 'FR').toUpperCase();
+          }
+        } catch(_) {}
+        return _storeGeo({
+          city: cityName || 'Position GPS',
+          countryCode: countryCode,
+          lat: gps.lat,
+          lon: gps.lon,
+          source: 'gps'
+        });
       }
     } catch(_) {}
+
+    var endpoints = [
+      { url: 'https://get.geojs.io/v1/ip/geo.json', map: function(d){ return d && d.city ? { city: d.city, countryCode: (d.country_code || d.country || '').toUpperCase(), lat: Number(d.latitude), lon: Number(d.longitude), source: 'ip' } : null; } },
+      { url: 'https://ipwho.is/', map: function(d){ return d && d.success !== false && d.city ? { city: d.city, countryCode: (d.country_code || '').toUpperCase(), lat: Number(d.latitude), lon: Number(d.longitude), source: 'ip' } : null; } }
+    ];
+    for (var i = 0; i < endpoints.length; i++) {
+      try {
+        var r = await _fetchWithTimeout(endpoints[i].url, 2500);
+        if (r.ok) {
+          var mapped = endpoints[i].map(await r.json());
+          if (mapped && mapped.city) {
+            return _storeGeo(mapped);
+          }
+        }
+      } catch(_) {}
+    }
+    return null;
+  })();
+
+  try {
+    return await _geoInflight;
+  } finally {
+    _geoInflight = null;
   }
-  return null;
 }
 
 async function resolveDefaultCityAndCountry() {
@@ -177,11 +290,23 @@ async function resolveDefaultCityAndCountry() {
   try {
     saved = (window.S && window.S.profile && window.S.profile.city) || null;
   } catch(_) {}
-  var geo = await _detectUserLocation();
+  if (_isGeoEnabled()) {
+    var geo = await _detectUserLocation();
+    if (geo) {
+      var hasCoords = Number.isFinite(geo.lat) && Number.isFinite(geo.lon);
+      return {
+        city: geo.city || saved || null,
+        countryCode: geo.countryCode || 'FR',
+        coords: hasCoords ? { lat: geo.lat, lon: geo.lon, name: geo.city || saved || 'Position actuelle', country: geo.countryCode || 'FR' } : null,
+        geoEnabled: true
+      };
+    }
+  }
   return {
-    city: saved || (geo && geo.city) || 'Paris',
-    countryCode: (geo && geo.countryCode) || 'FR',
-    coords: (!saved && geo && Number.isFinite(geo.lat) && Number.isFinite(geo.lon)) ? { lat: geo.lat, lon: geo.lon, name: geo.city, country: geo.countryCode } : null
+    city: saved || null,
+    countryCode: 'FR',
+    coords: null,
+    geoEnabled: _isGeoEnabled()
   };
 }
 
@@ -353,12 +478,16 @@ async function search(userMessage) {
     var explicitCity = extractCity(userMessage);
     var defLoc = await resolveDefaultCityAndCountry();
     var targetCity = explicitCity || defLoc.city;
+    if (!targetCity && !defLoc.coords) {
+      context += '\n(Position non activée et aucune ville précisée : invite brièvement l\'utilisateur à activer « Ma position » dans le menu Outils ou Paramètres → Profil, ou à préciser sa ville.)';
+      return context;
+    }
     var weatherData = await fetchWeather(targetCity, defLoc.countryCode, explicitCity ? null : defLoc.coords);
     if (weatherData) {
       context += '\n' + weatherData;
       return context;
     }
-    context += '\n(Impossible de récupérer la météo pour "' + targetCity + '")';
+    context += '\n(Impossible de récupérer la météo pour "' + (targetCity || 'votre position') + '")';
     return context;
   }
 
@@ -417,12 +546,21 @@ async function deepSearch(query) {
   return results.join('\n\n');
 }
 
+window.EVALocation = {
+  isEnabled: _isGeoEnabled,
+  getCached: _getCachedGeo,
+  resolve:   _detectUserLocation,
+  clear:     _clearGeoCache
+};
+
 window.EVAWebSearch = {
   needsSearch:      needsSearch,
   needsSearchLocal: needsSearchLocal,
   search:           search,
   deepSearch:       deepSearch,
-  extractCity:      extractCity
+  extractCity:      extractCity,
+  fetchWeather:     fetchWeather,
+  resolveDefaultCityAndCountry: resolveDefaultCityAndCountry
 };
 
 })();

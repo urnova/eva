@@ -581,16 +581,49 @@
   }
   window.handleJarvisFollowUp = handleJarvisFollowUp;
 
-  // Fenêtre d'écoute interactive de 7 secondes pour la réponse utilisateur
+  // Fenêtre d'écoute interactive pour la réponse utilisateur (dynamiquement prolongée pendant la parole)
   function startJarvisListeningWindow() {
     if (!window._isJarvisActive) return;
     window._jarvisState = 'awaiting_followup';
     var listenOpenedAt = Date.now();
+    var latestUtterance = '';
     if (typeof window.evaResetWakeWordState === 'function') window.evaResetWakeWordState();
     if (window.eva && window.eva.stt && typeof window.eva.stt.reset === 'function') {
       try { window.eva.stt.reset(); } catch(_) {}
     }
-    console.log('[Jarvis] Début fenêtre écoute réponse utilisateur (7s)...');
+    console.log('[Jarvis] Début fenêtre écoute réponse utilisateur (auto-prolongée si parole)...');
+
+    function _armFollowUpIdleTimeout(ms) {
+      if (_jarvisFollowUpTimer) clearTimeout(_jarvisFollowUpTimer);
+      _jarvisFollowUpTimer = setTimeout(function() {
+        if (!window._isJarvisActive || window._jarvisState !== 'awaiting_followup') return;
+        // Si une phrase longue est en cours de dictée sans silence final, la valider plutôt que couper au nez !
+        if (latestUtterance && latestUtterance.length > 3 && !CLOSING_REGEX.test(latestUtterance)) {
+          console.log('[Jarvis] Fin fenêtre avec texte en cours -> validation :', latestUtterance);
+          if (_jarvisFollowUpSilence) { clearTimeout(_jarvisFollowUpSilence); _jarvisFollowUpSilence = null; }
+          var pendingCmd = latestUtterance;
+          latestUtterance = '';
+          window._jarvisListener = null;
+          window._jarvisState = 'processing';
+          if (typeof window.evaResetWakeWordState === 'function') window.evaResetWakeWordState();
+          if (window.eva && window.eva.stt && typeof window.eva.stt.reset === 'function') {
+            try { window.eva.stt.reset(); } catch(_) {}
+          }
+          updateJarvisConversationTitle(pendingCmd);
+          if (window.eva && window.eva.overlay) {
+            window.eva.overlay.show('thinking', pendingCmd);
+          }
+          _submitWakeWordCommand(pendingCmd);
+          return;
+        }
+        console.log('[Jarvis] Timeout écoute follow-up (silence) -> fermeture overlay');
+        window._jarvisListener = null;
+        if (window._isJarvisActive && window.eva && window.eva.overlay) {
+          window.eva.overlay.hide();
+        }
+        closeJarvisConversation();
+      }, ms || 12000);
+    }
 
     if (window.eva && window.eva.overlay) {
       window.eva.overlay.show('listening', 'Je vous écoute...');
@@ -614,15 +647,20 @@
 
       console.log('[Jarvis Follow-up Listener]', clean, 'final:', isFinal);
 
-      // 1. Clôture de conversation
-      if (CLOSING_REGEX.test(clean)) {
+      // Tant que l'utilisateur parle, repousser le timeout de fermeture à 15s
+      _armFollowUpIdleTimeout(15000);
+
+      // 1. Clôture de conversation (uniquement phrase courte / finale explicite)
+      if (CLOSING_REGEX.test(clean) && (isFinal || clean.length < 40)) {
         if (_jarvisFollowUpTimer) { clearTimeout(_jarvisFollowUpTimer); _jarvisFollowUpTimer = null; }
+        if (_jarvisFollowUpSilence) { clearTimeout(_jarvisFollowUpSilence); _jarvisFollowUpSilence = null; }
+        latestUtterance = '';
         window._jarvisListener = null;
         window._jarvisState = 'closing';
 
         var bye = FAREWELL_PROMPTS[Math.floor(Math.random() * FAREWELL_PROMPTS.length)];
         if (window.eva && window.eva.overlay) {
-          window.eva.overlay.setState('speaking', bye);
+          window.eva.overlay.show('speaking', bye);
         }
         if (window.EVATTS && typeof window.EVATTS.speakText === 'function') {
           window.EVATTS.speakText(bye, window.S ? window.S.config : {});
@@ -636,15 +674,19 @@
         return true;
       }
 
-      // 2. Nouvelle commande utilisateur
+      // 2. Nouvelle commande utilisateur (supporte les phrases longues sans coupure prématurée)
       if (clean.length > 2) {
+        latestUtterance = clean;
         if (window.eva && window.eva.overlay) {
-          window.eva.overlay.setState('listening', clean);
+          window.eva.overlay.show('listening', clean);
         }
 
         var doDispatchFollowUp = function() {
+          var finalCmd = (latestUtterance || clean || '').trim();
+          latestUtterance = '';
           if (_jarvisFollowUpTimer) { clearTimeout(_jarvisFollowUpTimer); _jarvisFollowUpTimer = null; }
           if (_jarvisFollowUpSilence) { clearTimeout(_jarvisFollowUpSilence); _jarvisFollowUpSilence = null; }
+          if (!finalCmd) return;
           window._jarvisListener = null;
           window._jarvisState = 'processing';
           if (typeof window.evaResetWakeWordState === 'function') window.evaResetWakeWordState();
@@ -652,12 +694,12 @@
             try { window.eva.stt.reset(); } catch(_) {}
           }
 
-          console.log('[Jarvis Follow-up] Nouvelle consigne validée :', clean);
-          updateJarvisConversationTitle(clean);
+          console.log('[Jarvis Follow-up] Nouvelle consigne validée :', finalCmd);
+          updateJarvisConversationTitle(finalCmd);
           if (window.eva && window.eva.overlay) {
-            window.eva.overlay.setState('thinking', clean);
+            window.eva.overlay.show('thinking', finalCmd);
           }
-          _submitWakeWordCommand(clean);
+          _submitWakeWordCommand(finalCmd);
         };
 
         if (isFinal) {
@@ -666,22 +708,14 @@
         }
 
         if (_jarvisFollowUpSilence) clearTimeout(_jarvisFollowUpSilence);
-        _jarvisFollowUpSilence = setTimeout(doDispatchFollowUp, 1100);
+        _jarvisFollowUpSilence = setTimeout(doDispatchFollowUp, 1650);
         return true;
       }
 
       return false;
     };
 
-    if (_jarvisFollowUpTimer) clearTimeout(_jarvisFollowUpTimer);
-    _jarvisFollowUpTimer = setTimeout(function() {
-      console.log('[Jarvis] Timeout écoute follow-up (silence) -> fermeture overlay');
-      window._jarvisListener = null;
-      if (window._isJarvisActive && window.eva && window.eva.overlay) {
-        window.eva.overlay.hide();
-      }
-      closeJarvisConversation();
-    }, 7000);
+    _armFollowUpIdleTimeout(12000);
   }
   window.startJarvisListeningWindow = startJarvisListeningWindow;
 

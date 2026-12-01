@@ -57,6 +57,34 @@ function setupUI() {
       toast('🔇 Wake Word désactivé');
     }
   };
+  window.toggleGeolocationState = async function(explicitVal) {
+    if (!S.config) S.config = {};
+    var next = (typeof explicitVal === 'boolean') ? explicitVal : !S.config.geolocationEnabled;
+    S.config.geolocationEnabled = next;
+    saveCfg();
+    if (window.syncChatToolsUI) window.syncChatToolsUI();
+    var cb = document.getElementById('sGeolocationEnabled');
+    if (cb) cb.checked = next;
+    if (S.user && S.user.uid && typeof db !== 'undefined') {
+      try { db.collection('users').doc(S.user.uid).set({ preferences: { geolocationEnabled: next } }, { merge: true }).catch(function(){}); } catch(_) {}
+    }
+    if (next) {
+      if (window.EVALocation && typeof window.EVALocation.resolve === 'function') {
+        var loc = await window.EVALocation.resolve(true);
+        var cityTxt = loc && loc.city ? (' (' + loc.city + ')') : '';
+        var stEl = document.getElementById('sGeoStatusLabel');
+        if (stEl) stEl.textContent = loc && loc.city ? ('Position détectée : ' + loc.city + (loc.countryCode ? ' (' + loc.countryCode + ')' : '')) : 'Position activée';
+        toast('📍 Accès à la position activé' + cityTxt, 'success');
+      } else {
+        toast('📍 Accès à la position activé', 'success');
+      }
+    } else {
+      if (window.EVALocation && typeof window.EVALocation.clear === 'function') window.EVALocation.clear();
+      var stElOff = document.getElementById('sGeoStatusLabel');
+      if (stElOff) stElOff.textContent = 'Désactivée — EVA demandera la ville si besoin';
+      toast('📍 Accès à la position désactivé', 'info');
+    }
+  };
   window.updateTtsBtn();
   if (window.updateProviderBadge) window.updateProviderBadge();
   if (ttsBtn) ttsBtn.addEventListener('click', window.toggleTtsState);
@@ -80,13 +108,18 @@ function setupUI() {
     var dsSt = document.getElementById('deepSearchState');
     var tSt = document.getElementById('toolTtsState');
     var wSt = document.getElementById('toolWakeState');
+    var gBtn = document.getElementById('toolGeoBtn');
+    var gSt = document.getElementById('toolGeoState');
     var deepOn = !!window._evaDeepSearch;
     var ttsOn = !!(window.S && window.S.ttsOn);
     var wakeOn = !!(window.S && window.S.wakeWordOn);
+    var geoOn = !!(window.S && window.S.config && window.S.config.geolocationEnabled);
     if (dsBtn) dsBtn.classList.toggle('active', deepOn);
     if (dsSt) dsSt.classList.toggle('on', deepOn);
     if (tSt) tSt.classList.toggle('on', ttsOn);
     if (wSt) wSt.classList.toggle('on', wakeOn);
+    if (gBtn) gBtn.classList.toggle('active', geoOn);
+    if (gSt) gSt.classList.toggle('on', geoOn);
   };
   window.closeChatToolsMenu = function() {
     var m = document.getElementById('chatToolsMenu');

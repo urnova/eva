@@ -127,8 +127,16 @@ async function sendMessage(userMessage, options) {
         systemPrompt += `\n\nL'utilisateur s'appelle ${options.nickname}.`;
       }
 
-      // Délai configurable entre requêtes cloud (ignoré pour les synthèses internes skipDelay/skipHistory)
+      // Vérifier le plafond journalier configuré par l'utilisateur avant l'envoi principal
       const provName = (currentConfig && currentConfig.aiProvider) || 'pollinations';
+      if (!options.skipHistory && window.EVAProviders?.EVAQuotas?.check) {
+        const qCheck = window.EVAProviders.EVAQuotas.check(provName, currentConfig);
+        if (qCheck && qCheck.allowed === false) {
+          throw new Error(`Plafond journalier atteint (${qCheck.used}/${qCheck.daily} requêtes aujourd'hui pour ${provName}). Ajustez votre limite dans Paramètres → Utilisation.`);
+        }
+      }
+
+      // Délai configurable entre requêtes cloud (ignoré pour les synthèses internes skipDelay/skipHistory)
       const isLocal = ['eva', 'qwen', 'lmstudio', 'ollama'].includes(provName);
       const delayEnabled = currentConfig?.requestDelayEnabled !== false && !options.skipDelay && !options.skipHistory;
       const delayMs = delayEnabled ? (Number(currentConfig?.requestDelayMs) || 1500) : 0;

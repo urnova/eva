@@ -130,6 +130,7 @@ export async function handleGmailOp(uid, data = {}) {
       const listRes = await gmail.users.messages.list({
         userId: 'me',
         maxResults,
+        ...(data.includeSpamTrash ? { includeSpamTrash: true } : {}),
         ...(data.q ? { q: String(data.q) } : {})
       });
       const ids = (listRes.data.messages || []).slice(0, maxResults);
@@ -145,6 +146,7 @@ export async function handleGmailOp(uid, data = {}) {
           const hdrs = {};
           (mj.payload?.headers || []).forEach((h) => { hdrs[h.name] = h.value; });
           const dTs = hdrs.Date ? (Date.parse(hdrs.Date) || 0) : 0;
+          const labels = Array.isArray(mj.labelIds) ? mj.labelIds : [];
           return {
             id: item.id,
             accountId: accId,
@@ -153,7 +155,11 @@ export async function handleGmailOp(uid, data = {}) {
             subject: hdrs.Subject || '(Sans objet)',
             date: hdrs.Date || '',
             dateTs: dTs,
-            snippet: mj.snippet || ''
+            snippet: mj.snippet || '',
+            labelIds: labels,
+            isUnread: labels.includes('UNREAD'),
+            isStarred: labels.includes('STARRED'),
+            isImportant: labels.includes('IMPORTANT')
           };
         } catch (_) {
           return null;
@@ -205,6 +211,23 @@ export async function handleGmailOp(uid, data = {}) {
         id: String(data.messageId)
       });
       return { accountId: accId, email, trashed: true };
+    }
+
+    if (op === 'modify') {
+      if (!data.messageId) throw createApiError(400, 'INVALID_ARGUMENT', 'messageId requis.');
+      const addLabelIds = Array.isArray(data.addLabelIds) ? data.addLabelIds.map(String) : [];
+      const removeLabelIds = Array.isArray(data.removeLabelIds) ? data.removeLabelIds.map(String) : [];
+      const modRes = await gmail.users.messages.modify({
+        userId: 'me',
+        id: String(data.messageId),
+        requestBody: { addLabelIds, removeLabelIds }
+      });
+      return {
+        accountId: accId,
+        email,
+        modified: true,
+        labelIds: Array.isArray(modRes.data?.labelIds) ? modRes.data.labelIds : []
+      };
     }
 
     throw createApiError(400, 'INVALID_ARGUMENT', `Opération Gmail non supportée: ${op}`);

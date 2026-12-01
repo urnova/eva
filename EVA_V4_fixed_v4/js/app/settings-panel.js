@@ -62,6 +62,14 @@ function renderSettings(section) {
       '<option value="es"'+(p.lang==='es'?' selected':'')+'>🇪🇸 Español</option>' +
       '</select></div>' +
       '<div class="settings-row mobile-stack" style="padding:10px 0;border-top:1px solid var(--border);margin-top:8px">' +
+      '<div><div class="settings-row-label">Localisation &amp; Météo</div><div id="sGeoStatusLabel" style="font-size:0.74em;color:var(--text-muted);">' +
+      ((cfg && cfg.geolocationEnabled)
+        ? ((S.userLocation && S.userLocation.city) ? ('Position active : ' + esc(S.userLocation.city) + (S.userLocation.countryCode ? ' (' + esc(S.userLocation.countryCode) + ')' : '')) : 'Position activée (météo et requêtes locales automatiques)')
+        : 'Désactivée — EVA demandera la ville si besoin') +
+      '</div></div>' +
+      '<label class="eva-switch"><input type="checkbox" id="sGeolocationEnabled"' + ((cfg && cfg.geolocationEnabled) ? ' checked' : '') + ' onchange="if(window.toggleGeolocationState)toggleGeolocationState(this.checked)"><span class="eva-switch-track"></span></label>' +
+      '</div>' +
+      '<div class="settings-row mobile-stack" style="padding:10px 0;border-top:1px solid var(--border);margin-top:8px">' +
       '<div><div class="settings-row-label">Email</div><div style="font-size:0.76em;color:var(--text-muted);word-break:break-all">'+esc((S.user&&S.user.email)||'—')+'</div></div>' +
       '<div><div class="settings-row-label">Rôle</div>' + (function(){
         var dLabel = p.devKeyLabel || null;
@@ -97,7 +105,7 @@ function renderSettings(section) {
     var provDefs = {
       eva:      { label:'E.V.A', icon:'', tag:'LOCAL', tagColor:'#a855f7', desc:'Modèles officiels E.V.A par Astral Technologie. 100% local, 100% privé. Propulsé par WebLLM — téléchargement automatique et mise en cache navigateur.', models:[{id:'EVA-Expert',label:'EVA Expert — 3B · Meilleure qualité'},{id:'EVA-Rapide',label:'EVA Rapide — 1B · Ultra-rapide'}], modelKey:'evaModel' },
       puter:    { label:'Puter Cloud', icon:'☁️', tag:'GRATUIT', tagColor:'#06b6d4', desc:'Accès gratuit via Puter.com. Modèles GPT-4o disponibles. Quota : ~50 à 100 messages par jour et par compte.', models:[{id:'gpt-4o-mini',label:'GPT-4o Mini — Rapide'},{id:'gpt-4o',label:'GPT-4o — Expert'}], modelKey:'puterModel' },
-      gemini:       { label:'Google Gemini', icon:'💎', tag:'GRATUIT', tagColor:'#38bdf8', desc:'API officielle Google Gemini (Flash 2.5, Pro 2.5). Nécessite une clé gratuite Google AI Studio (aistudio.google.com).', models:[{id:'gemini-2.5-flash',label:'Gemini 2.5 Flash — Rapide & Gratuit'},{id:'gemini-2.5-flash-lite',label:'Gemini 2.5 Flash-Lite — Ultra-rapide'},{id:'gemini-2.5-pro',label:'Gemini 2.5 Pro — Raisonnement'},{id:'gemini-2.0-flash',label:'Gemini 2.0 Flash'}], modelKey:'geminiModel' },
+      gemini:       { label:'Google Gemini', icon:'💎', tag:'GRATUIT', tagColor:'#38bdf8', desc:'API officielle Google Gemini (Flash 2.5, Flash-Lite 2.5, Pro 2.5). Nécessite une clé gratuite Google AI Studio (aistudio.google.com).', models:[{id:'gemini-2.5-flash',label:'Gemini 2.5 Flash — Rapide & Gratuit'},{id:'gemini-2.5-flash-lite',label:'Gemini 2.5 Flash-Lite — Ultra-rapide'},{id:'gemini-2.5-pro',label:'Gemini 2.5 Pro — Raisonnement'}], modelKey:'geminiModel' },
       pollinations: { label:'Pollinations', icon:'🌸', tag:'GRATUIT', tagColor:'#06b6d4', desc:'100% gratuit, sans compte ni clé API. Accès à GPT-4o, Gemini, DeepSeek, Llama. Quota : 1 message toutes les 10 secondes environ.', models:[{id:'openai',label:'GPT-4o Mini — Rapide'},{id:'openai-fast',label:'GPT-4o — Expert'},{id:'mistral',label:'Mistral Nemo — Puissant'},{id:'llama',label:'Llama 3.3 70B — Open Source'},{id:'deepseek',label:'DeepSeek-V3 — Très performant'},{id:'gemini',label:'Gemini Flash 2.0 — Google'},{id:'gemini-thinking',label:'Gemini 2.0 Thinking — Raisonnement'}], modelKey:'pollinationsModel' },
       openai:   { label:'OpenAI',      icon:'🤖', tag:'PAYANT',  tagColor:'#10b981', desc:'GPT-4o, GPT-4 Turbo. Nécessite une clé API OpenAI. Supporte la vision (analyse d\'images).', models:[{id:'gpt-4o-mini',label:'GPT-4o Mini — Rapide'},{id:'gpt-4o',label:'GPT-4o — Expert'},{id:'gpt-4-turbo',label:'GPT-4 Turbo — Puissant'},{id:'gpt-3.5-turbo',label:'GPT-3.5 Turbo — Économique'}], modelKey:'openaiModel' },
       claude:   { label:'Claude',      icon:'🧠', tag:'PAYANT',  tagColor:'#10b981', desc:'Claude Haiku et Opus d\'Anthropic. Excellent pour le raisonnement et l\'analyse. Supporte la vision.', models:[{id:'claude-3-5-haiku-20241022',label:'Haiku — Rapide'},{id:'claude-3-opus-20240229',label:'Opus — Ultra'}], modelKey:'claudeModel' },
@@ -913,7 +921,7 @@ function renderSettings(section) {
           '<span style="padding:3px 9px;border-radius:999px;background:rgba(167,139,250,0.12);color:#c4b5fd;border:1px solid rgba(167,139,250,0.28);">' + _bLinks.length + ' liens</span>' +
         '</div>' +
       '</div>' +
-      '<div style="font-size:0.73em;color:var(--text-muted);margin-bottom:12px;line-height:1.5">Graphe des informations personnelles durables (sans adresses e-mail ni commandes temporaires). Touchez un nœud pour consulter ou modifier.</div>' +
+      '<div style="font-size:0.73em;color:var(--text-muted);margin-bottom:12px;line-height:1.5">Votre mémoire personnelle : E.V.A y retient vos proches, goûts et projets importants. Touchez un nœud pour voir ou modifier.</div>' +
       '<div id="brainMapContainer" style="width:100%;height:250px;background:radial-gradient(circle at 50% 45%,rgba(22,27,42,0.95),rgba(11,13,20,0.98));border:1px solid rgba(56,189,248,0.25);border-radius:14px;position:relative;overflow:hidden;margin-bottom:14px;box-shadow:inset 0 0 24px rgba(0,0,0,0.55);">' +
       '<canvas id="brainCanvas" style="position:absolute;top:0;left:0;width:100%;height:100%;"></canvas>' +
       '</div>' +
@@ -2066,11 +2074,11 @@ function renderBrainMap() {
     simNodes = [];
     nodeMap = {};
     
-    // Forcer le noeud central "utilisateur"
+    // Nœud central "utilisateur" pour l'affichage du graphe (sans écraser Firestore si la mémoire réelle est en cours de récupération)
     if (!nodesData.some(function(n) { return n.id === 'utilisateur' || n.id === 'user'; })) {
-        var uName = (S.profile && S.profile.name) || (S.user && S.user.displayName) || 'Utilisateur';
-        nodesData.push({id: 'utilisateur', label: uName, details: 'L\'utilisateur du compte.', x: w/2, y: h/2, group: 1, type: 'user'});
-        saveChanges();
+        var uName = (S.profile && (S.profile.nickname || S.profile.displayName || S.profile.name)) || (S.user && S.user.displayName) || 'Utilisateur';
+        var uBio = (S.profile && S.profile.bio) ? String(S.profile.bio).trim() : '';
+        nodesData.push({id: 'utilisateur', label: uName, details: uBio || 'Profil principal.', x: w/2, y: h/2, group: 1, type: 'user'});
     }
 
     nodesData.forEach(function(n) {

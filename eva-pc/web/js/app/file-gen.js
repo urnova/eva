@@ -254,12 +254,27 @@ window.evaProcessConnectorActions = async function(userText, cleanContent) {
 
   /* Secours d'intention lecture + écriture si l'IA a répondu sans générer le tag [ACTION:...] */
   var uTxt = String(userText || '').trim();
+  var wantsCalReadCtx = /\b(agenda|calendrier|rendez[-\s]?vous|rdv|planning|emploi du temps|r[ée]union|evenement|[ée]v[ée]nement)s?\b/i.test(uTxt);
+  var wantsSendMailCtx = /\b(envoi(?:e|er)?|[ée]cri(?:s|re)|r[ée]dige|envo[iy])\b/i.test(uTxt) && (/\b(mails?|e-?mails?|gmail|message)\b/i.test(uTxt) || /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/.test(uTxt));
+  var wantsReadInboxCtx = /\b(bo[îi]te\s+de\s+r[ée]ception|mes\s+(?:derniers\s+)?mails|re[çc]us?|non[\s-]?lus?|montre[^\n]{0,25}mails?|liste[^\n]{0,25}mails?|consulte[^\n]{0,25}mails?)\b/i.test(uTxt);
+
+  /* Ne jamais renvoyer toute la boîte mail reçue si l'utilisateur voulait seulement consulter l'agenda ou envoyer un mail */
+  if (actions.length > 1 && !wantsReadInboxCtx) {
+    var hasCalAct = actions.some(function(a) { return a && a.type === 'gws_calendar'; });
+    var hasSendAct = actions.some(function(a) { return a && a.type === 'gws_gmail' && (a.op === 'send' || a.op === 'draft'); });
+    if (hasCalAct || hasSendAct || wantsSendMailCtx) {
+      actions = actions.filter(function(a) {
+        return !(a && a.type === 'gws_gmail' && (a.op === 'list' || a.op === 'read' || !a.op));
+      });
+    }
+  }
+
   if (!actions.length && uTxt) {
     var mailAddrMatch = uTxt.match(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/);
     var wantsSaveContact = /\b(ajoute|enregistre|cr[ée]e|mets?|sauvegarde|modifie)\b/i.test(uTxt) && /\bcontacts?\b/i.test(uTxt) && !!mailAddrMatch;
     var wantsSendDrive = /\b(envoi(?:e|er)?|partage(?:r)?)\b/i.test(uTxt) && /\b(drive|fichier|document)\b/i.test(uTxt);
-    var wantsSendMail = /\b(envoi(?:e|er)?|[ée]cri(?:s|re)|r[ée]dige|envo[iy])\b/i.test(uTxt) && (/\b(mails?|e-?mails?|gmail|message)\b/i.test(uTxt) || !!mailAddrMatch);
-    var wantsCreateCal = /\b(ajoute|cr[ée]e|planifie|programme|mets?)\b/i.test(uTxt) && /\b(agenda|calendrier|rendez[-\s]?vous|rdv|[ée]v[ée]nement|r[ée]union)\b/i.test(uTxt);
+    var wantsSendMail = wantsSendMailCtx;
+    var wantsCreateCal = /\b(ajoute|cr[ée]e|planifie|programme|mets?)\b/i.test(uTxt) && wantsCalReadCtx;
     var toNameMatch = uTxt.match(/(?:^|\s)(?:à|a|pour)\s+([A-Za-zÀ-ÿ][A-Za-zÀ-ÿ0-9'_-]{1,38})(?=$|[\s,.!?])/i);
 
     if (wantsSaveContact) {
@@ -289,6 +304,8 @@ window.evaProcessConnectorActions = async function(userText, cleanContent) {
         query: fileGuess,
         userText: uTxt
       });
+    } else if (wantsSendMail && wantsCalReadCtx && !wantsCreateCal) {
+      actions.push({ type: 'gws_calendar', op: 'list', userText: uTxt, _prepareMailTo: mailAddrMatch ? mailAddrMatch[0] : (toNameMatch ? toNameMatch[1] : '') });
     } else if (wantsSendMail) {
       var bodyGuess = uTxt
         .replace(/^(?:envoi(?:e|er)?|[ée]cri(?:s|re)|r[ée]dige|envo[iy])\s+(?:un\s+(?:e-?)?mail\s+(?:disant|avec)?\s*)?/i, '')
@@ -313,10 +330,10 @@ window.evaProcessConnectorActions = async function(userText, cleanContent) {
       var personalScope = /\b(mon|mes|notre|voir|montre|affiche|regarde|consulte|liste|check|quel|quels|quelles|aujourd|demain|semaine|hier|récen|recen|non\s*lus?|dernier|derniers|trouve|ouvre)\b/i.test(uTxt);
       var isTutorial = /\b(comment|pourquoi|tuto|c'est quoi|explique)\b/i.test(uTxt);
       if (personalScope && !isTutorial) {
-        if (/\b(agenda|calendrier|rendez[-\s]?vous|rdv|planning|emploi du temps|r[ée]union|evenement|[ée]v[ée]nement)s?\b/i.test(uTxt)) {
+        if (wantsCalReadCtx) {
           actions.push({ type: 'gws_calendar', op: 'list', userText: uTxt });
         }
-        if (/\b(mails?|e-?mails?|gmail|bo[îi]te de r[ée]ception)\b/i.test(uTxt)) {
+        if (/\b(mails?|e-?mails?|gmail|bo[îi]te de r[ée]ception)\b/i.test(uTxt) && (wantsReadInboxCtx || !wantsCalReadCtx)) {
           actions.push({ type: 'gws_gmail', op: 'list', query: /non[\s-]?lus?/i.test(uTxt) ? 'is:unread' : 'newer_than:7d' });
         }
         if (/\b(google\s+drive|mon\s+drive|sur\s+drive|dans\s+drive|fichiers?\s+drive)\b/i.test(uTxt)) {
@@ -326,6 +343,9 @@ window.evaProcessConnectorActions = async function(userText, cleanContent) {
     }
   }
   if (!actions.length) return _rawOut || cleanContent;
+
+  /* Si l'utilisateur veut envoyer un mail avec son prochain événement et qu'aucune action send n'a encore été ajoutée après gws_calendar */
+  var _needsChainedMailAfterCal = wantsSendMailCtx && actions.some(function(a) { return a && a.type === 'gws_calendar' && (a.op === 'list' || !a.op); }) && !actions.some(function(a) { return a && a.type === 'gws_gmail' && (a.op === 'send' || a.op === 'draft'); });
 
   var cardBlocks = [];
   var disabledNotes = [];
@@ -384,6 +404,35 @@ window.evaProcessConnectorActions = async function(userText, cleanContent) {
       }
     } catch(e) {
       disabledNotes.push('Erreur connecteur (' + (actions[i].type || '') + ') : ' + (e.message || e));
+    }
+  }
+
+  /* Chaînage automatique : Agenda -> Mail prêt à confirmer si l'utilisateur demandait d'envoyer son prochain événement */
+  if (_needsChainedMailAfterCal) {
+    var calData = null;
+    for (var di = 0; di < dataForLlm.length; di++) {
+      if (dataForLlm[di] && dataForLlm[di].kind === 'agenda') { calData = dataForLlm[di].data; break; }
+    }
+    var pickedEv = (calData && Array.isArray(calData.events) && calData.events[0]) || (calData && calData.nextUpcomingEvent) || null;
+    if (pickedEv) {
+      var addrInPrompt = uTxt.match(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/);
+      var nameInPrompt = uTxt.match(/(?:^|\s)(?:à|a|pour)\s+([A-Za-zÀ-ÿ][A-Za-zÀ-ÿ0-9'_-]{1,38})(?=$|[\s,.!?])/i);
+      var recipientHint = (addrInPrompt && addrInPrompt[0]) || (nameInPrompt && nameInPrompt[1]) || '';
+      if (!recipientHint && /\bcopine|compagne|ch[eé]rie\b/i.test(uTxt) && window.EVAConnectors && typeof window.EVAConnectors.getContacts === 'function') {
+        var cts = window.EVAConnectors.getContacts() || [];
+        var gf = cts.find(function(c) { return /copine|compagne|ch[eé]rie|conjointe|femme/i.test(String(c.notes || '') + ' ' + String(c.name || '')); });
+        if (gf) recipientHint = gf.email || gf.name;
+      }
+      var mailPrep = await window.EVAConnectors.runActionStructured({
+        type: 'gws_gmail',
+        op: 'send',
+        to: recipientHint,
+        subject: 'Mon prochain rendez-vous : ' + (pickedEv.title || 'Agenda'),
+        body: 'Coucou,\n\nPour info, mon prochain événement prévu est :\n• ' + (pickedEv.title || 'Rendez-vous') + (pickedEv.when ? (' (' + pickedEv.when + ')') : '') + (pickedEv.location ? ('\n• Lieu : ' + pickedEv.location) : '') + '\n\nBisous'
+      });
+      if (mailPrep && mailPrep.pendingConfirmation && mailPrep.cardConfig) {
+        window._evaPendingConfirmCards.push(mailPrep.cardConfig);
+      }
     }
   }
 

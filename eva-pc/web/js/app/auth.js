@@ -192,6 +192,58 @@ async function loadProfile(uid) {
       S.evaMemory = S.profile.evaMemory || null;
       S._lastExtractTime = 0;
 
+      // Récupération / fusion non-destructive depuis users/{uid}/brain/map si des nœuds existants y sont présents
+      try {
+        var mapSnap = await db.collection('users').doc(uid).collection('brain').doc('map').get();
+        if (mapSnap && mapSnap.exists) {
+          var mapData = mapSnap.data() || {};
+          var mapNodes = Array.isArray(mapData.nodes) ? mapData.nodes : [];
+          var mapLinks = Array.isArray(mapData.links) ? mapData.links : [];
+          if (mapNodes.length || mapLinks.length) {
+            var baseMem = (S.evaMemory && typeof S.evaMemory === 'object') ? S.evaMemory : { nodes: [], links: [] };
+            if (!Array.isArray(baseMem.nodes)) baseMem.nodes = [];
+            if (!Array.isArray(baseMem.links)) baseMem.links = [];
+            var isPlaceholderDet = function(d) {
+              var s = String(d || '').trim().toLowerCase();
+              return !s || s === "l'utilisateur du compte." || s === 'profil principal.';
+            };
+            var mergedAny = false;
+            mapNodes.forEach(function(mn) {
+              if (!mn || !mn.id) return;
+              var ex = baseMem.nodes.find(function(n) { return n.id === mn.id; });
+              if (!ex) {
+                baseMem.nodes.push(mn);
+                mergedAny = true;
+              } else if (isPlaceholderDet(ex.details) && !isPlaceholderDet(mn.details)) {
+                ex.details = mn.details;
+                if (mn.label) ex.label = mn.label;
+                mergedAny = true;
+              }
+            });
+            mapLinks.forEach(function(ml) {
+              if (!ml || !ml.source || !ml.target || ml.source === ml.target) return;
+              var exists = baseMem.links.some(function(el) {
+                return ((el.source === ml.source && el.target === ml.target) || (el.source === ml.target && el.target === ml.source)) &&
+                  String(el.label || '').toLowerCase().trim() === String(ml.label || '').toLowerCase().trim();
+              });
+              if (!exists) {
+                baseMem.links.push(ml);
+                mergedAny = true;
+              }
+            });
+            if (mergedAny) {
+              baseMem.lastUpdated = new Date().toISOString();
+              S.evaMemory = baseMem;
+              S.profile.evaMemory = baseMem;
+              try { db.collection('users').doc(uid).set({ evaMemory: baseMem }, { merge: true }).catch(function(){}); } catch(_) {}
+              console.log('[loadProfile] Cerveau fusionné depuis brain/map (' + baseMem.nodes.length + ' nœuds, ' + baseMem.links.length + ' liens)');
+            }
+          }
+        }
+      } catch(brainErr) {
+        console.warn('[loadProfile] Récupération brain/map:', brainErr && brainErr.message);
+      }
+
       // Nettoyage des liens corrompus (self-loops) et des doublons exacts
       try {
         if (S.evaMemory && Array.isArray(S.evaMemory.links)) {
