@@ -340,6 +340,18 @@ async function loadProfile(uid) {
         hasResume: !!baseMem.resume,
         hasBio: !!String(S.profile.bio || '').trim()
       };
+      if (!S.profile.memoryResetAt && S.adaptationEnabled !== false && !window._evaAutoRecoverRan) {
+        var _needsAutoRecovery = (baseMem.nodes.length === 0) ||
+          (baseMem.nodes.length === 1 && (baseMem.nodes[0].id === 'utilisateur' || baseMem.nodes[0].id === 'user') && _isPlaceholderDet(baseMem.nodes[0].details));
+        if (_needsAutoRecovery) {
+          window._evaAutoRecoverRan = true;
+          setTimeout(function() {
+            if (typeof window.recoverEvaMemoryFromHistory === 'function') {
+              window.recoverEvaMemoryFromHistory({ scanConversations: true }).catch(function(){});
+            }
+          }, 1800);
+        }
+      }
       S._lastExtractTime = 0;
 
       // Nettoyage des liens corrompus (self-loops) et des doublons exacts

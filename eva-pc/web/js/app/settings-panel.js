@@ -958,11 +958,6 @@ function renderSettings(section) {
     var _rawBLinks = (S.evaMemory && S.evaMemory.links) ? S.evaMemory.links : [];
     var _bNodes = Array.isArray(_rawBNodes) ? _rawBNodes : Object.values(_rawBNodes || {});
     var _bLinks = Array.isArray(_rawBLinks) ? _rawBLinks : Object.values(_rawBLinks || {});
-    var _bDiag = window._evaBrainDiagnostics || {};
-    var _diagNoteHtml = '';
-    if (Array.isArray(_bDiag.permissionDeniedPaths) && _bDiag.permissionDeniedPaths.length) {
-      _diagNoteHtml += '<div style="background:rgba(245,158,11,0.1);border:1px solid rgba(245,158,11,0.35);color:#fcd34d;padding:9px 11px;border-radius:10px;margin:8px 0;font-size:0.72em;line-height:1.45;">⚠️ Firebase a refusé la lecture de <code>' + esc(_bDiag.permissionDeniedPaths.join(', ')) + '</code> (règles Firestore non déployées pour <code>brain</code>). Utilisez le bouton ci-dessous ou publiez <code>firestore.rules</code>.</div>';
-    }
     var _bListHtml = _bNodes.length
       ? '<div id="brainEntityQuickList" style="display:flex;flex-direction:column;gap:6px;max-height:190px;overflow-y:auto;margin-top:10px;padding-right:2px;">' +
         _bNodes.map(function(nd) {
@@ -993,15 +988,8 @@ function renderSettings(section) {
         '</div>' +
       '</div>' +
       '<div style="font-size:0.73em;color:var(--text-muted);margin-bottom:12px;line-height:1.5">Votre mémoire personnelle : E.V.A y retient vos proches, goûts et projets importants. Touchez un nœud pour voir ou modifier.</div>' +
-      _diagNoteHtml +
       '<div id="brainMapContainer" style="width:100%;height:250px;background:radial-gradient(circle at 50% 45%,rgba(22,27,42,0.95),rgba(11,13,20,0.98));border:1px solid rgba(56,189,248,0.25);border-radius:14px;position:relative;overflow:hidden;margin-bottom:14px;box-shadow:inset 0 0 24px rgba(0,0,0,0.55);">' +
       '<canvas id="brainCanvas" style="position:absolute;top:0;left:0;width:100%;height:100%;"></canvas>' +
-      '</div>' +
-      '<div style="margin-bottom:12px;">' +
-        '<button type="button" class="btn btn-primary" id="brainRecoverBtn" onclick="window._runBrainRecoveryUI()" style="width:100%;display:flex;align-items:center;justify-content:center;gap:8px;">🔄 Récupérer / Reconstruire ma mémoire depuis Firestore &amp; Conversations</button>' +
-        '<div id="brainRecoverStatus" style="font-size:0.7em;color:var(--text-muted);margin-top:5px;">' +
-          (_bDiag.foundSources && _bDiag.foundSources.length ? ('Sources détectées : ' + esc(_bDiag.foundSources.join(' · '))) : 'Vérifie Firestore (evaMemory, brain, bio) et reconstruit les souvenirs perdus depuis vos conversations.') +
-        '</div>' +
       '</div>' +
       '<div class="settings-row">' +
         '<div><div class="settings-row-label">Apprentissage adaptatif</div>' +
@@ -1049,24 +1037,6 @@ function renderSettings(section) {
         S.evaMemory.links = (S.evaMemory.links || []).filter(function(l) { return l.source !== nid && l.target !== nid; });
         S.evaMemory.lastUpdated = new Date().toISOString();
         if (S.user && typeof db !== 'undefined') db.collection('users').doc(S.user.uid).set({ evaMemory: S.evaMemory }, { merge: true });
-        renderSettings('brain');
-      };
-      window._runBrainRecoveryUI = async function() {
-        var btn = document.getElementById('brainRecoverBtn');
-        var st = document.getElementById('brainRecoverStatus');
-        if (btn) { btn.disabled = true; btn.textContent = '⏳ Analyse Firestore & reconstruction en cours...'; }
-        if (st) st.textContent = 'Scan des collections brain/memory et des conversations passées...';
-        try {
-          if (typeof window.recoverEvaMemoryFromHistory !== 'function') throw new Error('Module mémoire non chargé');
-          var res = await window.recoverEvaMemoryFromHistory({ scanConversations: true });
-          if (res && res.success) {
-            toast('Cerveau synchronisé : ' + res.totalNodes + ' nœuds, ' + res.totalLinks + ' liens (+' + res.addedNodes + ' récupérés)', 'success');
-          } else {
-            toast((res && res.error) || 'Récupération impossible', 'warning');
-          }
-        } catch (err) {
-          toast('Erreur récupération : ' + (err && err.message ? err.message : err), 'error');
-        }
         renderSettings('brain');
       };
       setTimeout(renderBrainMap, 100);
@@ -2032,9 +2002,13 @@ async function resetEvaMemory() {
   if (!S.user) return;
   if (!confirm('EFFACEMENT NEURONAL : Effacer toute la mémoire qu\'EVA a apprise sur vous ? Cette action est irréversible.')) return;
   try {
-    await db.collection('users').doc(S.user.uid).set({ evaMemory: null }, { merge: true });
+    var resetTs = Date.now();
+    await db.collection('users').doc(S.user.uid).set({ evaMemory: null, memoryResetAt: resetTs }, { merge: true });
     S.evaMemory = null;
-    if (S.profile) S.profile.evaMemory = null;
+    if (S.profile) {
+      S.profile.evaMemory = null;
+      S.profile.memoryResetAt = resetTs;
+    }
     S._msgSinceExtract = 0;
     toast('Mémoire effacée', 'success');
     renderSettings('brain');
