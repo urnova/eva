@@ -137,14 +137,26 @@ async function sendMessage(userMessage, options) {
       if (!options.skipHistory && window.EVAProviders?.EVAQuotas?.check) {
         const qCheck = window.EVAProviders.EVAQuotas.check(provName, liveCfg);
         if (qCheck && qCheck.allowed === false) {
-          if (qCheck.blockedWindow === 'minute') {
-            throw new Error(`Plafond par minute atteint (${qCheck.usedMinute}/${qCheck.minute} req/min pour ${provName}). Ajustez votre limite dans Paramètres → Utilisation.`);
+          if (!options.skipHistory && conversationContext.length && conversationContext[conversationContext.length - 1]?.role === 'user') {
+            conversationContext.pop();
           }
-          if (qCheck.blockedWindow === 'hour') {
-            throw new Error(`Plafond horaire atteint (${qCheck.usedHour}/${qCheck.hourly} req/h pour ${provName}). Ajustez votre limite dans Paramètres → Utilisation.`);
-          }
-          throw new Error(`Plafond 24 heures atteint (${qCheck.usedDay}/${qCheck.daily} req/24h pour ${provName}). Ajustez votre limite dans Paramètres → Utilisation.`);
+          const msgQuota = qCheck.blockedWindow === 'minute'
+            ? `Plafond par minute atteint (${qCheck.usedMinute}/${qCheck.minute} req/min pour ${provName}). Ajustez votre limite dans Paramètres → Utilisation.`
+            : (qCheck.blockedWindow === 'hour'
+              ? `Plafond horaire atteint (${qCheck.usedHour}/${qCheck.hourly} req/h pour ${provName}). Ajustez votre limite dans Paramètres → Utilisation.`
+              : `Plafond 24 heures atteint (${qCheck.usedDay}/${qCheck.daily} req/24h pour ${provName}). Ajustez votre limite dans Paramètres → Utilisation.`);
+          return {
+            success: false,
+            isQuotaBlock: true,
+            quotaInfo: qCheck,
+            provider: provName,
+            error: msgQuota
+          };
         }
+      }
+
+      if (options.signal && options.signal.aborted) {
+        return { success: false, aborted: true, error: 'Génération annulée' };
       }
 
       // Délai configurable entre requêtes cloud (ignoré pour les synthèses internes skipDelay/skipHistory)
@@ -155,29 +167,43 @@ async function sendMessage(userMessage, options) {
         const wait = delayMs - (Date.now() - _lastCloudReqAt);
         if (wait > 0) await new Promise(r => setTimeout(r, wait));
       }
+      if (options.signal && options.signal.aborted) {
+        return { success: false, aborted: true, error: 'Génération annulée' };
+      }
       _lastCloudReqAt = Date.now();
 
       // Envoyer au provider principal
       if (currentProvider && liveCfg) {
         try { currentProvider.config = liveCfg; } catch (_) {}
       }
-      let response = await currentProvider.sendMessage(msgPayload, systemPrompt);
+      const reqOpts = { signal: options.signal };
+      let response = await currentProvider.sendMessage(msgPayload, systemPrompt, reqOpts);
+
+      if (options.signal && options.signal.aborted) {
+        return { success: false, aborted: true, error: 'Génération annulée' };
+      }
 
       // Cascade fallback STRICTEMENT opt-in (jamais Puter silencieux pour éviter les popups quota)
-      if (!response.success && liveCfg && liveCfg.autoFallback === true) {
+      if (!response.success && !response.aborted && liveCfg && liveCfg.autoFallback === true) {
         const chain = ['pollinations', 'gemini', 'eva'].filter(x => x !== provName);
         for (const alt of chain) {
+          if (options.signal && options.signal.aborted) {
+            return { success: false, aborted: true, error: 'Génération annulée' };
+          }
           if (alt === 'gemini' && !liveCfg.geminiApiKey) continue;
           try {
             toast('Bascule opt-in vers ' + alt + '...', 'warning');
             const altProv = window.EVAProviders.createProvider(alt, liveCfg);
             if (altProv.initialize) await altProv.initialize().catch(() => ({}));
-            const altRes = await altProv.sendMessage(msgPayload, systemPrompt);
+            const altRes = await altProv.sendMessage(msgPayload, systemPrompt, reqOpts);
             if (altRes && altRes.success) { response = altRes; break; }
           } catch (_) {}
         }
       }
 
+      if (options.signal && options.signal.aborted) {
+        return { success: false, aborted: true, error: 'Génération annulée' };
+      }
       if (!response.success) {
         throw new Error(response.error);
       }

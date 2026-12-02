@@ -382,6 +382,11 @@ window.stopGeneration = function() {
     }
   }
   _generationAborted = true;
+  window._evaReqSeq = (window._evaReqSeq || 0) + 1;
+  if (window._evaActiveAbort) {
+    try { window._evaActiveAbort.abort(); } catch(_) {}
+    window._evaActiveAbort = null;
+  }
   S.cwRunning = false;
   S.busy = false;
   hideTyping();
@@ -556,9 +561,17 @@ async function handleSend(customText) {
     var _cityStmt = text.match(/\b(?:je suis|j[']habite|ma ville est|j suis)\s+(?:\u00e0|a|en)\s+([A-Za-z\u00c0-\u00ff'\-]{2,30})/i);
     if (_cityStmt && _cityStmt[1]) {
       var _cleanCity = _cityStmt[1].trim();
-      if (window.S && window.S.profile) window.S.profile.city = _cleanCity;
-      if (window.S && window.S.user && typeof db !== 'undefined') {
-        db.collection('users').doc(window.S.user.uid).set({ city: _cleanCity }, { merge: true }).catch(function(){});
+      if (window.EVALocation && typeof window.EVALocation.setManualCity === 'function') {
+        window.EVALocation.setManualCity(_cleanCity).catch(function(){});
+      } else {
+        if (window.S) {
+          if (!window.S.config) window.S.config = {};
+          window.S.config.manualCity = _cleanCity;
+          if (window.S.profile) window.S.profile.city = _cleanCity;
+        }
+        if (window.S && window.S.user && typeof db !== 'undefined') {
+          db.collection('users').doc(window.S.user.uid).set({ city: _cleanCity, preferences: { manualCity: _cleanCity } }, { merge: true }).catch(function(){});
+        }
       }
     }
   } catch(_) {}
@@ -581,6 +594,15 @@ async function handleSend(customText) {
   }
   window._evaLastSentText = text;
   window._evaLastSentAt = _nowMs;
+
+  /* Annuler proprement toute requête IA précédente encore en vol pour éviter les réponses tardives hors-sujet */
+  _generationAborted = false;
+  window._evaReqSeq = (window._evaReqSeq || 0) + 1;
+  var _myReqId = window._evaReqSeq;
+  if (window._evaActiveAbort) {
+    try { window._evaActiveAbort.abort(); } catch(_) {}
+    window._evaActiveAbort = null;
+  }
 
   // Interrompre toute synthese vocale en cours des qu'un nouveau message est envoye
   if (window.EVATTS && typeof window.EVATTS.stopTTS === 'function') {
@@ -776,19 +798,33 @@ async function handleSend(customText) {
     '- Recherche approfondie : ' + (_deepOn ? 'ACTIVÉE (analyse multi-sources injectée).' : 'Standard (recherche web automatique si besoin).') +
     (_connAddendum ? '\n' + _connAddendum.trim() : '');
   var _locCtx = '';
+  var _asksOwnLoc = /\b(o[uù]\s+(?:je\s+suis|suis[- ]je|est[- ]on)|ma\s+position|quelle\s+ville\s+je|o[uù]\s+j['’]habite)\b/i.test(text || '');
   if (S.config && S.config.geolocationEnabled) {
     var _cachedLoc = (window.EVALocation && typeof window.EVALocation.getCached === 'function')
       ? window.EVALocation.getCached() : (S.userLocation || null);
+    if ((!_cachedLoc || _asksOwnLoc) && window.EVALocation && typeof window.EVALocation.resolve === 'function') {
+      try {
+        _cachedLoc = await Promise.race([
+          window.EVALocation.resolve(false),
+          new Promise(function(res) { setTimeout(function() { res(_cachedLoc); }, 2500); })
+        ]);
+      } catch(_) {}
+    }
     if (_cachedLoc && (_cachedLoc.city || Number.isFinite(_cachedLoc.lat))) {
-      _locCtx = '\nPosition actuelle autorisée : ' + (_cachedLoc.city || 'Inconnue') + (_cachedLoc.countryCode ? ' (' + _cachedLoc.countryCode + ')' : '') + (Number.isFinite(_cachedLoc.lat) && Number.isFinite(_cachedLoc.lon) ? (' [lat: ' + _cachedLoc.lat.toFixed(3) + ', lon: ' + _cachedLoc.lon.toFixed(3) + ']') : '');
+      var _locSrcNote = _cachedLoc.source === 'manual'
+        ? ' [ville définie par l\'utilisateur]'
+        : (_cachedLoc.approximate
+          ? ' [⚠️ estimation réseau IP du FAI — sur PC fixe cela peut afficher Paris au lieu de sa vraie ville ; précise-lui poliment qu\'il peut corriger sa ville dans Paramètres → Profil ou te dire « Je suis à MaVille »]'
+          : ' [GPS navigateur]');
+      _locCtx = '\nLocalisation actuelle DE L\'UTILISATEUR (c\'est SA position, PAS la position d\'E.V.A — réponds toujours à la 2ème personne « Vous êtes à » ou « Tu es à », JAMAIS « Je suis dans ») : ' +
+        (_cachedLoc.city || 'Inconnue') + (_cachedLoc.countryCode ? ' (' + _cachedLoc.countryCode + ')' : '') +
+        (Number.isFinite(_cachedLoc.lat) && Number.isFinite(_cachedLoc.lon) ? (' [lat: ' + _cachedLoc.lat.toFixed(3) + ', lon: ' + _cachedLoc.lon.toFixed(3) + ']') : '') +
+        _locSrcNote;
     } else {
-      _locCtx = '\nPosition utilisateur : Autorisée (résolution en cours).';
-      if (window.EVALocation && typeof window.EVALocation.resolve === 'function') {
-        try { window.EVALocation.resolve().catch(function(){}); } catch(_) {}
-      }
+      _locCtx = '\nPosition de l\'utilisateur : Autorisée mais non résolue actuellement (demande-lui sa ville ou qu\'il l\'indique dans Paramètres → Profil).';
     }
   } else {
-    _locCtx = '\nPosition utilisateur : Désactivée (activer dans Paramètres → Profil ou le bouton « Ma position » dans les outils du chat).';
+    _locCtx = '\nPosition de l\'utilisateur : Désactivée (activer dans Paramètres → Profil ou le bouton « Ma position » dans les outils du chat).';
   }
   var _dateCtx = '\n\n[ DONNÉES TEMPS RÉEL INJECTÉES PAR LE SYSTÈME ]\nDate : ' + _dateStr + '\nHeure actuelle : ' + _timeStr + '\nTimezone : ' + Intl.DateTimeFormat().resolvedOptions().timeZone + _locCtx + _capsCtx;
 
@@ -980,14 +1016,21 @@ async function handleSend(customText) {
 
   // Timeout adapté : 120s en local (hors téléchargement initial), 40s sur le cloud
   var _aiTimeoutMs = _isLocalProv ? 120000 : 40000;
-  var aiPromise = window.EVAChatHandler.sendMessage(msgContent, { tone: S.tone });
+  var _reqAbort = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+  if (_reqAbort) window._evaActiveAbort = _reqAbort;
+  var aiPromise = window.EVAChatHandler.sendMessage(msgContent, { tone: S.tone, signal: _reqAbort ? _reqAbort.signal : undefined });
   var timeoutPromise = new Promise(function(_, reject) {
     var elapsed = 0;
     var iv = setInterval(function() {
       if (window._evaDownloadingLocalModel) return;
+      if (_myReqId !== window._evaReqSeq || (_reqAbort && _reqAbort.signal.aborted)) {
+        clearInterval(iv);
+        return;
+      }
       elapsed += 1000;
       if (elapsed >= _aiTimeoutMs) {
         clearInterval(iv);
+        if (_reqAbort) { try { _reqAbort.abort(); } catch(_) {} }
         reject(new Error("Le modèle d'intelligence artificielle met trop de temps à répondre."));
       }
     }, 1000);
@@ -997,21 +1040,24 @@ async function handleSend(customText) {
     console.error('[handleSend] Erreur ou timeout sendMessage:', err);
     return { success: false, error: (err && err.message) ? err.message : String(err) };
   });
+  if (window._evaActiveAbort === _reqAbort) window._evaActiveAbort = null;
 
   window.EVA_SYSTEM_PROMPT = origSys;
   if (typeof window._clearJarvisThinkingWatchdog === 'function') window._clearJarvisThinkingWatchdog();
+
+  /* — Si l'utilisateur a cliqué Stop OU envoyé un nouveau message entre-temps, on ignore totalement la réponse périmée — */
+  if (_generationAborted || result.aborted || _myReqId !== window._evaReqSeq) {
+    if (_myReqId === window._evaReqSeq) {
+      hideTyping();
+      _generationAborted = false;
+    }
+    return;
+  }
 
   var hasCW = result.content && /\[ACTION:\s*\{[^}]*"(agentic_task|screenshot|sysinfo|run_script|lock|sleep|shutdown|open_ide_file)"/i.test(result.content);
   if (hasCW) {
     S.cwRunning = true;
     S.busy = true;
-  }
-
-  /* — Si l'utilisateur a cliqué Stop pendant la génération, on ignore la réponse — */
-  if (_generationAborted) {
-    hideTyping();
-    _generationAborted = false;
-    return;
   }
 
   /* Masquer bannière erreur réseau si la requête a réussi */
@@ -1183,6 +1229,55 @@ async function handleSend(customText) {
       }
       toast('Edge bloque Puter — voir les instructions', 'warning');
 
+    /* ── Plafond quota personnalisé atteint (carte propre Astral DA, sans "Signaler ce problème") ── */
+    } else if (result.isQuotaBlock || (typeof _errMsg === 'string' && /^Plafond\s+(?:par\s+minute|horaire|24\s*heures)\s+atteint/i.test(_errMsg))) {
+      var _qInfo = result.quotaInfo || null;
+      var _qProv = result.provider || (window.S && window.S.config && window.S.config.aiProvider) || 'IA';
+      var _qProvLabel = String(_qProv).toUpperCase();
+      var _qWinLabel = _qInfo
+        ? (_qInfo.blockedWindow === 'minute' ? 'par minute' : (_qInfo.blockedWindow === 'hour' ? 'horaire' : '24 heures'))
+        : 'personnalis\u00e9';
+      var _qPill = _qInfo
+        ? (_qInfo.blockedWindow === 'minute'
+          ? (_qInfo.usedMinute + ' / ' + _qInfo.minute + ' REQ/MIN')
+          : (_qInfo.blockedWindow === 'hour'
+            ? (_qInfo.usedHour + ' / ' + _qInfo.hourly + ' REQ/H')
+            : (_qInfo.usedDay + ' / ' + _qInfo.daily + ' REQ/24H')))
+        : 'LIMITE ATTEINTE';
+      if (window._isJarvisActive) {
+        var _quotaCustomVoice = "Votre quota personnalis\u00e9 " + _qWinLabel + " pour " + _qProvLabel + " est atteint. Modifiez votre limite dans Param\u00e8tres, puis Utilisation, pour continuer.";
+        window._jarvisState = 'answering';
+        if (window.eva && window.eva.overlay) {
+          window.eva.overlay.setState('speaking', _quotaCustomVoice);
+        }
+        if (window.EVATTS && typeof window.EVATTS.speakTextStreaming === 'function') {
+          window.EVATTS.speakTextStreaming(_quotaCustomVoice, window.S ? window.S.config : {});
+        }
+        if (typeof saveConvMsg === 'function') await saveConvMsg(text || '[Vocal]', _quotaCustomVoice);
+      }
+      appendMsg('eva', '');
+      var _bubblesCustomQuota = document.querySelectorAll('.message.eva .msg-bubble');
+      var _lbCustomQuota = _bubblesCustomQuota[_bubblesCustomQuota.length - 1];
+      if (_lbCustomQuota) {
+        var _safeProv = _qProvLabel.replace(/[<>&"]/g, '');
+        var _safePill = _qPill.replace(/[<>&"]/g, '');
+        var _safeWin = _qWinLabel.replace(/[<>&"]/g, '');
+        _lbCustomQuota.innerHTML =
+          '<div class="eva-quota-card">' +
+          '<div class="eva-quota-card-head">' +
+          '<span class="eva-quota-card-title"><span class="eva-quota-card-dot"></span>Quota personnalis\u00e9 atteint</span>' +
+          '<span class="eva-quota-card-pill">' + _safeProv + ' \u2022 ' + _safePill + '</span>' +
+          '</div>' +
+          '<div class="eva-quota-card-body">' +
+          'Votre plafond <strong>' + _safeWin + '</strong> pour <strong>' + _safeProv + '</strong> est atteint. ' +
+          'Pour continuer \u00e0 discuter d\u00e8s maintenant, ajustez votre limite ou r\u00e9initialisez vos compteurs dans <strong>Param\u00e8tres \u2192 Utilisation</strong>.' +
+          '</div>' +
+          '<div class="eva-quota-card-foot">' +
+          '<button type="button" class="eva-quota-card-btn" onclick="openSettings(\'usage\')">\u2699\ufe0f Modifier dans Param\u00e8tres \u2192 Utilisation</button>' +
+          '</div>' +
+          '</div>';
+      }
+
     /* ── Erreur réseau générique (jamais affichée pour un provider local) ── */
     } else {
       var _isNetworkErr = !_isLocalProv && (!navigator.onLine ||
@@ -1238,16 +1333,19 @@ async function handleSend(customText) {
         toast(_isLocalProv ? 'Mod\u00e8le local indisponible' : 'Erreur IA \u2014 v\u00e9rifiez les param\u00e8tres', 'error');
       }
     }
-    if (window.S) {
-      window.S.busy = false;
-      window.S.cwRunning = false;
-    }
-    if (typeof window.evaResetWakeWordState === 'function') {
-      window.evaResetWakeWordState();
+    if (_myReqId === window._evaReqSeq) {
+      if (window.S) {
+        window.S.busy = false;
+        window.S.cwRunning = false;
+      }
+      if (typeof window.evaResetWakeWordState === 'function') {
+        window.evaResetWakeWordState();
+      }
     }
   }
   } catch(err) {
     console.error("[handleSend] Exception inattendue:", err);
+    if (typeof _myReqId !== "undefined" && _myReqId !== window._evaReqSeq) return;
     if (typeof window._clearJarvisThinkingWatchdog === "function") window._clearJarvisThinkingWatchdog();
     if (typeof hideTyping === "function") hideTyping();
     if (window.S) {

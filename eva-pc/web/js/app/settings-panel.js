@@ -64,10 +64,14 @@ function renderSettings(section) {
       '<div class="settings-row mobile-stack" style="padding:10px 0;border-top:1px solid var(--border);margin-top:8px">' +
       '<div><div class="settings-row-label">Localisation &amp; Météo</div><div id="sGeoStatusLabel" style="font-size:0.74em;color:var(--text-muted);">' +
       ((cfg && cfg.geolocationEnabled)
-        ? ((S.userLocation && S.userLocation.city) ? ('Position active : ' + esc(S.userLocation.city) + (S.userLocation.countryCode ? ' (' + esc(S.userLocation.countryCode) + ')' : '')) : 'Position activée (météo et requêtes locales automatiques)')
+        ? ((S.userLocation && S.userLocation.city) ? ('Position active : ' + esc(S.userLocation.city) + (S.userLocation.countryCode ? ' (' + esc(S.userLocation.countryCode) + ')' : '') + (S.userLocation.approximate ? ' · estimation IP' : '')) : (cfg.manualCity ? ('Ville définie : ' + esc(cfg.manualCity)) : 'Position activée (météo et requêtes locales automatiques)'))
         : 'Désactivée — EVA demandera la ville si besoin') +
       '</div></div>' +
       '<label class="eva-switch"><input type="checkbox" id="sGeolocationEnabled"' + ((cfg && cfg.geolocationEnabled) ? ' checked' : '') + ' onchange="if(window.toggleGeolocationState)toggleGeolocationState(this.checked)"><span class="eva-switch-track"></span></label>' +
+      '</div>' +
+      '<div class="form-field" style="margin-top:8px;">' +
+      '<label class="form-label">Ville réelle (optionnel · corrige l\'IP FAI si affichée à Paris)</label>' +
+      '<input type="text" class="form-input" id="sManualCity" value="'+esc((cfg && cfg.manualCity) || '')+'" placeholder="ex: Feurs, Lyon, Marseille... (laisser vide = auto)">' +
       '</div>' +
       '<div class="settings-row mobile-stack" style="padding:10px 0;border-top:1px solid var(--border);margin-top:8px">' +
       '<div><div class="settings-row-label">Email</div><div style="font-size:0.76em;color:var(--text-muted);word-break:break-all">'+esc((S.user&&S.user.email)||'—')+'</div></div>' +
@@ -1341,9 +1345,18 @@ async function saveProfileSettings() {
   var nick = document.getElementById('sNickname').value.trim();
   var bio = (document.getElementById('sBio') || {}).value || '';
   var lang = (document.getElementById('sLang') || {}).value || 'fr';
+  var manualCityEl = document.getElementById('sManualCity');
+  var manualCity = manualCityEl ? manualCityEl.value.trim() : undefined;
   if (!S.user) return;
   try {
     var upd = {displayName:name, nickname:nick, bio:bio.trim(), lang:lang};
+    if (manualCity !== undefined) {
+      if (!S.config) S.config = {};
+      S.config.manualCity = manualCity;
+      upd.preferences = Object.assign({}, (S.profile && S.profile.preferences) || {}, S.config);
+      if (manualCity) upd.city = manualCity;
+      if (typeof saveCfg === 'function') saveCfg();
+    }
     /* Photo : null = pas changée, '' = supprimée, string = nouvelle */
     if (_sNewPhotoDataURL !== null) {
       upd.photoURL = _sNewPhotoDataURL || null;
@@ -1353,6 +1366,15 @@ async function saveProfileSettings() {
     _sNewPhotoDataURL = null; /* réinitialiser l'état */
     renderUserUI(S.profile);
     if (bio.trim()) { window._userBio = bio.trim(); }
+    if (manualCity !== undefined && window.EVALocation && typeof window.EVALocation.setManualCity === 'function') {
+      await window.EVALocation.setManualCity(manualCity);
+      var stEl = document.getElementById('sGeoStatusLabel');
+      if (stEl && S.config && S.config.geolocationEnabled) {
+        stEl.textContent = (S.userLocation && S.userLocation.city)
+          ? ('Position active : ' + S.userLocation.city + (S.userLocation.countryCode ? ' (' + S.userLocation.countryCode + ')' : ''))
+          : 'Position activée (météo et requêtes locales automatiques)';
+      }
+    }
     toast('Profil mis à jour ✓','success');
   } catch(e) { toast('Erreur sauvegarde','error'); }
 }
@@ -1820,10 +1842,16 @@ async function exportCurrentConv(fmt) {
 
 /* ══════════════════ PUTER AUTH ══════════════════ */
 async function getPuterStatus() {
+  if (!window.puter && window.ensurePuterSDK) {
+    try { await window.ensurePuterSDK(); } catch(_) {}
+  }
   if (!window.puter) return null;
   try { return await puter.auth.getUser(); } catch(e) { return null; }
 }
-function connectPuter() {
+async function connectPuter() {
+  if (!window.puter && window.ensurePuterSDK) {
+    try { await window.ensurePuterSDK(); } catch(_) {}
+  }
   if (!window.puter) { toast('Puter non disponible','error'); return; }
   
   // Appel 100% synchrone pour contourner les bloqueurs de pop-up d'Edge

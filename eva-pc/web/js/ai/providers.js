@@ -22,6 +22,43 @@ function _stripLeakedPrefix(text) {
   return out.trim() || text;
 }
 
+// ═══ LAZY-LOAD PUTER SDK (UNIQUEMENT SI UTILISÉ) ═══
+let _puterSdkPromise = null;
+function ensurePuterSDK(timeoutMs = 10000) {
+  if (typeof puter !== 'undefined') return Promise.resolve(puter);
+  if (_puterSdkPromise) return _puterSdkPromise;
+  if (typeof document === 'undefined') return Promise.reject(new Error('Puter SDK indisponible hors navigateur'));
+  _puterSdkPromise = new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      _puterSdkPromise = null;
+      reject(new Error('Puter SDK non disponible (timeout)'));
+    }, timeoutMs);
+    const existing = document.querySelector('script[src*="js.puter.com"]');
+    if (existing) {
+      const iv = setInterval(() => {
+        if (typeof puter !== 'undefined') { clearInterval(iv); clearTimeout(timer); resolve(puter); }
+      }, 150);
+      return;
+    }
+    const sc = document.createElement('script');
+    sc.src = 'https://js.puter.com/v2/';
+    sc.async = true;
+    sc.onload = () => {
+      clearTimeout(timer);
+      if (typeof puter !== 'undefined') resolve(puter);
+      else { _puterSdkPromise = null; reject(new Error('Puter SDK chargé mais indisponible')); }
+    };
+    sc.onerror = () => {
+      clearTimeout(timer);
+      _puterSdkPromise = null;
+      reject(new Error('Impossible de charger Puter SDK'));
+    };
+    (document.head || document.documentElement).appendChild(sc);
+  });
+  return _puterSdkPromise;
+}
+if (typeof window !== 'undefined') window.ensurePuterSDK = ensurePuterSDK;
+
 // ═══ SHARED LOCAL ENGINE CACHE & BACKGROUND PRELOADER (PC NATIVE + WEB WEBGPU) ═══
 const _webLlmEngines = new Map();
 const _webLlmPending = new Map();
@@ -263,21 +300,9 @@ class QwenProvider {
       this._isEdge = /Edg\//.test(navigator.userAgent);
     }
 
-    // Attend que puter soit dispo (SDK chargé en script externe)
-    _waitForPuter(timeoutMs) {
-      timeoutMs = timeoutMs || 8000;
-      return new Promise(function(resolve, reject) {
-        if (typeof puter !== 'undefined') { resolve(); return; }
-        var waited = 0;
-        var iv = setInterval(function() {
-          waited += 200;
-          if (typeof puter !== 'undefined') { clearInterval(iv); resolve(); return; }
-          if (waited >= timeoutMs) {
-            clearInterval(iv);
-            reject(new Error('Puter SDK non disponible (timeout)'));
-          }
-        }, 200);
-      });
+    // Charge le SDK Puter à la demande (jamais au démarrage si Puter n'est pas actif)
+    async _waitForPuter(timeoutMs) {
+      return await ensurePuterSDK(timeoutMs || 10000);
     }
 
     async initialize() {
@@ -400,11 +425,13 @@ class OpenAIProvider {
     this.ready = !!this.apiKey;
   }
 
-  async sendMessage(messages, systemPrompt) {
+  async sendMessage(messages, systemPrompt, reqOpts) {
     if (systemPrompt === undefined) systemPrompt = window.EVA_SYSTEM_PROMPT || 'Tu es Eva, une assistante IA bienveillante.';
     if (!this.ready) {
       return { success: false, error: 'OpenAI API key not configured' };
     }
+    const signal = reqOpts && reqOpts.signal;
+    if (signal && signal.aborted) return { success: false, aborted: true, error: 'Génération annulée' };
 
     try {
       const model = this.config.openaiModel || 'gpt-4o-mini';
@@ -420,6 +447,7 @@ class OpenAIProvider {
           'Content-Type': 'application/json',
           'Authorization': `Bearer ${this.apiKey}`
         },
+        signal,
         body: JSON.stringify({
           model,
           messages: formattedMessages,
@@ -439,6 +467,7 @@ class OpenAIProvider {
         content: data.choices[0].message.content
       };
     } catch (error) {
+      if (error && error.name === 'AbortError') return { success: false, aborted: true, error: 'Génération annulée' };
       return { success: false, error: error.message };
     }
   }
@@ -452,11 +481,12 @@ class ClaudeProvider {
     this.ready = !!this.apiKey;
   }
 
-  async sendMessage(messages, systemPrompt) {
+  async sendMessage(messages, systemPrompt, reqOpts) {
     if (systemPrompt === undefined) systemPrompt = window.EVA_SYSTEM_PROMPT || 'Tu es Eva, une assistante IA bienveillante.';
     if (!this.ready) {
       return { success: false, error: 'Claude API key not configured' };
     }
+    const signal = reqOpts && reqOpts.signal;
 
     const legacyMap = {
       'claude-3-opus-20240229': 'claude-opus-5-5',
@@ -469,6 +499,7 @@ class ClaudeProvider {
 
     let lastErr = 'Erreur Claude';
     for (const model of pool) {
+      if (signal && signal.aborted) return { success: false, aborted: true, error: 'Génération annulée' };
       try {
         const response = await fetch('https://api.anthropic.com/v1/messages', {
           method: 'POST',
@@ -478,6 +509,7 @@ class ClaudeProvider {
             'anthropic-version': '2023-06-01',
             'anthropic-dangerous-direct-browser-access': 'true'
           },
+          signal,
           body: JSON.stringify({
             model,
             system: systemPrompt,
@@ -499,6 +531,7 @@ class ClaudeProvider {
           modelUsed: model
         };
       } catch (error) {
+        if (error && error.name === 'AbortError') return { success: false, aborted: true, error: 'Génération annulée' };
         return { success: false, error: error.message };
       }
     }
@@ -814,8 +847,10 @@ class PollinationsProvider {
     return { success: true };
   }
 
-  async sendMessage(messages, systemPrompt) {
+  async sendMessage(messages, systemPrompt, reqOpts) {
     if (systemPrompt === undefined) systemPrompt = window.EVA_SYSTEM_PROMPT || 'Tu es Eva, une assistante IA bienveillante.';
+    const extSignal = reqOpts && reqOpts.signal;
+    if (extSignal && extSignal.aborted) return { success: false, aborted: true, error: 'Génération annulée' };
     const model = this.config.pollinationsModel || 'openai-fast';
     const pKey = (this.config.pollinationsApiKey || '').trim();
     const allMessages = [{ role: 'system', content: systemPrompt }, ...messages];
@@ -838,6 +873,8 @@ class PollinationsProvider {
 
     const _fetchEndpoint = async (att, timeoutMs) => {
       const ctrl = new AbortController();
+      const onExtAbort = () => ctrl.abort();
+      if (extSignal) extSignal.addEventListener('abort', onExtAbort, { once: true });
       const timer = setTimeout(() => ctrl.abort(), timeoutMs);
       try {
         const headers = { 'Content-Type': 'application/json' };
@@ -849,9 +886,11 @@ class PollinationsProvider {
           body: JSON.stringify({ model: att.model, messages: allMessages, stream: false })
         });
         clearTimeout(timer);
+        if (extSignal) extSignal.removeEventListener('abort', onExtAbort);
         return response;
       } catch(e) {
         clearTimeout(timer);
+        if (extSignal) extSignal.removeEventListener('abort', onExtAbort);
         throw e;
       }
     };
@@ -861,6 +900,7 @@ class PollinationsProvider {
     let lastError = null;
 
     for (let ai = 0; ai < attempts.length; ai++) {
+      if (extSignal && extSignal.aborted) return { success: false, aborted: true, error: 'Génération annulée' };
       const att = attempts[ai];
       const hasNext = ai < attempts.length - 1;
       try {
@@ -884,6 +924,7 @@ class PollinationsProvider {
         lastError = 'Pollinations erreur ' + r.status + (errText ? ' : ' + errText.slice(0, 120) : '');
         break;
       } catch(e) {
+        if (extSignal && extSignal.aborted) return { success: false, aborted: true, error: 'Génération annulée' };
         if (e.name === 'AbortError') {
           lastError = 'Délai dépassé';
         } else {
@@ -1134,9 +1175,11 @@ class GeminiProvider {
     }
     return { success: true };
   }
-  async sendMessage(messages, systemPrompt) {
+  async sendMessage(messages, systemPrompt, reqOpts) {
     const apiKey = (this.config.geminiApiKey || '').trim();
     if (!apiKey) return { success: false, error: 'Clé API Google Gemini manquante.' };
+    const extSignal = reqOpts && reqOpts.signal;
+    if (extSignal && extSignal.aborted) return { success: false, aborted: true, error: 'Génération annulée' };
     const rawPrimary = this.config.geminiModel || 'gemini-2.5-flash';
     const primaryModel = /^gemini-2\.0-flash/i.test(rawPrimary) ? 'gemini-3.8-flash' : rawPrimary;
     const fallbackPool = ['gemini-3.8-flash', 'gemini-2.5-flash', 'gemini-2.5-flash-lite'];
@@ -1161,17 +1204,21 @@ class GeminiProvider {
 
     let lastError = 'Serveurs Google Gemini temporairement indisponibles.';
     for (let mi = 0; mi < modelsToTry.length; mi++) {
+      if (extSignal && extSignal.aborted) return { success: false, aborted: true, error: 'Génération annulée' };
       const mName = modelsToTry[mi];
       const maxAttempts = mi === 0 ? 2 : 1;
       for (let attempt = 0; attempt < maxAttempts; attempt++) {
+        if (extSignal && extSignal.aborted) return { success: false, aborted: true, error: 'Génération annulée' };
         if (attempt > 0) {
           await new Promise(res => setTimeout(res, 500 * attempt));
+          if (extSignal && extSignal.aborted) return { success: false, aborted: true, error: 'Génération annulée' };
         }
         try {
           const url = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(mName) + ':generateContent?key=' + encodeURIComponent(apiKey);
           const r = await fetch(url, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
+            signal: extSignal,
             body: JSON.stringify(body)
           });
           const data = await r.json().catch(() => ({}));
@@ -1188,6 +1235,7 @@ class GeminiProvider {
               return { success: false, error: lastError };
             }
             console.warn('[GeminiProvider] ' + mName + ' HTTP ' + r.status + ', tentative fallback...');
+            if (r.status === 429) break;
             continue;
           }
           const txt = data?.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('') || '';
@@ -1197,6 +1245,9 @@ class GeminiProvider {
           }
           return { success: true, content: _stripLeakedPrefix(txt), modelUsed: mName };
         } catch (e) {
+          if ((e && e.name === 'AbortError') || (extSignal && extSignal.aborted)) {
+            return { success: false, aborted: true, error: 'Génération annulée' };
+          }
           lastError = e.message || 'Erreur réseau Gemini';
         }
       }
@@ -1354,6 +1405,7 @@ const EVAMedia = {
     }
     const prov = c.mediaImageProvider || 'pollinations-flux';
     if (prov === 'puter-image') {
+      try { await ensurePuterSDK(); } catch (_) {}
       if (typeof puter === 'undefined' || !puter?.ai?.txt2img) {
         return { success: false, error: 'SDK Puter non disponible. Connectez-vous à Puter dans Paramètres → IA.' };
       }
@@ -1573,6 +1625,7 @@ const EVAMedia = {
       } catch (e) { return { success: false, error: e.message }; }
     }
     if (aProv === 'puter-audio') {
+      try { await ensurePuterSDK(); } catch (_) {}
       if (typeof puter === 'undefined' || !puter?.ai?.txt2speech) {
         return { success: false, error: 'SDK Puter non disponible. Connectez-vous à Puter dans Paramètres → IA.' };
       }
@@ -1712,6 +1765,7 @@ const EVAMedia = {
     const rawProv = c.mediaVideoProvider || 'pollinations-seedance';
     const vProv = rawProv === 'pollinations-veo' ? 'pollinations-seedance' : rawProv;
     if (vProv === 'puter-video') {
+      try { await ensurePuterSDK(); } catch (_) {}
       if (typeof puter === 'undefined' || !puter?.ai?.txt2vid) {
         return { success: false, error: 'SDK Puter Vidéo non disponible. Connectez-vous à Puter dans Paramètres → IA.' };
       }

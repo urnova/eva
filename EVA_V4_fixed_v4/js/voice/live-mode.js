@@ -607,9 +607,9 @@
       'Horloge locale utilisateur au démarrage : ' + clk.frDate + ', ' + clk.hhmm + ' (date ISO : ' + clk.isoDate + ', fuseau : ' + clk.timeZone + ' ' + clk.offsetStr + ').',
       geoOn
         ? (locCached && locCached.city
-            ? ('Position utilisateur autorisée : ' + locCached.city + (locCached.countryCode ? ' (' + locCached.countryCode + ')' : '') + '.')
-            : 'Position utilisateur : Autorisée (appelle get_user_location ou get_weather si besoin d\'infos locales).')
-        : 'Position utilisateur : Désactivée par l\'utilisateur (ne devine pas sa ville ; pour la météo sans ville précisée, informe-le qu\'il peut activer « Ma position » dans les Paramètres ou Outils).',
+            ? ('Position actuelle de L\'UTILISATEUR (c\'est sa position, PAS celle d\'E.V.A — réponds toujours à la 2ème personne « Vous êtes à » ou « Tu es à ») : ' + locCached.city + (locCached.countryCode ? ' (' + locCached.countryCode + ')' : '') + (locCached.approximate ? ' [estimation réseau IP FAI, peut différer sur PC fixe]' : '') + '.')
+            : 'Position de l\'utilisateur : Autorisée (appelle get_user_location ou get_weather si besoin d\'infos locales ; réponds toujours à la 2ème personne).')
+        : 'Position de l\'utilisateur : Désactivée par l\'utilisateur (ne devine pas sa ville ; pour la météo ou sa localisation, informe-le qu\'il peut activer « Ma position » dans les Paramètres → Profil ou Outils).',
       enabledSvcs.length ? ('Services connectés disponibles sur demande : ' + enabledSvcs.join(', ') + '.') : '',
       contactsList.length
         ? ('Contacts enregistrés :\n' + contactsList.slice(0, 20).map(function(c){ return '- ' + c.name + ' <' + c.email + '>' + (c.notes ? ' (' + c.notes + ')' : ''); }).join('\n'))

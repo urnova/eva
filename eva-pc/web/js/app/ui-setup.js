@@ -71,9 +71,10 @@ function setupUI() {
     if (next) {
       if (window.EVALocation && typeof window.EVALocation.resolve === 'function') {
         var loc = await window.EVALocation.resolve(true);
-        var cityTxt = loc && loc.city ? (' (' + loc.city + ')') : '';
+        var approxSuffix = loc && loc.approximate ? ' (estimation IP)' : '';
+        var cityTxt = loc && loc.city ? (' (' + loc.city + approxSuffix + ')') : '';
         var stEl = document.getElementById('sGeoStatusLabel');
-        if (stEl) stEl.textContent = loc && loc.city ? ('Position détectée : ' + loc.city + (loc.countryCode ? ' (' + loc.countryCode + ')' : '')) : 'Position activée';
+        if (stEl) stEl.textContent = loc && loc.city ? ('Position détectée : ' + loc.city + (loc.countryCode ? ' (' + loc.countryCode + ')' : '') + approxSuffix) : 'Position activée';
         toast('📍 Accès à la position activé' + cityTxt, 'success');
       } else {
         toast('📍 Accès à la position activé', 'success');

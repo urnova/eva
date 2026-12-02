@@ -1,7 +1,17 @@
 ﻿# STATE — E.V.A Multiplateforme
 
-- **Phase actuelle** : **V4.14 / Desktop v5.6.56 publiée** (`eva-pc` **v5.6.56** compilée et publiée sur GitHub Releases `E.V.A-Setup-5.6.56.exe`, tag `v5.6.56`, et `EVA_V4_fixed_v4/` + `eva-pc/` poussés sur `origin/main`).
-- **Correctifs v5.6.55–v5.6.56** :
+- **Phase actuelle** : **V4.15 / Desktop v5.6.57 publiée** (`eva-pc` **v5.6.57** compilée et publiée sur GitHub Releases `E.V.A-Setup-5.6.57.exe`, tag `v5.6.57`, et `EVA_V4_fixed_v4/` + `eva-pc/` poussés sur `origin/main`).
+- **Correctifs v5.6.57** :
+  - **Géolocalisation précise, ville manuelle (`manualCity`) & contexte 2e personne (`web-search.js`, `settings-panel.js`, `messages.js`, `live-mode.js`, `ui-setup.js`)** : priorité à la ville saisie/corrigée (`#sManualCity` dans **Paramètres → Profil** ou phrase `"Je suis à <ville>"` dans le chat via `EVALocation.setManualCity()`), détection du repli générique Paris/IP (`48.8568, 2.3508` marqué `approximate: true`), `enableHighAccuracy: true, maximumAge: 0`, formulation explicite côté **utilisateur** (`Tu es à` / `Vous êtes à`, sans jamais laisser E.V.A répondre `"Je suis dans Paris"`), et précision utilisable pour toute question locale (pas uniquement la météo).
+  - **Chargement paresseux de Puter SDK & icône manifeste (`chat.html`, `providers.js`, `settings-panel.js`, `manifest.json`)** : retrait du `<script src="https://js.puter.com/v2/">` bloquant/bavard de `EVA_V4_fixed_v4/chat.html` et `eva-pc/web/chat.html` au profit de `window.ensurePuterSDK()` chargé uniquement quand Puter est sélectionné ou utilisé (chat/média/Paramètres Puter), et remplacement de `/assets/images/icon-192.png` inexistant (404) dans `EVA_V4_fixed_v4/manifest.json` par `/assets/images/eva-icon.png`.
+  - **Annulation propre des requêtes expirées / interrompues (`messages.js`, `chat-handler.js`, `providers.js`)** : propagation de `AbortController` (`signal`) et compteur monotone `_evaReqSeq` / `_myReqId` empêchant qu'une requête expirée (`Le modèle d'intelligence artificielle met trop de temps à répondre`) ou arrêtée continue ses tentatives HTTP `429`/`503` en arrière-plan et poste une réponse obsolète après le message suivant (`"hello"`).
+  - **Carte visuelle Quota personnalisé (DA Astral / CloudWorks, sans `"Signaler ce problème"`) (`chat-handler.js`, `messages.js`, `chat.css`)** : retour structuré `{ isQuotaBlock: true, quotaInfo, provider }` rendu dans `.eva-quota-card` (`QUOTA PERSONNALISÉ`, compteur `used/limit`, explication + bouton `openSettings('usage')` vers **Paramètres → Utilisation**, et annonce vocale Jarvis dédiée sans bouton de signalement d'erreur).
+- **Vérifications exécutées (v5.6.57)** :
+  - `node --check` sur tous les `14` fichiers JS modifiés (`EVA_V4_fixed_v4/` + `eva-pc/web/`) : OK ;
+  - `npx tsc --noEmit` (`eva-pc/`) : exit `0` ;
+  - Suite VM comportementale (`verify_fixes.cjs`) : `8/8` passés ;
+  - `node deploy.js` (`eva-pc` v5.6.57) : compilé + `E.V.A-Setup-5.6.57.exe` publié sur GitHub Releases (`tag=v5.6.57`).
+- **Historique v5.6.55–v5.6.56** :
   - **Cerveau sans bouton manuel (`auth.js`, `settings-panel.js`)** : suppression du bouton manuel et de l'alerte jaune dans **Paramètres → Cerveau**, avec récupération silencieuse au login si besoin (`!memoryResetAt`).
   - **Audit complet modèles IA / Image / Audio / Vidéo / TTS (`providers.js`, `tts.js`, `chat-session.js`, `settings-panel.js`, `core.js`, `file-gen.js`, `chat.css`)** :
     - Gemini : support `gemini-3.8-flash` + repli auto sur HTTP `404` / dépréciation ; Claude : `claude-sonnet-5-5`, `claude-haiku-5-5`, `claude-opus-5-5`, `claude-sonnet-4-6` (repli transparent des anciens IDs 2024) ; OpenAI : ajout `gpt-4.1`, `gpt-4.1-mini`, `o4-mini` ; Pollinations : clé optionnelle `pollinationsApiKey` vers `gen.pollinations.ai` et repli `openai-fast` sur `text.pollinations.ai`.
