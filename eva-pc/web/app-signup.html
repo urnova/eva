@@ -60,18 +60,14 @@ body::before{
   background-image:linear-gradient(rgba(0,212,255,0.04) 1px,transparent 1px),linear-gradient(90deg,rgba(0,212,255,0.04) 1px,transparent 1px);
   background-size:30px 30px;
 }
-.deco-circle{
-  width:140px;height:auto;
-  display:flex;align-items:center;justify-content:center;
-  margin:0 auto 24px;
-}
-.deco-circle img{width:140px;height:auto;object-fit:contain;}
+
+
 .deco-sub{font-size:0.72em;color:var(--text-muted);letter-spacing:2px;text-transform:uppercase;}
 .deco-badge{margin-top:8px;display:inline-block;font-size:0.6em;color:rgba(0,212,255,0.6);letter-spacing:1.5px;}
 .deco-desc{margin-top:28px;font-size:0.78em;color:var(--text-muted);line-height:1.8;text-align:center;max-width:240px;position:relative;z-index:1;}
 .deco-features{margin-top:24px;display:flex;flex-direction:column;gap:10px;position:relative;z-index:1;width:100%;}
 .deco-feature{display:flex;align-items:center;gap:10px;font-size:0.73em;color:var(--text-muted);}
-.deco-feature::before{content:'?';color:var(--cyan);font-size:0.9em;}
+.deco-feature::before{content:'▸';color:var(--cyan);font-size:0.9em;}
 
 .platform-banner{
   display:flex;align-items:center;gap:8px;
@@ -154,25 +150,25 @@ body::before{
 }
 .confirm-btn:hover{transform:translateY(-2px);box-shadow:0 8px 30px rgba(0,212,255,0.5);}
 
-/* -- TV / Very large -- */
+/* ── TV / Very large ── */
 @media(min-width:1800px){
   .auth-wrap{max-width:1100px;grid-template-columns:1fr 540px;}
   .auth-deco{padding:64px;}
   .deco-title{font-size:3em;}
-  .deco-circle{width:130px;height:130px;}
-  .deco-circle img{width:68px;height:68px;}
+  
+  
   .auth-form-side{padding:48px 56px;}
 }
-/* -- Tablet -- */
+/* ── Tablet ── */
 @media(min-width:640px) and (max-width:1023px){
   .auth-wrap{max-width:760px;grid-template-columns:1fr 380px;}
   .auth-deco{padding:36px;}
   .deco-title{font-size:2em;letter-spacing:5px;}
-  .deco-circle{width:90px;height:90px;}
-  .deco-circle img{width:44px;height:44px;}
+  
+  
   .auth-form-side{padding:28px 26px;}
 }
-/* -- Mobile -- */
+/* ── Mobile ── */
 @media(max-width:639px){
   .page{padding:12px;align-items:flex-start;padding-top:clamp(16px,6vh,50px);}
   .auth-wrap{grid-template-columns:1fr;border-radius:20px;min-height:auto;width:100%;}
@@ -195,18 +191,16 @@ body::before{
     <!-- Panneau décoratif gauche -->
     <div class="auth-deco">
       <div class="deco-logo">
-        <div class="deco-circle">
-          <img src="/assets/images/eva-logo.png" alt="EVA">
-        </div>
+        <img src="/assets/images/eva-logo.png" alt="EVA" style="width:180px;height:auto;object-fit:contain;margin-bottom:20px;filter:drop-shadow(0 0 28px rgba(0,212,255,0.4));">
         <div class="deco-sub">Evolutionary Virtual Assistant</div>
-        <div class="deco-badge">Beta V4 · Astral Technologie</div>
+        <div class="deco-badge">Version 1.0 Stable · Astral Technologie</div>
       </div>
       <div class="deco-desc">Créez votre compte et accédez à votre assistante IA personnelle sur tous vos appareils.</div>
       <div class="deco-features">
         <div class="deco-feature">Compte unique — accès partout</div>
         <div class="deco-feature">Conversations naturelles en français</div>
-        <div class="deco-feature">Synthèse vocale & reconnaissance</div>
-        <div class="deco-feature">Notes, alarmes et agenda intégrés</div>
+        <div class="deco-feature">Synthèse vocale HD &amp; Mode Live mains libres</div>
+        <div class="deco-feature">Notes, Agenda, Gmail et Drive intégrés</div>
       </div>
     </div>
 
@@ -266,7 +260,7 @@ body::before{
 
       <!-- Écran de confirmation -->
       <div id="confirmScreen" class="confirm-screen">
-        <div class="confirm-icon">?</div>
+        <div class="confirm-icon">✅</div>
         <div class="confirm-title">COMPTE CRÉÉ !</div>
         <div class="confirm-text" id="confirmText">Bienvenue dans E.V.A. Votre compte est prêt.</div>
         <a href="/app-login.html" id="confirmLink" class="confirm-btn">ACCÉDER À E.V.A</a>
@@ -397,7 +391,7 @@ function showConfirmation(name){
   screen.style.display = 'block';
 
   if (isDesktop) {
-    var msg = '? Compte créé ! Bienvenue ' + (name||'') + ' !<br>Retour vers E.V.A Desktop…';
+    var msg = '✅ Compte créé ! Bienvenue ' + (name||'') + ' !<br>Retour vers E.V.A Desktop…';
     document.getElementById('confirmText').innerHTML = msg;
     // L'utilisateur n'est pas encore connecté (juste inscrit)
     // On redirige vers la page de login desktop pour finaliser

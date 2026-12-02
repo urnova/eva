@@ -1119,22 +1119,22 @@ function renderSettings(section) {
     var isStandalonePwa = !!(window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || !!(window.navigator && window.navigator.standalone);
     var notifPerm = isPcApp ? 'granted' : (('Notification' in window) ? Notification.permission : 'unavailable');
     var nPrefs = (typeof window.getNotifPrefs === 'function') ? window.getNotifPrefs() : {
-      enabled: true, alarms: true, reminders: true, calendar: true, cloudworks: true, updates: true, sound: true, dndEnabled: false, dndStart: '22:00', dndEnd: '08:00'
+      enabled: true, calendar: true, reminders: true, cloudworks: true, sound: true, dndEnabled: false, dndStart: '22:00', dndEnd: '08:00'
     };
 
     var envBadge = isPcApp
-      ? { label: 'Application PC Windows', color: '#38bdf8', bg: 'rgba(56,189,248,0.12)', desc: 'Notifications natives Windows 10/11 & barre des tâches (Systray).' }
+      ? { label: 'Application PC Windows', color: '#38bdf8', bg: 'rgba(56,189,248,0.12)', desc: 'Notifications natives Windows 10/11 et barre des tâches (aucun token Push requis).' }
       : (isMobileUa
-        ? { label: isStandalonePwa ? 'Mobile (PWA installée)' : 'Navigateur Mobile', color: '#a855f7', bg: 'rgba(168,85,247,0.12)', desc: isIos && !isStandalonePwa ? 'Sur iOS Safari, ajoutez E.V.A à l\'écran d\'accueil pour recevoir les alertes push.' : 'Notifications Service Worker Web Push optimisées mobile.' }
-        : { label: 'Navigateur Web PC', color: '#10b981', bg: 'rgba(16,185,129,0.12)', desc: 'Alertes directes + Firebase Cloud Messaging (arrière-plan navigateur).' });
+        ? { label: isStandalonePwa ? 'Mobile (PWA installée)' : 'Navigateur Mobile', color: '#a855f7', bg: 'rgba(168,85,247,0.12)', desc: isIos && !isStandalonePwa ? 'Sur iOS Safari, ajoutez E.V.A à l\'écran d\'accueil pour recevoir les alertes Push.' : 'Notifications Service Worker Web Push optimisées mobile.' }
+        : { label: 'Navigateur Web PC', color: '#10b981', bg: 'rgba(16,185,129,0.12)', desc: 'Alertes directes + Firebase Cloud Messaging lorsque votre session web est active.' });
 
     var permBadge = notifPerm === 'granted'
-      ? '<span style="color:#4ade80;font-weight:700;font-size:0.78em;">✓ Actives</span>'
+      ? '<span style="display:inline-flex;align-items:center;gap:5px;color:#4ade80;font-weight:700;font-size:0.78em;"><span style="width:7px;height:7px;border-radius:50%;background:#4ade80;box-shadow:0 0 8px #4ade80;"></span>Actives</span>'
       : notifPerm === 'denied'
-        ? '<span style="color:#f87171;font-weight:700;font-size:0.78em;">✕ Bloquées</span>'
+        ? '<span style="display:inline-flex;align-items:center;gap:5px;color:#f87171;font-weight:700;font-size:0.78em;"><span style="width:7px;height:7px;border-radius:50%;background:#f87171;"></span>Bloquées</span>'
         : notifPerm === 'unavailable'
-          ? '<span style="color:#fbbf24;font-weight:700;font-size:0.78em;">⚠ Indisponibles</span>'
-          : '<span style="color:#fbbf24;font-weight:700;font-size:0.78em;">⏳ Non configurées</span>';
+          ? '<span style="color:#fbbf24;font-weight:700;font-size:0.78em;">Indisponibles</span>'
+          : '<span style="color:#fbbf24;font-weight:700;font-size:0.78em;">Non configurées</span>';
 
     var hasFcmToken = !!(typeof _fcmToken !== 'undefined' && _fcmToken);
     var _knownDevices = (S.profile && Array.isArray(S.profile.fcmDevices)) ? S.profile.fcmDevices.filter(function(d){ return d && d.token; }) : [];
@@ -1142,73 +1142,86 @@ function renderSettings(section) {
     var _legacyTokens = (S.profile && Array.isArray(S.profile.fcmTokens)) ? S.profile.fcmTokens.filter(function(t){ return t && !_knownTokenSet.has(t); }) : [];
     var _allDevices = _knownDevices.concat(_legacyTokens.map(function(t){ return { token: t, name: 'Appareil enregistré', registeredAt: null, legacy: true }; }));
 
+    var svgBell = '<svg viewBox="0 0 24 24" width="15" height="15" stroke="currentColor" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>';
+    var svgMobile = '<svg viewBox="0 0 24 24" width="16" height="16" stroke="var(--cyan)" fill="none" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>';
+    var svgDesktop = '<svg viewBox="0 0 24 24" width="16" height="16" stroke="var(--cyan)" fill="none" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>';
+    var catLabels = { calendar: 'Agenda', cloudworks: 'CloudWorks', reminders: 'Rappel Live', test: 'Test', general: 'Système' };
+
     var notifLog = Array.isArray(window._evaNotifLog) ? window._evaNotifLog : [];
     var logHtml = notifLog.length
-      ? notifLog.slice(0, 5).map(function(entry) {
+      ? notifLog.slice(0, 8).map(function(entry) {
           var tStr = entry.at ? new Date(entry.at).toLocaleTimeString('fr-FR', { hour:'2-digit', minute:'2-digit', second:'2-digit' }) : '';
-          return '<div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px;padding:7px 0;border-bottom:1px solid rgba(255,255,255,0.06);font-size:0.73em;">' +
-            '<div style="min-width:0;flex:1;"><strong style="color:var(--text);">' + esc(entry.title) + '</strong><div style="color:var(--text-muted);margin-top:2px;">' + esc(entry.body) + '</div></div>' +
-            '<div style="text-align:right;flex-shrink:0;"><div style="color:' + (entry.delivered ? '#4ade80' : '#f87171') + ';font-size:0.88em;">' + esc(entry.channel) + '</div><div style="color:var(--text-dim);">' + tStr + '</div></div>' +
+          var cLabel = catLabels[entry.category] || 'Système';
+          return '<div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid rgba(255,255,255,0.06);font-size:0.74em;">' +
+            '<div style="min-width:0;flex:1;">' +
+              '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">' +
+                '<strong style="color:var(--text);">' + esc(entry.title) + '</strong>' +
+                '<span style="font-size:0.84em;padding:1px 7px;border-radius:999px;background:rgba(0,212,255,0.09);border:1px solid rgba(0,212,255,0.2);color:var(--cyan);">' + esc(cLabel) + '</span>' +
+              '</div>' +
+              '<div style="color:var(--text-muted);margin-top:3px;">' + esc(entry.body) + '</div>' +
+            '</div>' +
+            '<div style="text-align:right;flex-shrink:0;">' +
+              '<div style="color:' + (entry.delivered ? '#4ade80' : '#f87171') + ';font-size:0.88em;font-weight:600;">' + esc(entry.channel) + '</div>' +
+              '<div style="color:var(--text-dim);margin-top:2px;">' + tStr + '</div>' +
+            '</div>' +
           '</div>';
         }).join('')
-      : '<div style="font-size:0.74em;color:var(--text-muted);padding:6px 0;">Aucune notification déclenchée durant cette session.</div>';
+      : '<div style="font-size:0.75em;color:var(--text-muted);padding:10px 0;">Aucune notification émise durant cette session.</div>';
 
     c.innerHTML =
       '<div class="settings-section">' +
-      '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:10px;">' +
-        '<div class="settings-section-title" style="margin:0;">🔔 Centre de Notifications</div>' +
+      '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:12px;">' +
+        '<div class="settings-section-title" style="margin:0;display:flex;align-items:center;gap:8px;">' + svgBell + ' Centre de Notifications</div>' +
         '<span style="font-size:0.68em;font-weight:700;padding:3px 10px;border-radius:999px;background:'+envBadge.bg+';border:1px solid '+envBadge.color+'44;color:'+envBadge.color+';">' + envBadge.label + '</span>' +
       '</div>' +
 
-      '<div style="background:rgba(255,255,255,0.025);border:1px solid var(--border);border-radius:12px;padding:12px 14px;margin-bottom:14px;">' +
-        '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:6px;">' +
-          '<div style="font-size:0.8em;font-weight:700;color:var(--text);">Statut système : ' + permBadge + '</div>' +
-          (!isPcApp ? '<div style="font-size:0.71em;color:var(--text-muted);">' + (hasFcmToken ? '☁️ Push Cloud actif' : 'Locale / Onglet actif') + '</div>' : '<div style="font-size:0.71em;color:#38bdf8;">Windows Native API</div>') +
+      '<div style="background:linear-gradient(135deg,rgba(0,212,255,0.05),rgba(18,18,22,0.9));border:1px solid var(--border);border-radius:14px;padding:14px 16px;margin-bottom:14px;">' +
+        '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:6px;">' +
+          '<div style="font-size:0.82em;font-weight:700;color:var(--text);display:flex;align-items:center;gap:8px;">Statut système : ' + permBadge + '</div>' +
+          (!isPcApp
+            ? '<div style="font-size:0.71em;color:var(--text-muted);padding:2px 9px;border-radius:999px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.08);">' + (hasFcmToken ? 'Push Cloud FCM actif' : 'Canal local navigateur') + '</div>'
+            : '<div style="font-size:0.71em;color:#38bdf8;padding:2px 9px;border-radius:999px;background:rgba(56,189,248,0.08);border:1px solid rgba(56,189,248,0.25);">Windows Native Toast API</div>') +
         '</div>' +
-        '<div style="font-size:0.73em;color:var(--text-muted);line-height:1.5;margin-bottom:10px;">' + envBadge.desc + '</div>' +
+        '<div style="font-size:0.74em;color:var(--text-muted);line-height:1.55;margin-bottom:12px;">' + envBadge.desc + '</div>' +
         '<div style="display:flex;gap:8px;flex-wrap:wrap;">' +
           (!isPcApp && notifPerm !== 'granted' && notifPerm !== 'denied' && notifPerm !== 'unavailable'
-            ? '<button class="btn btn-primary" onclick="activateNotifications()" style="flex:1;min-width:160px;">🔔 Autoriser les notifications</button>'
+            ? '<button class="btn btn-primary" onclick="activateNotifications()" style="flex:1;min-width:170px;">Autoriser les notifications</button>'
             : '') +
           (!isPcApp && notifPerm === 'granted' && !hasFcmToken
-            ? '<button class="btn btn-primary" onclick="activateNotifications()" style="flex:1;min-width:140px;">🔄 Activer Push Cloud</button>'
+            ? '<button class="btn btn-primary" onclick="activateNotifications()" style="flex:1;min-width:150px;">Activer Push Cloud</button>'
             : '') +
-          '<button class="btn btn-secondary" onclick="testNotification()" style="flex:1;min-width:150px;border-color:rgba(56,189,248,0.45);color:#38bdf8;">🧪 Envoyer un test</button>' +
+          '<button class="btn btn-secondary" onclick="testNotification()" style="flex:1;min-width:160px;border-color:rgba(56,189,248,0.45);color:#38bdf8;">Tester une notification</button>' +
           (!isPcApp && notifPerm === 'granted' && hasFcmToken
-            ? '<button class="btn btn-secondary" onclick="deactivateNotifications()">🔕 Couper Push ici</button>'
+            ? '<button class="btn btn-secondary" onclick="deactivateNotifications()">Couper Push sur cet appareil</button>'
             : '') +
         '</div>' +
         (notifPerm === 'denied'
-          ? '<div style="background:rgba(248,113,113,0.1);border:1px solid rgba(248,113,113,0.3);border-radius:9px;padding:9px 11px;margin-top:10px;font-size:0.73em;color:#fca5a5;">Les notifications sont bloquées dans les réglages du site/navigateur. Cliquez sur l\'icône 🔒 dans la barre d\'adresse (ou Réglages téléphone → Notifications) puis autorisez E.V.A.</div>'
+          ? '<div style="background:rgba(248,113,113,0.1);border:1px solid rgba(248,113,113,0.3);border-radius:9px;padding:9px 12px;margin-top:10px;font-size:0.73em;color:#fca5a5;">Les notifications sont bloquées par votre navigateur. Cliquez sur le cadenas dans la barre d\'adresse (ou dans les réglages système mobile) pour autoriser E.V.A.</div>'
           : '') +
       '</div>' +
 
       '<div class="settings-row">' +
-        '<div><div class="settings-row-label">Activer toutes les notifications</div><div class="settings-row-sub">Synchronisé entre Mobile, Web PC et Application PC</div></div>' +
+        '<div><div class="settings-row-label">Activer le Centre de Notifications</div><div class="settings-row-sub">Synchronisé entre Application PC Windows, Web et Mobile PWA</div></div>' +
         '<label class="eva-switch"><input type="checkbox" '+(nPrefs.enabled?'checked':'')+' onchange="window.saveNotifPref&&window.saveNotifPref({enabled:this.checked});toast(this.checked?\'Notifications activées\':\'Notifications mises en pause\',\'info\');"><span class="eva-switch-track"></span></label>' +
       '</div>' +
       '<div class="settings-row">' +
-        '<div><div class="settings-row-label">⏰ Alarmes</div><div class="settings-row-sub">Sonnerie, fenêtre plein écran et boutons Reporter / Arrêter</div></div>' +
-        '<label class="eva-switch"><input type="checkbox" '+(nPrefs.alarms?'checked':'')+' onchange="window.saveNotifPref&&window.saveNotifPref({alarms:this.checked})"><span class="eva-switch-track"></span></label>' +
-      '</div>' +
-      '<div class="settings-row">' +
-        '<div><div class="settings-row-label">📌 Rappels</div><div class="settings-row-sub">Alerte à l\'heure exacte sur PC, Web et Mobile</div></div>' +
-        '<label class="eva-switch"><input type="checkbox" '+(nPrefs.reminders?'checked':'')+' onchange="window.saveNotifPref&&window.saveNotifPref({reminders:this.checked})"><span class="eva-switch-track"></span></label>' +
-      '</div>' +
-      '<div class="settings-row">' +
-        '<div><div class="settings-row-label">📅 Événements Agenda</div><div class="settings-row-sub">Rappel automatique 15 minutes avant vos rendez-vous</div></div>' +
+        '<div><div class="settings-row-label">Événements Agenda (15 min avant)</div><div class="settings-row-sub">Rappel automatique avant vos rendez-vous Agenda &amp; Google Agenda</div></div>' +
         '<label class="eva-switch"><input type="checkbox" '+(nPrefs.calendar?'checked':'')+' onchange="window.saveNotifPref&&window.saveNotifPref({calendar:this.checked})"><span class="eva-switch-track"></span></label>' +
       '</div>' +
       '<div class="settings-row">' +
-        '<div><div class="settings-row-label">☁️ Tâches CloudWorks PC</div><div class="settings-row-sub">Notifier quand une action sur votre ordinateur se termine</div></div>' +
+        '<div><div class="settings-row-label">Tâches CloudWorks PC <span class="cw-nav-exp-badge" style="margin-left:4px;">EXP</span></div><div class="settings-row-sub">Notification quand une exécution distante ou locale se termine sur votre PC</div></div>' +
         '<label class="eva-switch"><input type="checkbox" '+(nPrefs.cloudworks?'checked':'')+' onchange="window.saveNotifPref&&window.saveNotifPref({cloudworks:this.checked})"><span class="eva-switch-track"></span></label>' +
       '</div>' +
       '<div class="settings-row">' +
-        '<div><div class="settings-row-label">🔈 Son de notification</div><div class="settings-row-sub">Jouer un carillon discret lors d\'une nouvelle alerte</div></div>' +
+        '<div><div class="settings-row-label">Rappels vocaux (Mode Live)</div><div class="settings-row-sub">Alerte à l\'heure prévue lorsqu\'un rappel vocal est programmé en Live</div></div>' +
+        '<label class="eva-switch"><input type="checkbox" '+(nPrefs.reminders?'checked':'')+' onchange="window.saveNotifPref&&window.saveNotifPref({reminders:this.checked})"><span class="eva-switch-track"></span></label>' +
+      '</div>' +
+      '<div class="settings-row">' +
+        '<div><div class="settings-row-label">Carillon sonore</div><div class="settings-row-sub">Joue une tonalité discrète intégrée lors d\'une alerte active</div></div>' +
         '<label class="eva-switch"><input type="checkbox" '+(nPrefs.sound?'checked':'')+' onchange="window.saveNotifPref&&window.saveNotifPref({sound:this.checked})"><span class="eva-switch-track"></span></label>' +
       '</div>' +
       '<div class="settings-row" style="flex-wrap:wrap;gap:10px;">' +
-        '<div style="flex:1;min-width:180px;"><div class="settings-row-label">🌙 Ne pas déranger (Heures calmes)</div><div class="settings-row-sub">Suspend les alertes non urgentes la nuit</div></div>' +
+        '<div style="flex:1;min-width:180px;"><div class="settings-row-label">Heures calmes (Ne pas déranger)</div><div class="settings-row-sub">Met automatiquement les alertes en sourdine sur la plage définie</div></div>' +
         '<div style="display:flex;align-items:center;gap:8px;">' +
           '<input type="time" id="sNotifDndStart" value="'+esc(nPrefs.dndStart||'22:00')+'" class="form-input" style="width:92px;padding:4px 6px;font-size:0.75em;" onchange="window.saveNotifPref&&window.saveNotifPref({dndStart:this.value})">' +
           '<span style="font-size:0.75em;color:var(--text-muted);">→</span>' +
@@ -1219,18 +1232,18 @@ function renderSettings(section) {
       '</div>' +
 
       '<div class="settings-section">' +
-      '<div class="settings-section-title">📱 Appareils Push enregistrés (' + _allDevices.length + ')</div>' +
+      '<div class="settings-section-title">Appareils Web &amp; Mobile enregistrés (' + _allDevices.length + ')</div>' +
       (_allDevices.length === 0 ?
-        '<div style="font-size:0.76em;color:var(--text-muted);padding:8px 0">Aucun appareil Push Web/Mobile enregistré. Sur PC Windows, les notifications passent directement par le système Windows sans token FCM.</div>'
+        '<div style="font-size:0.76em;color:var(--text-muted);padding:8px 0">Aucun appareil navigateur/mobile Push enregistré. Sur l\'application PC Windows, les notifications passent directement par le système Windows.</div>'
       : _allDevices.map(function(d) {
           var isCurrent = hasFcmToken && d.token === _fcmToken;
           var dateStr = d.registeredAt ? new Date(d.registeredAt).toLocaleDateString('fr-FR', {day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}) : '—';
-          var devIcon = /Android|iPhone|iPad/i.test(d.name || '') ? '📱' : '💻';
-          return '<div style="display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--border)">' +
-            '<div style="font-size:1.3em;">' + devIcon + '</div>' +
+          var devIcon = /Android|iPhone|iPad/i.test(d.name || '') ? svgMobile : svgDesktop;
+          return '<div style="display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--border)">' +
+            '<div style="width:32px;height:32px;border-radius:9px;background:rgba(0,212,255,0.08);border:1px solid rgba(0,212,255,0.18);display:flex;align-items:center;justify-content:center;flex-shrink:0;">' + devIcon + '</div>' +
             '<div style="flex:1;min-width:0">' +
               '<div style="font-size:0.82em;color:var(--text);font-weight:600;">' + esc(d.name || 'Appareil') + (isCurrent ? ' <span style="color:var(--cyan);font-size:0.82em">(cet appareil)</span>' : '') + '</div>' +
-              '<div style="font-size:0.71em;color:var(--text-muted);margin-top:2px">' + dateStr + '</div>' +
+              '<div style="font-size:0.71em;color:var(--text-muted);margin-top:2px">Enregistré le ' + dateStr + '</div>' +
             '</div>' +
             '<button class="btn btn-danger" style="padding:4px 10px;font-size:0.74em;flex-shrink:0" onclick="revokeDevice(this.dataset.token)" data-token="' + esc(d.token) + '">Révoquer</button>' +
           '</div>';
@@ -1238,7 +1251,10 @@ function renderSettings(section) {
       '</div>' +
 
       '<div class="settings-section">' +
-      '<div class="settings-section-title">📜 Activité récente (session)</div>' +
+      '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">' +
+        '<div class="settings-section-title" style="margin:0;">Journal des notifications (' + notifLog.length + ')</div>' +
+        (notifLog.length ? '<button type="button" class="btn btn-secondary" style="padding:4px 10px;font-size:0.72em;" onclick="window.clearNotifLog&&window.clearNotifLog()">Vider</button>' : '') +
+      '</div>' +
       '<div id="notifRecentLog">' + logHtml + '</div>' +
       '</div>';
 

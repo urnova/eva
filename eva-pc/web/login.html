@@ -236,14 +236,14 @@ body::before{
       <div class="deco-logo">
         <img src="/assets/images/eva-logo.png" alt="EVA" style="width:160px;height:auto;margin-bottom:20px;filter:drop-shadow(0 0 28px rgba(255,130,80,0.4));">
         <div class="deco-sub">Evolutionary Virtual Assistant</div>
-        <div style="font-size:0.65em;color:var(--text-muted);margin-top:4px;opacity:0.65;">Beta V4</div>
+        <div style="font-size:0.65em;color:var(--cyan);margin-top:4px;letter-spacing:1.5px;text-transform:uppercase;">Version 1.0 Stable</div>
       </div>
       <div class="deco-desc">Votre assistante IA personnelle, disponible 24h/24. Intelligente, élégante, toujours prête.</div>
       <div class="deco-features">
         <div class="deco-feature">Conversations naturelles en français</div>
-        <div class="deco-feature">Notes, alarmes et agenda intégrés</div>
-        <div class="deco-feature">Synthèse vocale & reconnaissance</div>
-        <div class="deco-feature">Multi-provider IA — Puter Cloud gratuit recommandé · voix française neuronale 100% locale</div>
+        <div class="deco-feature">Notes, Agenda, Gmail et Google Drive intégrés</div>
+        <div class="deco-feature">Synthèse vocale HD &amp; Mode Live mains libres</div>
+        <div class="deco-feature">Multi-provider IA — Gemini, Pollinations, OpenAI, Claude &amp; IA locale</div>
       </div>
     </div>
 
@@ -375,6 +375,7 @@ async function handleRegister(e) {
   var btn = document.getElementById('registerBtn');
   btn.disabled = true; btn.textContent = 'Création...';
   try {
+    await auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL);
     var result = await auth.createUserWithEmailAndPassword(email, password);
     await result.user.updateProfile({ displayName: name });
     await db.collection('users').doc(result.user.uid).set({
@@ -392,6 +393,7 @@ async function handleRegister(e) {
 async function handleGoogle() {
   clearMsg();
   try {
+    await auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL);
     var provider = new firebase.auth.GoogleAuthProvider();
     provider.setCustomParameters({ prompt: 'select_account' });
     var result = await auth.signInWithPopup(provider);

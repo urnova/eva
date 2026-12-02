@@ -349,9 +349,8 @@ async function registerServiceWorker() {
   try {
     swRegistration = (_canUsePushSW() ? await navigator.serviceWorker.register('/firebase-messaging-sw.js') : null);
     navigator.serviceWorker.addEventListener('message', function(e) {
-      if (e.data && e.data.type === 'STOP_ALARM_SOUND') {
-        stopAlarmAudio();
-        if (!e.data.snoozed) hideAlarmOverlay();
+      if (e.data && e.data.type === 'EVA_NOTIFICATION_CLICK' && e.data.data && e.data.data.category === 'calendar') {
+        if (typeof switchView === 'function') try { switchView('calendar'); } catch(_) {}
       }
     });
   } catch(err) {
@@ -376,15 +375,10 @@ function showSwNotification(type, payload) {
 }
 
 /* ═══════════════════════════════════════════════════
-   ALARM CHECKER — AMÉLIORÉ
+   PLANIFICATEUR NOTIFICATIONS (AGENDA & RAPPELS LIVE)
 ═══════════════════════════════════════════════════ */
-var alarmAudio = null;
-var alarmAudioTimeout = null;
-var firedAlarms = {};
-
 function setupNotifications() {
   registerServiceWorker();
-  setInterval(checkAlarms, 30000);
   setInterval(checkRemindersTime, 60000);
   setInterval(checkUpcomingEventsNotif, 60000);
 }
@@ -411,113 +405,6 @@ function checkUpcomingEventsNotif() {
     }
   });
 }
-
-async function checkAlarms() {
-  if (!S.user) return;
-  var now = new Date();
-  var hhmm = now.getHours().toString().padStart(2,'0') + ':' + now.getMinutes().toString().padStart(2,'0');
-  var today = (window.evaLocalDateStr ? window.evaLocalDateStr(now) : (now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0')));
-  var key = hhmm + '_' + today;
-  if (firedAlarms[key]) return;
-  try {
-    var snap = await db.collection('users').doc(S.user.uid).collection('alarms')
-      .where('active','==',true).where('time','==',hhmm).get();
-    if (snap.empty) return;
-    firedAlarms[key] = true;
-    snap.forEach(function(d) {
-      var a = d.data();
-      triggerAlarm(a.label || 'Alarme', d.id);
-    });
-  } catch(e) {}
-}
-
-function triggerAlarm(label, id) {
-  /* Éviter le double déclenchement (client + FCM serveur) */
-  if (id) {
-    if (firedAlarms['id_' + id]) return;
-    firedAlarms['id_' + id] = true;
-  }
-  toast('⏰ ' + label, 'info');
-  showAlarmOverlay(label);
-  startAlarmAudio();
-  _showDirectNotif('⏰ E.V.A — Alarme', label, {
-    tag: 'eva-alarm-' + (id || Date.now()),
-    category: 'alarms',
-    requireInteraction: true
-  });
-}
-
-function startAlarmAudio() {
-  stopAlarmAudio();
-  try {
-    alarmAudio = new Audio('/assets/sounds/alarm.mp3');
-    alarmAudio.loop = true;
-    alarmAudio.volume = 0.75;
-    alarmAudio.play().catch(function() {
-      try {
-        alarmAudio = new Audio('/assets/sounds/alarm.wav');
-        alarmAudio.loop = true; alarmAudio.volume = 0.75;
-        alarmAudio.play().catch(function(){
-          try { alarmAudio = new Audio('/assets/sounds/notification.mp3'); alarmAudio.loop = true; alarmAudio.volume = 0.6; alarmAudio.play(); } catch(e3) {}
-        });
-      } catch(e2) {}
-    });
-    alarmAudioTimeout = setTimeout(function() { stopAlarmAudio(); hideAlarmOverlay(); }, 120000);
-  } catch(e) {}
-}
-
-function stopAlarmAudio() {
-  if (alarmAudio) { try { alarmAudio.pause(); alarmAudio.currentTime = 0; } catch(e) {} alarmAudio = null; }
-  if (alarmAudioTimeout) { clearTimeout(alarmAudioTimeout); alarmAudioTimeout = null; }
-}
-
-function showAlarmOverlay(label) {
-  var ov = document.getElementById('alarmOverlay');
-  if (!ov) return;
-  var labelEl = document.getElementById('alarmOverlayLabel');
-  if (labelEl) labelEl.textContent = label || 'Alarme';
-  var timeEl = document.getElementById('alarmOverlayTime');
-  if (timeEl) {
-    var n = new Date();
-    timeEl.textContent = n.getHours().toString().padStart(2,'0') + ':' + n.getMinutes().toString().padStart(2,'0');
-  }
-  ov.classList.add('active');
-}
-
-function hideAlarmOverlay() {
-  var ov = document.getElementById('alarmOverlay');
-  if (ov) ov.classList.remove('active');
-}
-
-function alarmStop() {
-  stopAlarmAudio();
-  hideAlarmOverlay();
-}
-window.alarmStop = alarmStop;
-
-function alarmSnooze() {
-  var label = (document.getElementById('alarmOverlayLabel') || {}).textContent || 'Alarme';
-  stopAlarmAudio();
-
-  // Afficher la nouvelle heure dans l'overlay avant de masquer
-  var snoozeTime = new Date(Date.now() + 5 * 60 * 1000);
-  var snoozeHH = snoozeTime.getHours().toString().padStart(2,'0');
-  var snoozeMM = snoozeTime.getMinutes().toString().padStart(2,'0');
-  var timeEl = document.getElementById('alarmOverlayTime');
-  var labelEl = document.getElementById('alarmOverlayLabel');
-  if (timeEl) timeEl.textContent = '💤 Reportée à ' + snoozeHH + ':' + snoozeMM;
-  if (labelEl) labelEl.textContent = label;
-  // Masquer l'overlay après 2 secondes
-  setTimeout(function() {
-    hideAlarmOverlay();
-  }, 2000);
-
-  toast('💤 Alarme reportée à ' + snoozeHH + ':' + snoozeMM, 'info');
-  setTimeout(function() {
-    triggerAlarm(label + ' ⏰ +5 min', null);
-  }, 5 * 60 * 1000);
-}
-window.alarmSnooze = alarmSnooze;
 
 /* ═══════════════════════════════════════════════════
    FCM — PUSH NOTIFICATIONS FIREBASE CLOUD MESSAGING
@@ -553,21 +440,13 @@ async function initFCM() {
       var body  = data.body  || '';
       var type  = data.type  || 'general';
 
-      if (type === 'alarm') {
-        /* Déclencher la vraie alarme si l'overlay n'est pas déjà visible */
-        var ov = document.getElementById('alarmOverlay');
-        if (!ov || !ov.classList.contains('active')) {
-          triggerAlarm(body || data.label || title, data.alarmId || null);
-        } else {
-          _showDirectNotif(title, body, { tag: data.tag, requireInteraction: true });
-        }
-      } else if (type === 'reminder') {
+      if (type === 'reminder') {
         /* Déclencher le rappel côté client */
         var fakeReminder = { text: body || title, id: data.reminderId || data.tag || null, datetimeObj: new Date() };
         triggerReminder(fakeReminder);
       } else {
-        /* Notification générique (calendar, test, etc.) */
-        _showDirectNotif(title, body, { tag: data.tag });
+        /* Notification Push (calendar, cloudworks, test, etc.) */
+        _showDirectNotif(title, body, { tag: data.tag, category: data.category || type || 'general' });
         toast('🔔 ' + title + (body ? ' — ' + body : ''), 'info');
       }
     });
@@ -748,11 +627,9 @@ window.testNotification = testNotification;
 /* ── Préférences & Centre unifié de Notifications (Mobile + Web + Application PC) ── */
 var _EVA_NOTIF_DEFAULTS = {
   enabled: true,
-  alarms: true,
-  reminders: true,
   calendar: true,
+  reminders: true,
   cloudworks: true,
-  updates: true,
   sound: true,
   dndEnabled: false,
   dndStart: '22:00',
@@ -782,17 +659,26 @@ function _isInQuietHours(prefs) {
   } catch (_) { return false; }
 }
 
-function _recordNotifLog(title, body, channel, delivered) {
+function _recordNotifLog(title, body, channel, delivered, category) {
   window._evaNotifLog = window._evaNotifLog || [];
   window._evaNotifLog.unshift({
     title: title || 'E.V.A',
     body: body || '',
     channel: channel || 'web',
+    category: category || 'general',
     delivered: delivered !== false,
     at: new Date().toISOString()
   });
-  if (window._evaNotifLog.length > 15) window._evaNotifLog.length = 15;
+  if (window._evaNotifLog.length > 20) window._evaNotifLog.length = 20;
 }
+
+function clearNotifLog() {
+  window._evaNotifLog = [];
+  if (typeof renderSettings === 'function') {
+    try { renderSettings('notifications'); } catch (_) {}
+  }
+}
+window.clearNotifLog = clearNotifLog;
 
 async function saveNotifPref(patch) {
   if (!window.S) return getNotifPrefs();
@@ -812,9 +698,24 @@ window.saveNotifPref = saveNotifPref;
 
 function _playNotifChime() {
   try {
-    var a = new Audio('/assets/sounds/notification.mp3');
-    a.volume = 0.45;
-    a.play().catch(function(){});
+    var AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    var ctx = new AC();
+    var now = ctx.currentTime;
+    [659.25, 880].forEach(function(freq, idx) {
+      var osc = ctx.createOscillator();
+      var gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, now + idx * 0.09);
+      gain.gain.setValueAtTime(0.001, now + idx * 0.09);
+      gain.gain.exponentialRampToValueAtTime(0.08, now + idx * 0.09 + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.09 + 0.24);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now + idx * 0.09);
+      osc.stop(now + idx * 0.09 + 0.26);
+    });
+    setTimeout(function() { try { ctx.close(); } catch (_) {} }, 600);
   } catch (_) {}
 }
 
@@ -829,23 +730,21 @@ async function _showDirectNotif(title, body, data) {
   var cat = data.category || 'general';
   if (!data.force) {
     if (!prefs.enabled) return false;
-    if (cat === 'alarms' && !prefs.alarms) return false;
     if (cat === 'reminders' && !prefs.reminders) return false;
     if (cat === 'calendar' && !prefs.calendar) return false;
     if (cat === 'cloudworks' && !prefs.cloudworks) return false;
-    if (cat === 'updates' && !prefs.updates) return false;
-    if (_isInQuietHours(prefs) && cat !== 'alarms') return false;
+    if (_isInQuietHours(prefs)) return false;
   }
 
   var safeTitle = title || 'E.V.A';
   var safeBody = body || '';
-  if (prefs.sound && (cat !== 'alarms')) _playNotifChime();
+  if (prefs.sound) _playNotifChime();
 
   /* 1. Application PC Windows */
   if (window.eva && window.eva.app && window.eva.app.notify) {
     try {
       await window.eva.app.notify(safeTitle, safeBody);
-      _recordNotifLog(safeTitle, safeBody, 'Windows Desktop', true);
+      _recordNotifLog(safeTitle, safeBody, 'Windows Desktop', true, cat);
       return true;
     } catch (e) {
       console.warn('[PC] app.notify error:', e);
@@ -853,7 +752,7 @@ async function _showDirectNotif(title, body, data) {
   }
 
   if (!('Notification' in window) || Notification.permission !== 'granted') {
-    _recordNotifLog(safeTitle, safeBody, 'Refusé / Non autorisé', false);
+    _recordNotifLog(safeTitle, safeBody, 'Refusé / Non autorisé', false, cat);
     return false;
   }
 
@@ -875,7 +774,7 @@ async function _showDirectNotif(title, body, data) {
         || await Promise.race([navigator.serviceWorker.ready, new Promise(function(r) { setTimeout(function() { r(null); }, 1200); })]);
       if (swReg && typeof swReg.showNotification === 'function') {
         await swReg.showNotification(safeTitle, opts);
-        _recordNotifLog(safeTitle, safeBody, /Mobile|Android|iPhone|iPad/i.test(navigator.userAgent || '') ? 'Mobile / PWA' : 'Navigateur (Push SW)', true);
+        _recordNotifLog(safeTitle, safeBody, /Mobile|Android|iPhone|iPad/i.test(navigator.userAgent || '') ? 'Mobile / PWA' : 'Navigateur (Push SW)', true, cat);
         return true;
       }
     } catch (swErr) {
@@ -887,11 +786,11 @@ async function _showDirectNotif(title, body, data) {
   try {
     var n = new Notification(safeTitle, opts);
     n.onclick = function() { n.close(); window.focus(); };
-    _recordNotifLog(safeTitle, safeBody, 'Navigateur Desktop', true);
+    _recordNotifLog(safeTitle, safeBody, 'Navigateur Desktop', true, cat);
     return true;
   } catch (e) {
     console.warn('[FCM] showDirectNotif error:', e);
-    _recordNotifLog(safeTitle, safeBody, 'Erreur', false);
+    _recordNotifLog(safeTitle, safeBody, 'Erreur', false, cat);
     return false;
   }
 }
@@ -1093,10 +992,7 @@ function triggerReminder(r) {
     category: 'reminders',
     requireInteraction: true
   });
-  if (getNotifPrefs().sound) {
-    try { var audio = new Audio('/assets/sounds/notification.mp3'); audio.volume = 0.5; audio.play().catch(function(){}); } catch(e) {}
-  }
-  if (S.user) {
+  if (S.user && r.id) {
     db.collection('users').doc(S.user.uid).collection('reminders').doc(r.id)
       .update({ notified: true }).catch(function(){});
   }

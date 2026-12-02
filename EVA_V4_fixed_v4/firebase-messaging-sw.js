@@ -1,7 +1,7 @@
 /* ═══════════════════════════════════════════════════════════
-   EVA V3 — Service Worker Push Notifications
-   Handler brut d'abord (Edge/Firefox/Safari compat),
-   Firebase SDK en complément pour le déchiffrement FCM.
+   EVA V1 — Service Worker Push Notifications
+   Handler brut d'abord (Edge/Firefox/Safari compat) pour afficher
+   les notifications Agenda, Rappels Live et CloudWorks sur mobile/web.
    ═══════════════════════════════════════════════════════════ */
 
 /* ─── Activation immédiate sans attente ─── */
@@ -28,19 +28,11 @@ self.addEventListener('push', function(event) {
   var d     = payload.data || payload.notification || payload;
   var title = d.title || payload.title || 'E.V.A';
   var body  = d.body  || payload.body  || 'Nouvelle notification';
-  var type  = d.type  || 'general';
+  var type  = d.type  || d.category || 'general';
   var icon  = '/assets/images/eva-icon.png';
   var badge = '/assets/images/eva-icon.png';
 
-  var actions = [];
-  if (type === 'alarm') {
-    actions = [
-      { action: 'snooze', title: '\uD83D\uDE34 Reporter 10 min' },
-      { action: 'stop',   title: '\u23F9 Arr\u00EAter' }
-    ];
-  } else {
-    actions = [{ action: 'open', title: '\uD83D\uDCF1 Ouvrir EVA' }];
-  }
+  var actions = [{ action: 'open', title: 'Ouvrir E.V.A' }];
 
   var options = {
     body:    body,
@@ -49,8 +41,8 @@ self.addEventListener('push', function(event) {
     tag:     d.tag || ('eva-' + type + '-' + Date.now()),
     data:    d,
     actions: actions,
-    requireInteraction: type === 'alarm',
-    vibrate: type === 'alarm' ? [200, 100, 200, 100, 200] : [200]
+    requireInteraction: type === 'reminder',
+    vibrate: [180, 80, 180]
   };
 
   event.waitUntil(
@@ -61,25 +53,7 @@ self.addEventListener('push', function(event) {
 /* ─── Clic sur notification ─── */
 self.addEventListener('notificationclick', function(event) {
   event.notification.close();
-  var data   = event.notification.data || {};
-  var action = event.action;
-
-  if (action === 'snooze' && data.alarmId && data.userId) {
-    /* Snooze côté client uniquement — notifie l'app si elle est ouverte */
-    event.waitUntil(
-      clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function(list) {
-        for (var i = 0; i < list.length; i++) {
-          if (list[i].url) {
-            list[i].postMessage({ type: 'EVA_SNOOZE_ALARM', data: data });
-            return;
-          }
-        }
-      })
-    );
-    return;
-  }
-
-  if (action === 'stop') return;
+  var data = event.notification.data || {};
 
   event.waitUntil(
     clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function(list) {

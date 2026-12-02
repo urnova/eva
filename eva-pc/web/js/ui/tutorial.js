@@ -294,13 +294,13 @@ window._tutoInstallPWA = function(btn) {
     {
       visual: visActions,
       title: 'Raccourcis rapides & Actions',
-      desc: 'En bas de la zone de chat, la rangée de raccourcis rapides :<br>' +
-        '• <strong>Note</strong> · <strong>Alarme</strong> · <strong>Agenda</strong> · <strong>Résumé</strong><br><br>' +
+      desc: 'En bas de la zone de chat, la rangée d\'outils vous donne accès aux actions rapides :<br>' +
+        '• <strong>Note</strong> · <strong>Agenda</strong> · <strong>Génération Fichier / Média</strong> · <strong>Recherche Web</strong><br><br>' +
         'EVA crée vos éléments <strong>automatiquement</strong> en langage naturel :<br>' +
-        '• <em>"Eva, rappelle-moi d\'appeler le médecin demain à 10h"</em><br>' +
-        '• <em>"Crée une alarme à 7h demain matin"</em><br>' +
-        '• <em>"Ajoute un événement anniversaire le 15 avril"</em>',
-      tip: 'Retrouvez toutes vos notes, alarmes et événements dans le menu latéral à gauche.'
+        '• <em>"Eva, crée une note pour mon projet"</em><br>' +
+        '• <em>"Ajoute un événement anniversaire le 15 avril à 18h"</em><br>' +
+        '• <em>"Prépare-moi un résumé PDF de notre discussion"</em>',
+      tip: 'Retrouvez toutes vos notes, votre agenda, vos mails et Drive dans le menu latéral à gauche.'
     },
     {
       visual: visSettings,

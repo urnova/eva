@@ -3,138 +3,152 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Politique de cookies — E.V.A</title>
-<link rel="icon" type="image/png" href="assets/images/eva-logo.png">
+<title>Politique de cookies — E.V.A V1</title>
+<meta name="description" content="Politique relative aux cookies et stockages techniques dans E.V.A Version 1.0 Stable — Astral Technologie.">
+<link rel="icon" type="image/png" href="/assets/images/eva-icon.png">
 <link rel="manifest" href="/manifest.json">
-<meta name="theme-color" content="var(--cyan,#00d4ff)">
+<meta name="theme-color" content="#00d4ff">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="E.V.A">
-<link rel="apple-touch-icon" href="/assets/images/icon-192.png">
+<link rel="apple-touch-icon" href="/assets/images/eva-icon.png">
 <link rel="stylesheet" href="/assets/styles/fonts.css">
-<style>
-:root{--cyan:#00d4ff;--cyan-dim:rgba(0,212,255,0.09);--bg:#111113;--surface:#18181b;--surface2:#222228;--border:rgba(0,212,255,0.12);--text:#e2e2f0;--text-muted:#71717a;--purple:#b794f6;--green:#4ade80;}
-*{box-sizing:border-box;margin:0;padding:0}
-html,body{min-height:100%;font-family:'Inter', 'Segoe UI', system-ui, sans-serif;background:var(--bg);color:var(--text);}
-body::before{content:'';position:fixed;inset:0;background-image:linear-gradient(rgba(0,212,255,0.015) 1px,transparent 1px),linear-gradient(90deg,rgba(0,212,255,0.015) 1px,transparent 1px);background-size:52px 52px;pointer-events:none;z-index:0;}
-.page{position:relative;z-index:1;max-width:780px;margin:0 auto;padding:60px 24px 80px;}
-.back{display:inline-flex;align-items:center;gap:8px;color:var(--text-muted);text-decoration:none;font-size:0.8em;margin-bottom:40px;transition:color 0.2s;}
-.back:hover{color:var(--cyan);}
-.doc-logo{display:flex;align-items:center;gap:12px;margin-bottom:32px;}
-.doc-logo img{height:28px;width:auto;}
-h1{font-family:'Orbitron',monospace;font-size:1.6em;font-weight:900;letter-spacing:3px;color:var(--cyan);margin-bottom:8px;}
-.doc-date{font-size:0.75em;color:var(--text-muted);margin-bottom:40px;border-bottom:1px solid var(--border);padding-bottom:20px;}
-h2{font-family:'Orbitron',monospace;font-size:0.95em;color:var(--text);letter-spacing:2px;margin:32px 0 12px;padding-left:12px;border-left:2px solid var(--cyan);}
-p{font-size:0.82em;color:var(--text-muted);line-height:1.9;margin-bottom:14px;}
-ul{padding-left:20px;margin-bottom:14px;}
-ul li{font-size:0.82em;color:var(--text-muted);line-height:1.8;margin-bottom:4px;}
-ul li::marker{color:var(--cyan);}
-a{color:var(--cyan);text-decoration:none;}
-a:hover{text-decoration:underline;}
-.highlight{background:rgba(0,212,255,0.06);border:1px solid rgba(0,212,255,0.15);border-radius:10px;padding:16px 20px;margin:24px 0;}
-.highlight p{margin-bottom:0;}
-.cookie-card{background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:16px 18px;margin-bottom:12px;}
-.cookie-card-title{font-family:'Orbitron',monospace;font-size:0.8em;color:var(--text);margin-bottom:4px;display:flex;align-items:center;gap:8px;}
-.cookie-badge{font-size:0.7em;padding:2px 8px;border-radius:10px;font-family:'Inter', 'Segoe UI', system-ui, sans-serif;font-weight:700;letter-spacing:1px;}
-.badge-essential{background:rgba(0,255,136,0.12);color:var(--green);border:1px solid rgba(0,255,136,0.3);}
-.badge-optional{background:rgba(0,212,255,0.1);color:var(--cyan);border:1px solid rgba(0,212,255,0.3);}
-@media(max-width:600px){
-  .page{padding:28px 16px 50px;}
-  h1{font-size:1.2em;letter-spacing:2px;}
-  h2{font-size:0.85em;margin:22px 0 10px;}
-  .back{margin-bottom:24px;}
-  .doc-logo{margin-bottom:20px;}
-  .doc-date{margin-bottom:24px;}
-  .highlight{padding:12px 14px;}
-  .cookie-card{padding:12px 14px;}
-}
-</style>
+<link rel="stylesheet" href="/assets/styles/public.css">
+<script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore-compat.js"></script>
 </head>
 <body>
-<div class="page">
-  <a href="/" class="back">← Retour à l'accueil</a>
+<div class="bg-orb bg-orb-1"></div>
+<div class="bg-orb bg-orb-2"></div>
 
-  <div class="doc-logo">
-    <img src="/assets/images/eva-logo.png" alt="EVA"><span style="color:rgba(0,212,255,0.2);font-size:1.2em;margin:0 4px;">×</span><img src="/assets/images/astral-logo.png" alt="Astral Technologie" style="height:22px;opacity:0.8;">
+<!-- BARRE DE NAVIGATION -->
+<nav class="pub-nav" id="mainNav">
+  <a href="/" class="pub-nav-brand">
+    <img src="/assets/images/eva-logo.png" alt="E.V.A" class="pub-nav-logo">
+    <span class="pub-nav-v1">V1 STABLE</span>
+  </a>
+  <div class="pub-nav-links">
+    <a href="/" class="pub-nav-link">Accueil</a>
+    <a href="/#features" class="pub-nav-link">Fonctionnalités</a>
+    <a href="/#providers" class="pub-nav-link">IA &amp; Studios</a>
+    <a href="/download" class="pub-nav-link">Téléchargement</a>
   </div>
+  <div class="pub-nav-user" id="navUser">
+    <a href="/login" target="_top" class="pub-btn-ghost">Connexion</a>
+    <a href="/login" target="_top" class="pub-btn-cta">Essayer</a>
+  </div>
+</nav>
 
-  <h1>POLITIQUE DE COOKIES</h1>
-  <div class="doc-date">Beta V4 — Dernière mise à jour : Septembre 2026 · Astral Technologie</div>
+<main class="pub-main">
+  <div class="legal-wrap">
+    <div class="legal-card">
+      <a href="/" class="legal-back">← Retour à l'accueil</a>
 
-  <div class="highlight">
-    <p>E.V.A utilise des cookies et des technologies de stockage local pour vous offrir une expérience personnalisée et sécurisée. Voici tout ce que vous devez savoir sur les données stockées dans le cadre de la Beta V4.</p>
-  </div>
+      <div class="legal-head-brand">
+        <img src="/assets/images/eva-logo.png" alt="E.V.A" style="height:28px;width:auto;">
+        <span style="color:rgba(0,212,255,0.28);font-size:1.2em;">×</span>
+        <img src="/assets/images/astral-logo.png" alt="Astral Technologie" style="height:22px;opacity:0.85;">
+      </div>
 
-  <h2>1. QU'EST-CE QU'UN COOKIE ?</h2>
-  <p>Un cookie est un petit fichier texte stocké sur votre appareil lorsque vous visitez un site web. Il permet de mémoriser vos préférences, de maintenir votre session active et d'améliorer votre expérience.</p>
-  <p>E.V.A utilise principalement le stockage local du navigateur (localStorage), Firebase Firestore et Firebase Auth pour gérer votre session et vos préférences, en complément des cookies traditionnels.</p>
+      <h1 class="legal-h1">POLITIQUE DE COOKIES &amp; STOCKAGE</h1>
+      <div class="legal-meta">
+        <span class="cookie-badge badge-essential">VERSION 1.0 STABLE</span>
+        <span>Dernière mise à jour : Décembre 2026 · Astral Technologie</span>
+      </div>
 
-  <h2>2. COOKIES ESSENTIELS</h2>
-  <p>Ces cookies sont indispensables au fonctionnement du service. Ils ne peuvent pas être désactivés.</p>
+      <div class="legal-highlight">
+        <strong>Zéro traceur publicitaire :</strong> E.V.A V1 n'utilise aucun cookie publicitaire ou de pistage marketing. Afin d'éviter toute fuite de préférences entre comptes sur un même appareil, vos réglages personnels, quotas et mémoire sont isolés par utilisateur dans <strong>Cloud Firestore</strong> plutôt que dans le stockage local partagé.
+      </div>
 
-  <div class="cookie-card">
-    <div class="cookie-card-title">Session Firebase Auth <span class="cookie-badge badge-essential">ESSENTIEL</span></div>
-    <div class="cookie-card-desc">Maintient votre session de connexion active et sécurisée. Généré par Firebase Authentication (Google). Nécessaire pour accéder à toutes les fonctionnalités d'E.V.A.</div>
-  </div>
-  <div class="cookie-card">
-    <div class="cookie-card-title">Profil Firestore (rôle & clé développeur) <span class="cookie-badge badge-essential">ESSENTIEL</span></div>
-    <div class="cookie-card-desc">Stocke votre rôle utilisateur (Utilisateur, Développeur, Épouse du Créateur, Créateur) et la clé développeur activée. Ces données sont nécessaires pour adapter les fonctionnalités disponibles à votre profil.</div>
-  </div>
-  <div class="cookie-card">
-    <div class="cookie-card-title">Préférences E.V.A (localStorage) <span class="cookie-badge badge-essential">ESSENTIEL</span></div>
-    <div class="cookie-card-desc">Mémorise vos paramètres : fournisseur IA sélectionné, voix TTS choisie, thème visuel, configuration audio et autres préférences de personnalisation.</div>
-  </div>
+      <h2>1. PRINCIPES DE STOCKAGE DANS E.V.A V1</h2>
+      <p>Les navigateurs modernes utilisent de petits fichiers (cookies) ou des espaces techniques locaux (IndexedDB, Service Worker Cache, <code>sessionStorage</code>) pour maintenir votre session active et fluidifier l'interface. Lors d'un changement de compte ou d'une déconnexion, E.V.A purge automatiquement les données de session locales.</p>
 
-  <h2>3. COOKIES FONCTIONNELS</h2>
-  <p>Ces cookies améliorent votre expérience mais ne sont pas obligatoires au fonctionnement de base.</p>
+      <h2>2. ÉLÉMENTS ESSENTIELS (INDISPENSABLES)</h2>
+      <p>Ces mécanismes sont requis pour l'authentification, la sécurité et le fonctionnement du service :</p>
 
-  <div class="cookie-card">
-    <div class="cookie-card-title">Historique de conversations (Firestore) <span class="cookie-badge badge-optional">FONCTIONNEL</span></div>
-    <div class="cookie-card-desc">Stocke vos conversations avec E.V.A dans Firestore pour assurer la continuité entre les sessions et sur tous vos appareils.</div>
-  </div>
-  <div class="cookie-card">
-    <div class="cookie-card-title">Notes, agenda et préférences (Firestore) <span class="cookie-badge badge-optional">FONCTIONNEL</span></div>
-    <div class="cookie-card-desc">Conserve vos notes personnelles et événements créés depuis l'interface E.V.A. Ces données sont associées à votre compte Firebase.</div>
-  </div>
-  <div class="cookie-card">
-    <div class="cookie-card-title">CloudWorks — tâches et appareils (Firestore) <span class="cookie-badge badge-optional">FONCTIONNEL</span></div>
-    <div class="cookie-card-desc">Sauvegarde vos appareils et commandes gérés via le module CloudWorks d'E.V.A Beta V4.</div>
-  </div>
-  <div class="cookie-card">
-    <div class="cookie-card-title">Puter.com (IA Cloud) <span class="cookie-badge badge-optional">FONCTIONNEL</span></div>
-    <div class="cookie-card-desc">Si vous utilisez le fournisseur Puter AI (accès gratuit), ce service gère sa propre session de connexion. Soumis à la politique de confidentialité de Puter.com.</div>
-  </div>
-  <div class="cookie-card">
-    <div class="cookie-card-title">Connecteurs &amp; configuration (localStorage) <span class="cookie-badge badge-optional">FONCTIONNEL</span></div>
-    <div class="cookie-card-desc">Mémorise vos préférences de connecteurs (Natif, Codemod, MCP) et le thème d'interface localement sur votre appareil.</div>
-  </div>
-  <div class="cookie-card">
-    <div class="cookie-card-title">Mode expérimental (localStorage) <span class="cookie-badge badge-optional">FONCTIONNEL</span></div>
-    <div class="cookie-card-desc">Retient vos préférences concernant les fonctionnalités expérimentales activées dans E.V.A Beta V4.</div>
-  </div>
+      <div class="cookie-card">
+        <div class="cookie-card-title">
+          <span>Session Firebase Authentication (IndexedDB / Auth)</span>
+          <span class="cookie-badge badge-essential">ESSENTIEL</span>
+        </div>
+        <div class="cookie-card-desc">Maintient votre session connectée de manière sécurisée (y compris lorsque l'option « Rester connecté » est activée) sur Web, PWA mobile et Windows Desktop.</div>
+      </div>
 
-  <h2>4. DURÉE DE CONSERVATION</h2>
-  <ul>
-    <li>Cookies de session Firebase — durée de vie configurable, en général 30 jours</li>
-    <li>Données Firestore — conservées jusqu'à suppression manuelle du compte</li>
-    <li>Stockage local (localStorage) — conservé jusqu'à suppression manuelle ou désinstallation de l'app PWA</li>
-    <li>Cookies tiers (Puter.com) — selon leur politique propre</li>
-  </ul>
+      <div class="cookie-card">
+        <div class="cookie-card-title">
+          <span>Profil &amp; Préférences isolées (Cloud Firestore)</span>
+          <span class="cookie-badge badge-essential">ESSENTIEL</span>
+        </div>
+        <div class="cookie-card-desc">Stocke par identifiant utilisateur (<code>users/{uid}</code>) votre rôle, vos préférences IA/Média/Voix, vos compteurs de quotas personnalisés (1 min / 1 h / 24 h), votre Cerveau et vos paramètres de notifications.</div>
+      </div>
 
-  <h2>5. GÉRER VOS COOKIES</h2>
-  <p>Vous pouvez contrôler les cookies via les paramètres de votre navigateur :</p>
-  <ul>
-    <li><strong>Chrome</strong> — Paramètres › Confidentialité et sécurité › Cookies</li>
-    <li><strong>Firefox</strong> — Options › Vie privée et sécurité › Cookies</li>
-    <li><strong>Safari</strong> — Préférences › Confidentialité</li>
-    <li><strong>Edge</strong> — Paramètres › Confidentialité, recherche et services</li>
-  </ul>
-  <p>Vous pouvez également supprimer vos données Firestore directement depuis les paramètres de votre compte dans l'application E.V.A.</p>
-  <p>Attention : désactiver les cookies essentiels empêchera le bon fonctionnement d'E.V.A, notamment la connexion et l'accès aux fonctionnalités liées à votre rôle.</p>
+      <div class="cookie-card">
+        <div class="cookie-card-title">
+          <span>Service Worker &amp; Cache PWA (Web / Mobile)</span>
+          <span class="cookie-badge badge-essential">ESSENTIEL</span>
+        </div>
+        <div class="cookie-card-desc">Permet l'installation d'E.V.A en application mobile/bureau et la réception des notifications Web Push (<code>firebase-messaging-sw.js</code>) pour l'Agenda, CloudWorks et Rappels Live.</div>
+      </div>
 
-  <h2>6. CONTACT</h2>
-  <p>Pour toute question sur notre utilisation des cookies, contactez-nous via l'application E.V.A ou consultez notre <a href="/privacy">politique de confidentialité</a>.</p>
-</div>
+      <h2>3. ÉLÉMENTS FONCTIONNELS ET OPTIONNELS</h2>
+      <p>Ces composants ne sont utilisés que si vous activez les fonctionnalités correspondantes :</p>
+
+      <div class="cookie-card">
+        <div class="cookie-card-title">
+          <span>Cache de position opt-in (localStorage / sessionStorage)</span>
+          <span class="cookie-badge badge-optional">OPTIONNEL</span>
+        </div>
+        <div class="cookie-card-desc">Actif uniquement si vous autorisez « Localisation &amp; Météo » ou renseignez votre ville dans Profil (<code>eva_user_location</code>, expiration automatique 30 minutes). Jamais activé sans votre accord.</div>
+      </div>
+
+      <div class="cookie-card">
+        <div class="cookie-card-title">
+          <span>Session Puter.com (uniquement si provider Puter sélectionné)</span>
+          <span class="cookie-badge badge-optional">OPTIONNEL</span>
+        </div>
+        <div class="cookie-card-desc">En V1, le SDK Puter n'est même plus chargé lorsque vous utilisez d'autres fournisseurs (Gemini, Pollinations, OpenAI, Claude ou IA locale). S'il est utilisé, Puter gère sa propre session selon sa politique.</div>
+      </div>
+
+      <div class="cookie-card">
+        <div class="cookie-card-title">
+          <span>Journal de notifications de session (mémoire vive)</span>
+          <span class="cookie-badge badge-optional">OPTIONNEL</span>
+        </div>
+        <div class="cookie-card-desc">Liste temporaire des alertes émises pendant la session ouverte, consultable et effaçable à tout moment dans Paramètres → Notifications.</div>
+      </div>
+
+      <h2>4. DURÉE DE CONSERVATION &amp; CONTRÔLE</h2>
+      <ul>
+        <li><strong>Session Firebase Auth</strong> : persistée localement tant que vous restez connecté, réinitialisée dès la déconnexion</li>
+        <li><strong>Données Cloud Firestore</strong> : conservées tant que votre compte est actif ; supprimables à tout moment depuis Paramètres</li>
+        <li><strong>Caches navigateur</strong> : gérables et effaçables à tout moment dans les réglages de Chrome, Edge, Firefox ou Safari</li>
+      </ul>
+
+      <h2>5. EN SAVOIR PLUS</h2>
+      <p>Consultez également nos <a href="/conditions">Conditions d'utilisation</a> et notre <a href="/privacy">Politique de confidentialité</a> pour le détail complet du traitement des données dans E.V.A V1.</p>
+    </div>
+  </div>
+</main>
+
+<!-- FOOTER UNIFIÉ -->
+<footer class="pub-footer">
+  <div class="pub-footer-brand">
+    <img src="/assets/images/eva-logo.png" alt="EVA" style="height:26px;width:auto;">
+    <span style="color:rgba(0,212,255,0.28);font-size:1.1em;">×</span>
+    <img src="/assets/images/astral-logo.png" alt="Astral Technologie" style="height:30px;width:auto;opacity:0.9;">
+  </div>
+  <div class="pub-footer-copy">© 2026 Astral Technologie — E.V.A Version 1.0 (Stable)</div>
+  <div class="pub-footer-links">
+    <a href="/" class="pub-footer-link">Accueil</a>
+    <a href="/download" class="pub-footer-link">Téléchargement</a>
+    <a href="/conditions" class="pub-footer-link">Conditions</a>
+    <a href="/privacy" class="pub-footer-link">Confidentialité</a>
+    <a href="/cookies" class="pub-footer-link active">Cookies</a>
+  </div>
+</footer>
+
+<script src="/js/core/firebase-config.js"></script>
+<script src="/js/app/public-nav.js"></script>
 </body>
 </html>
-

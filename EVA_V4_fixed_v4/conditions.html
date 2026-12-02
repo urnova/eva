@@ -3,126 +3,139 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Conditions d'utilisation — E.V.A</title>
-<link rel="icon" type="image/png" href="assets/images/eva-logo.png">
+<title>Conditions d'utilisation — E.V.A V1</title>
+<meta name="description" content="Conditions générales d'utilisation d'E.V.A Version 1.0 Stable par Astral Technologie.">
+<link rel="icon" type="image/png" href="/assets/images/eva-icon.png">
 <link rel="manifest" href="/manifest.json">
-<meta name="theme-color" content="var(--cyan,#00d4ff)">
+<meta name="theme-color" content="#00d4ff">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="E.V.A">
-<link rel="apple-touch-icon" href="/assets/images/icon-192.png">
+<link rel="apple-touch-icon" href="/assets/images/eva-icon.png">
 <link rel="stylesheet" href="/assets/styles/fonts.css">
-<style>
-:root{--cyan:#00d4ff;--cyan-dim:rgba(0,212,255,0.09);--bg:#111113;--surface:#18181b;--surface2:#222228;--border:rgba(0,212,255,0.12);--text:#e2e2f0;--text-muted:#71717a;--purple:#b794f6;}
-*{box-sizing:border-box;margin:0;padding:0}
-html,body{min-height:100%;font-family:'Inter', 'Segoe UI', system-ui, sans-serif;background:var(--bg);color:var(--text);}
-body::before{content:'';position:fixed;inset:0;background-image:linear-gradient(rgba(0,212,255,0.015) 1px,transparent 1px),linear-gradient(90deg,rgba(0,212,255,0.015) 1px,transparent 1px);background-size:52px 52px;pointer-events:none;z-index:0;}
-.page{position:relative;z-index:1;max-width:780px;margin:0 auto;padding:60px 24px 80px;}
-.back{display:inline-flex;align-items:center;gap:8px;color:var(--text-muted);text-decoration:none;font-size:0.8em;margin-bottom:40px;transition:color 0.2s;}
-.back:hover{color:var(--cyan);}
-.doc-logo{display:flex;align-items:center;gap:12px;margin-bottom:32px;}
-.doc-logo img{height:28px;width:auto;}
-h1{font-family:'Orbitron',monospace;font-size:1.6em;font-weight:900;letter-spacing:3px;color:var(--cyan);margin-bottom:8px;}
-.doc-date{font-size:0.75em;color:var(--text-muted);margin-bottom:40px;border-bottom:1px solid var(--border);padding-bottom:20px;}
-h2{font-family:'Orbitron',monospace;font-size:0.95em;color:var(--text);letter-spacing:2px;margin:32px 0 12px;padding-left:12px;border-left:2px solid var(--cyan);}
-p{font-size:0.82em;color:var(--text-muted);line-height:1.9;margin-bottom:14px;}
-ul{padding-left:20px;margin-bottom:14px;}
-ul li{font-size:0.82em;color:var(--text-muted);line-height:1.8;margin-bottom:4px;}
-ul li::marker{color:var(--cyan);}
-a{color:var(--cyan);text-decoration:none;}
-a:hover{text-decoration:underline;}
-.highlight{background:rgba(0,212,255,0.06);border:1px solid rgba(0,212,255,0.15);border-radius:10px;padding:16px 20px;margin:24px 0;}
-.highlight p{margin-bottom:0;}
-@media(max-width:600px){
-  .page{padding:28px 16px 50px;}
-  h1{font-size:1.2em;letter-spacing:2px;}
-  h2{font-size:0.85em;margin:22px 0 10px;}
-  .back{margin-bottom:24px;}
-  .doc-logo{margin-bottom:20px;}
-  .doc-date{margin-bottom:24px;}
-  .highlight{padding:12px 14px;}
-}
-</style>
+<link rel="stylesheet" href="/assets/styles/public.css">
+<script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore-compat.js"></script>
 </head>
 <body>
-<div class="page">
-  <a href="/" class="back">← Retour à l'accueil</a>
+<div class="bg-orb bg-orb-1"></div>
+<div class="bg-orb bg-orb-2"></div>
 
-  <div class="doc-logo">
-    <img src="/assets/images/eva-logo.png" alt="EVA"><span style="color:rgba(0,212,255,0.2);font-size:1.2em;margin:0 4px;">×</span><img src="/assets/images/astral-logo.png" alt="Astral Technologie" style="height:22px;opacity:0.8;">
+<!-- BARRE DE NAVIGATION -->
+<nav class="pub-nav" id="mainNav">
+  <a href="/" class="pub-nav-brand">
+    <img src="/assets/images/eva-logo.png" alt="E.V.A" class="pub-nav-logo">
+    <span class="pub-nav-v1">V1 STABLE</span>
+  </a>
+  <div class="pub-nav-links">
+    <a href="/" class="pub-nav-link">Accueil</a>
+    <a href="/#features" class="pub-nav-link">Fonctionnalités</a>
+    <a href="/#providers" class="pub-nav-link">IA &amp; Studios</a>
+    <a href="/download" class="pub-nav-link">Téléchargement</a>
   </div>
-
-  <h1>CONDITIONS D'UTILISATION</h1>
-  <div class="doc-date">Beta V4 — Dernière mise à jour : Septembre 2026 · Astral Technologie</div>
-
-  <div class="highlight">
-    <p>En utilisant E.V.A, vous acceptez les présentes conditions. Veuillez les lire attentivement. E.V.A est actuellement en Beta V4 — des évolutions sont à prévoir.</p>
+  <div class="pub-nav-user" id="navUser">
+    <a href="/login" target="_top" class="pub-btn-ghost">Connexion</a>
+    <a href="/login" target="_top" class="pub-btn-cta">Essayer</a>
   </div>
+</nav>
 
-  <h2>1. ACCEPTATION DES CONDITIONS</h2>
-  <p>L'accès et l'utilisation de E.V.A (Evolutionary Virtual Assistant), disponible sur cette plateforme, impliquent l'acceptation pleine et entière des présentes conditions d'utilisation. Si vous n'acceptez pas ces conditions, veuillez ne pas utiliser le service.</p>
+<main class="pub-main">
+  <div class="legal-wrap">
+    <div class="legal-card">
+      <a href="/" class="legal-back">← Retour à l'accueil</a>
 
-  <h2>2. DESCRIPTION DU SERVICE</h2>
-  <p>E.V.A est un assistant virtuel intelligent propulsé par l'intelligence artificielle, développé par Astral Technologie. La version Beta V4 comprend notamment :</p>
-  <ul>
-    <li>Conversations intelligentes via plusieurs fournisseurs d'IA (Puter AI, OpenAI GPT-4o, Claude Anthropic, Qwen 3, LM Studio, Ollama)</li>
-    <li>Fonctionnalités vocales avancées — synthèse vocale (TTS) et reconnaissance vocale (STT), incluant Kokoro TTS, Piper TTS et voix personnalisées</li>
-    <li>Gestion de notes, mails Gmail et agenda synchronisé (Google Agenda)</li>
-    <li>Génération de fichiers : PDF, PPTX, DOCX, XLSX directement depuis le chat</li>
-    <li>Module CloudWorks pour la gestion d'appareils et de tâches à distance</li>
-    <li>Connecteurs Google Workspace, GitHub, Notion, Slack et serveurs MCP (JSON-RPC)</li>
-    <li>Rapports et statistiques d'utilisation (accès selon rôle utilisateur)</li>
-    <li>Système de clés développeur permettant l'attribution de rôles spéciaux (Créateur, Épouse du Créateur, Développeur)</li>
-    <li>Recherche web intégrée depuis l'interface de chat</li>
-    <li>Analyse et interprétation d'images (vision IA)</li>
-    <li>Mode Live vocal mains libres, IA locale PC GPU et WebGPU navigateur</li>
-    <li>Mode expérimental avec fonctionnalités avancées en preview</li>
-    <li>Interface progressive web app (PWA) installable sur tous les appareils</li>
-  </ul>
+      <div class="legal-head-brand">
+        <img src="/assets/images/eva-logo.png" alt="E.V.A" style="height:28px;width:auto;">
+        <span style="color:rgba(0,212,255,0.28);font-size:1.2em;">×</span>
+        <img src="/assets/images/astral-logo.png" alt="Astral Technologie" style="height:22px;opacity:0.85;">
+      </div>
 
-  <h2>3. COMPTE UTILISATEUR</h2>
-  <p>La création d'un compte est nécessaire pour accéder à E.V.A. Vous êtes responsable de la confidentialité de vos identifiants. Toute activité effectuée depuis votre compte est sous votre responsabilité. Vous devez fournir des informations exactes lors de l'inscription.</p>
+      <h1 class="legal-h1">CONDITIONS D'UTILISATION</h1>
+      <div class="legal-meta">
+        <span class="cookie-badge badge-essential">VERSION 1.0 STABLE</span>
+        <span>Dernière mise à jour : Décembre 2026 · Astral Technologie</span>
+      </div>
 
-  <h2>4. CLÉS DÉVELOPPEUR ET RÔLES</h2>
-  <p>E.V.A Beta V4 intègre un système de clés développeur permettant d'accéder à des fonctionnalités avancées et d'attribuer des rôles spéciaux. Les rôles disponibles sont :</p>
-  <ul>
-    <li><strong>Utilisateur</strong> — accès aux fonctionnalités standard</li>
-    <li><strong>Développeur — Équipe Astral</strong> — accès aux rapports et à l'interface d'administration</li>
-    <li><strong>Épouse du Créateur</strong> — accès VIP avec personnalisation du comportement d'E.V.A</li>
-    <li><strong>Créateur — PDG Astral</strong> — accès complet à toutes les fonctionnalités et paramètres</li>
-  </ul>
-  <p>Les clés développeur sont personnelles et confidentielles. Leur partage non autorisé est strictement interdit. Astral Technologie se réserve le droit de révoquer toute clé en cas d'utilisation abusive.</p>
+      <div class="legal-highlight">
+        En accédant à E.V.A (Evolutionary Virtual Assistant), vous acceptez les présentes conditions d'utilisation. E.V.A est désormais proposée en <strong>Version 1.0 stable</strong> sur Web, Mobile PWA et Windows PC : les fonctionnalités principales sont fiabilisées, tout en conservant un droit d'évolution et la possibilité que subsistent ponctuellement des bugs mineurs.
+      </div>
 
-  <h2>5. UTILISATION ACCEPTABLE</h2>
-  <p>Vous vous engagez à ne pas utiliser E.V.A pour :</p>
-  <ul>
-    <li>Générer du contenu illégal, offensant ou frauduleux</li>
-    <li>Tenter de contourner les mécanismes de sécurité ou les règles Firestore</li>
-    <li>Usurper l'identité d'une tierce personne</li>
-    <li>Perturber le fonctionnement du service</li>
-    <li>Collecter des données sur d'autres utilisateurs sans consentement</li>
-    <li>Reproduire, décompiler ou distribuer le code source sans autorisation</li>
-    <li>Utiliser les fonctionnalités de génération de fichiers à des fins malveillantes</li>
-  </ul>
+      <h2>1. ACCEPTATION DES CONDITIONS</h2>
+      <p>L'utilisation d'E.V.A sur navigateur web, PWA mobile ou application desktop Windows implique l'acceptation pleine et entière des présentes conditions. Si vous n'y adhérez pas, veuillez cesser d'utiliser la plateforme.</p>
 
-  <h2>6. FOURNISSEURS D'IA TIERS</h2>
-  <p>E.V.A s'appuie sur des fournisseurs d'intelligence artificielle tiers : Puter.com, OpenAI, Anthropic, Alibaba Cloud (Qwen), ainsi que des modèles locaux via LM Studio et Ollama. Leurs conditions d'utilisation respectives s'appliquent également. Astral Technologie n'est pas responsable des contenus générés par ces services ni de leur disponibilité.</p>
+      <h2>2. DESCRIPTION DU SERVICE (VERSION 1.0)</h2>
+      <p>E.V.A est un assistant virtuel personnel développé par <strong>Astral Technologie</strong>. La Version 1.0 comprend notamment :</p>
+      <ul>
+        <li><strong>Chat Multi-Fournisseurs</strong> : Google Gemini (2.5 / 3.8 Flash), Pollinations AI, Puter AI, OpenAI (GPT-4.1 / GPT-4o / o4-mini), Anthropic Claude (5.5), ainsi que les moteurs locaux E.V.A / Qwen GPU, LM Studio et Ollama</li>
+        <li><strong>Mode Live Voix &amp; Caméra</strong> : conversations temps réel mains libres (Gemini Live), reconnaissance vocale (Web Speech &amp; Whisper local PC) et réveil vocal « Hey Eva »</li>
+        <li><strong>Synthèse vocale (TTS)</strong> : Edge Neural (gratuit), Pollinations Audio (gratuit), Gemini TTS, ElevenLabs, OpenAI Audio, Kokoro 82M locale et voix système (SAPI Windows)</li>
+        <li><strong>Studios Médias indépendants</strong> : génération d'Images (Flux, Hugging Face, AI Horde, Imagen, Puter), Audio/Musique (EVA Edge Audio, Music, Lyria, MusicGen) et Vidéo (Seedance 2.0, Wan 2.7, P-Video, Grok)</li>
+        <li><strong>Mémoire Neuronale (« Cerveau »)</strong> : graphe de connaissances personnel synchronisé, éditable, exportable et réinitialisable à tout moment</li>
+        <li><strong>Organisation &amp; Google Workspace</strong> : Notes synchronisées, Agenda interne + Google Agenda multi-comptes, lecteur/envoi Gmail HTML avec confirmation, et explorateur Google Drive</li>
+        <li><strong>Connecteurs &amp; Documents</strong> : serveurs MCP (JSON-RPC), Codemod (GitHub, Notion, Slack), recherche web géolocalisée opt-in, graphiques interactifs et exports PDF, DOCX, XLSX, PPTX</li>
+        <li><strong>CloudWorks (Expérimental)</strong> : automatisation et pilotage sécurisé du PC Windows à distance</li>
+        <li><strong>Centre de Notifications &amp; Quotas</strong> : alertes Agenda (15 min avant), CloudWorks PC et Rappels Live (Windows, Android/iOS PWA et Web) ainsi que plafonds d'utilisation personnalisables (1 min / 1 h / 24 h)</li>
+      </ul>
 
-  <h2>7. GÉNÉRATION DE FICHIERS</h2>
-  <p>E.V.A Beta V4 permet la génération de documents (PDF, présentations, tableurs, documents Word) depuis l'interface de chat. Ces fichiers sont produits à titre de service et leur exactitude dépend des informations fournies par l'utilisateur. Astral Technologie décline toute responsabilité quant à l'utilisation faite de ces fichiers générés.</p>
+      <h2>3. COMPTE UTILISATEUR &amp; ISOLATION</h2>
+      <p>L'accès à E.V.A nécessite un compte Firebase personnel. Vos identifiants sont strictement confidentiels et chaque compte dispose d'un espace isolé dans Cloud Firestore (préférences, conversations, cerveau, quotas et connexions Workspace).</p>
 
-  <h2>8. PROPRIÉTÉ INTELLECTUELLE</h2>
-  <p>L'ensemble des éléments constituant E.V.A (interface, logo, architecture logicielle, personnage EVA) sont la propriété d'Astral Technologie et sont protégés par les lois en vigueur sur la propriété intellectuelle. Toute reproduction sans autorisation écrite est interdite.</p>
+      <h2>4. CLÉS DÉVELOPPEUR ET RÔLES</h2>
+      <p>E.V.A V1 propose des clés d'accès délivrées par Astral Technologie permettant d'attribuer des rôles spécifiques :</p>
+      <ul>
+        <li><strong>Utilisateur</strong> — accès complet aux fonctionnalités standards V1</li>
+        <li><strong>Développeur — Équipe Astral</strong> — accès aux outils de diagnostic, rapports et administration</li>
+        <li><strong>Épouse du Créateur</strong> — accès dédié avec personnalisation avancée du comportement d'E.V.A</li>
+        <li><strong>Créateur — PDG Astral</strong> — accès complet d'administration et de supervision</li>
+      </ul>
+      <p>Ces clés sont personnelles et non cessibles. Astral Technologie se réserve le droit de révoquer toute clé en cas de partage non autorisé ou d'usage abusif.</p>
 
-  <h2>9. LIMITATION DE RESPONSABILITÉ</h2>
-  <p>E.V.A est fourni « tel quel », en particulier dans sa phase bêta. Nous ne garantissons pas une disponibilité continue du service. Astral Technologie ne saurait être tenu responsable de pertes de données, interruptions de service ou dommages indirects liés à l'utilisation du service ou des fichiers générés.</p>
+      <h2>5. UTILISATION ACCEPTABLE</h2>
+      <p>Vous vous engagez à ne pas utiliser E.V.A pour :</p>
+      <ul>
+        <li>Produire ou diffuser du contenu illégal, frauduleux, diffamatoire ou malveillant</li>
+        <li>Tenter de contourner les règles de sécurité Firebase Firestore, OAuth ou CloudWorks</li>
+        <li>Automatiser des attaques, collecter des données tierces sans consentement ou perturber le service</li>
+        <li>Exécuter via CloudWorks ou MCP des commandes portant atteinte à des systèmes tiers sans autorisation</li>
+      </ul>
 
-  <h2>10. MODIFICATIONS</h2>
-  <p>Nous nous réservons le droit de modifier ces conditions à tout moment. Les utilisateurs seront informés des changements significatifs. La continuité d'utilisation du service vaut acceptation des nouvelles conditions.</p>
+      <h2>6. SERVICES TIERS &amp; FOURNISSEURS D'IA</h2>
+      <p>Lorsque vous sélectionnez un fournisseur cloud (Google Gemini, Pollinations, Puter, OpenAI, Anthropic, ElevenLabs, Google Workspace, Hugging Face), vos requêtes transitent sous votre responsabilité selon leurs conditions respectives. En mode 100 % local sur PC (Qwen GPU, Ollama, LM Studio, Whisper, Kokoro), aucun contenu conversationnel n'est envoyé à un fournisseur IA externe.</p>
 
-  <h2>11. CONTACT</h2>
-  <p>Pour toute question relative à ces conditions, contactez-nous via l'interface E.V.A ou à travers nos canaux de support officiels Astral Technologie.</p>
-</div>
+      <h2>7. EXPORTS DE DOCUMENTS &amp; MÉDIAS</h2>
+      <p>Les fichiers (PDF, DOCX, XLSX, PPTX) et médias (images, audio, vidéo) générés dans E.V.A sont fournis à titre d'outil d'assistance. Il vous appartient d'en vérifier l'exactitude avant toute diffusion ou usage professionnel.</p>
+
+      <h2>8. STATUT STABLE V1 &amp; LIMITATION DE RESPONSABILITÉ</h2>
+      <p>La Version 1.0 constitue la première version stable d'E.V.A. Malgré le soin apporté à sa fiabilité, certains bugs résiduels, ralentissements de modèles gratuits ou indisponibilités d'API tierces peuvent survenir. Astral Technologie ne saurait être tenu responsable des dommages indirects ou interruptions externes.</p>
+
+      <h2>9. PROPRIÉTÉ INTELLECTUELLE &amp; MODIFICATIONS</h2>
+      <p>La marque E.V.A, l'interface Astral Technologie et les composants logiciels associés restent la propriété d'Astral Technologie. Ces conditions peuvent être mises à jour pour accompagner les évolutions du service.</p>
+
+      <h2>10. SIGNALEMENT &amp; CONTACT</h2>
+      <p>Vous pouvez signaler tout problème technique directement depuis le bouton « Signaler un problème » de l'application ou en le demandant à E.V.A dans le chat.</p>
+    </div>
+  </div>
+</main>
+
+<!-- FOOTER UNIFIÉ -->
+<footer class="pub-footer">
+  <div class="pub-footer-brand">
+    <img src="/assets/images/eva-logo.png" alt="EVA" style="height:26px;width:auto;">
+    <span style="color:rgba(0,212,255,0.28);font-size:1.1em;">×</span>
+    <img src="/assets/images/astral-logo.png" alt="Astral Technologie" style="height:30px;width:auto;opacity:0.9;">
+  </div>
+  <div class="pub-footer-copy">© 2026 Astral Technologie — E.V.A Version 1.0 (Stable)</div>
+  <div class="pub-footer-links">
+    <a href="/" class="pub-footer-link">Accueil</a>
+    <a href="/download" class="pub-footer-link">Téléchargement</a>
+    <a href="/conditions" class="pub-footer-link active">Conditions</a>
+    <a href="/privacy" class="pub-footer-link">Confidentialité</a>
+    <a href="/cookies" class="pub-footer-link">Cookies</a>
+  </div>
+</footer>
+
+<script src="/js/core/firebase-config.js"></script>
+<script src="/js/app/public-nav.js"></script>
 </body>
 </html>
-

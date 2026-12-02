@@ -3,133 +3,151 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Politique de confidentialité — E.V.A</title>
-<link rel="icon" type="image/png" href="assets/images/eva-logo.png">
+<title>Politique de confidentialité — E.V.A V1</title>
+<meta name="description" content="Politique de confidentialité et protection des données personnelles d'E.V.A Version 1.0 Stable — Astral Technologie.">
+<link rel="icon" type="image/png" href="/assets/images/eva-icon.png">
 <link rel="manifest" href="/manifest.json">
-<meta name="theme-color" content="var(--cyan,#00d4ff)">
+<meta name="theme-color" content="#00d4ff">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="E.V.A">
-<link rel="apple-touch-icon" href="/assets/images/icon-192.png">
+<link rel="apple-touch-icon" href="/assets/images/eva-icon.png">
 <link rel="stylesheet" href="/assets/styles/fonts.css">
-<style>
-:root{--cyan:#00d4ff;--cyan-dim:rgba(0,212,255,0.09);--bg:#111113;--surface:#18181b;--surface2:#222228;--border:rgba(0,212,255,0.12);--text:#e2e2f0;--text-muted:#71717a;--purple:#b794f6;}
-*{box-sizing:border-box;margin:0;padding:0}
-html,body{min-height:100%;font-family:'Inter', 'Segoe UI', system-ui, sans-serif;background:var(--bg);color:var(--text);}
-body::before{content:'';position:fixed;inset:0;background-image:linear-gradient(rgba(0,212,255,0.015) 1px,transparent 1px),linear-gradient(90deg,rgba(0,212,255,0.015) 1px,transparent 1px);background-size:52px 52px;pointer-events:none;z-index:0;}
-.page{position:relative;z-index:1;max-width:780px;margin:0 auto;padding:60px 24px 80px;}
-.back{display:inline-flex;align-items:center;gap:8px;color:var(--text-muted);text-decoration:none;font-size:0.8em;margin-bottom:40px;transition:color 0.2s;}
-.back:hover{color:var(--cyan);}
-.doc-logo{display:flex;align-items:center;gap:12px;margin-bottom:32px;}
-.doc-logo img{height:28px;width:auto;}
-h1{font-family:'Orbitron',monospace;font-size:1.6em;font-weight:900;letter-spacing:3px;color:var(--cyan);margin-bottom:8px;}
-.doc-date{font-size:0.75em;color:var(--text-muted);margin-bottom:40px;border-bottom:1px solid var(--border);padding-bottom:20px;}
-h2{font-family:'Orbitron',monospace;font-size:0.95em;color:var(--text);letter-spacing:2px;margin:32px 0 12px;padding-left:12px;border-left:2px solid var(--cyan);}
-p{font-size:0.82em;color:var(--text-muted);line-height:1.9;margin-bottom:14px;}
-ul{padding-left:20px;margin-bottom:14px;}
-ul li{font-size:0.82em;color:var(--text-muted);line-height:1.8;margin-bottom:4px;}
-ul li::marker{color:var(--cyan);}
-a{color:var(--cyan);text-decoration:none;}
-a:hover{text-decoration:underline;}
-.highlight{background:rgba(0,212,255,0.06);border:1px solid rgba(0,212,255,0.15);border-radius:10px;padding:16px 20px;margin:24px 0;}
-.highlight p{margin-bottom:0;}
-@media(max-width:600px){
-  .page{padding:28px 16px 50px;}
-  h1{font-size:1.2em;letter-spacing:2px;}
-  h2{font-size:0.85em;margin:22px 0 10px;}
-  .back{margin-bottom:24px;}
-  .doc-logo{margin-bottom:20px;}
-  .doc-date{margin-bottom:24px;}
-  .highlight{padding:12px 14px;}
-}
-.data-table{width:100%;border-collapse:collapse;margin:16px 0 24px;font-size:0.8em;}
-.data-table th{text-align:left;padding:10px 14px;background:var(--surface2);color:var(--cyan);font-family:'Orbitron',monospace;font-size:0.85em;letter-spacing:1px;border:1px solid var(--border);}
-.data-table td{padding:10px 14px;color:var(--text-muted);border:1px solid var(--border);vertical-align:top;line-height:1.6;}
-</style>
+<link rel="stylesheet" href="/assets/styles/public.css">
+<script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore-compat.js"></script>
 </head>
 <body>
-<div class="page">
-  <a href="/" class="back">← Retour à l'accueil</a>
+<div class="bg-orb bg-orb-1"></div>
+<div class="bg-orb bg-orb-2"></div>
 
-  <div class="doc-logo">
-    <img src="/assets/images/eva-logo.png" alt="EVA"><span style="color:rgba(0,212,255,0.2);font-size:1.2em;margin:0 4px;">×</span><img src="/assets/images/astral-logo.png" alt="Astral Technologie" style="height:22px;opacity:0.8;">
+<!-- BARRE DE NAVIGATION -->
+<nav class="pub-nav" id="mainNav">
+  <a href="/" class="pub-nav-brand">
+    <img src="/assets/images/eva-logo.png" alt="E.V.A" class="pub-nav-logo">
+    <span class="pub-nav-v1">V1 STABLE</span>
+  </a>
+  <div class="pub-nav-links">
+    <a href="/" class="pub-nav-link">Accueil</a>
+    <a href="/#features" class="pub-nav-link">Fonctionnalités</a>
+    <a href="/#providers" class="pub-nav-link">IA &amp; Studios</a>
+    <a href="/download" class="pub-nav-link">Téléchargement</a>
   </div>
-
-  <h1>POLITIQUE DE CONFIDENTIALITÉ</h1>
-  <div class="doc-date">Beta V3 — Dernière mise à jour : Mars 2026 · Astral Technologie</div>
-
-  <div class="highlight">
-    <p>Votre vie privée est une priorité. Cette politique explique quelles données nous collectons, pourquoi, et comment vous pouvez les gérer.</p>
+  <div class="pub-nav-user" id="navUser">
+    <a href="/login" target="_top" class="pub-btn-ghost">Connexion</a>
+    <a href="/login" target="_top" class="pub-btn-cta">Essayer</a>
   </div>
+</nav>
 
-  <h2>1. RESPONSABLE DU TRAITEMENT</h2>
-  <p>Astral Technologie est responsable du traitement des données collectées via la plateforme E.V.A. En utilisant le service, vous acceptez les pratiques décrites dans cette politique.</p>
+<main class="pub-main">
+  <div class="legal-wrap">
+    <div class="legal-card">
+      <a href="/" class="legal-back">← Retour à l'accueil</a>
 
-  <h2>2. DONNÉES COLLECTÉES</h2>
-  <table class="data-table">
-    <tr>
-      <th>Type de données</th>
-      <th>Exemples</th>
-      <th>Finalité</th>
-    </tr>
-    <tr>
-      <td>Données de compte</td>
-      <td>Nom, email, photo de profil</td>
-      <td>Identification et personnalisation</td>
-    </tr>
-    <tr>
-      <td>Données de préférences</td>
-      <td>Voix, fournisseur IA, paramètres</td>
-      <td>Personnalisation de l'expérience</td>
-    </tr>
-    <tr>
-      <td>Conversations</td>
-      <td>Messages échangés avec E.V.A</td>
-      <td>Historique et continuité du service</td>
-    </tr>
-    <tr>
-      <td>Données d'usage</td>
-      <td>Fréquence d'utilisation, fonctions utilisées</td>
-      <td>Amélioration du service</td>
-    </tr>
-  </table>
+      <div class="legal-head-brand">
+        <img src="/assets/images/eva-logo.png" alt="E.V.A" style="height:28px;width:auto;">
+        <span style="color:rgba(0,212,255,0.28);font-size:1.2em;">×</span>
+        <img src="/assets/images/astral-logo.png" alt="Astral Technologie" style="height:22px;opacity:0.85;">
+      </div>
 
-  <h2>3. BASE LÉGALE DU TRAITEMENT</h2>
-  <p>Nous traitons vos données sur les bases légales suivantes :</p>
-  <ul>
-    <li><strong>Consentement</strong> — pour les cookies et communications marketing</li>
-    <li><strong>Exécution du contrat</strong> — pour fournir le service E.V.A</li>
-    <li><strong>Intérêt légitime</strong> — pour améliorer et sécuriser le service</li>
-  </ul>
+      <h1 class="legal-h1">POLITIQUE DE CONFIDENTIALITÉ</h1>
+      <div class="legal-meta">
+        <span class="cookie-badge badge-essential">VERSION 1.0 STABLE</span>
+        <span>Dernière mise à jour : Décembre 2026 · Astral Technologie</span>
+      </div>
 
-  <h2>4. PARTAGE DES DONNÉES</h2>
-  <p>Nous ne vendons jamais vos données personnelles. Elles peuvent être partagées avec :</p>
-  <ul>
-    <li><strong>Firebase (Google)</strong> — authentification et base de données</li>
-    <li><strong>Fournisseurs IA</strong> (Puter, OpenAI, Anthropic) — traitement des conversations, selon votre choix</li>
-  </ul>
-  <p>Ces partenaires sont soumis à leurs propres politiques de confidentialité.</p>
+      <div class="legal-highlight">
+        La protection de votre vie privée est intégrée à l'architecture d'<strong>E.V.A V1</strong> : chaque compte utilisateur est strictement isolé dans Firebase, aucune donnée n'est revendue, et vous pouvez choisir d'exécuter l'IA entièrement en local sur votre PC Windows.
+      </div>
 
-  <h2>5. CONSERVATION DES DONNÉES</h2>
-  <p>Vos données sont conservées aussi longtemps que votre compte est actif. Vous pouvez demander la suppression de votre compte et de toutes les données associées à tout moment depuis les paramètres de l'application.</p>
+      <h2>1. RESPONSABLE DU TRAITEMENT</h2>
+      <p><strong>Astral Technologie</strong> est responsable du traitement des données collectées via les interfaces Web, PWA mobile et application PC Windows d'E.V.A.</p>
 
-  <h2>6. VOS DROITS</h2>
-  <p>Conformément au RGPD, vous disposez des droits suivants :</p>
-  <ul>
-    <li>Droit d'accès à vos données</li>
-    <li>Droit de rectification</li>
-    <li>Droit à l'effacement (droit à l'oubli)</li>
-    <li>Droit à la portabilité</li>
-    <li>Droit d'opposition au traitement</li>
-  </ul>
-  <p>Pour exercer ces droits, contactez-nous directement via l'application.</p>
+      <h2>2. DONNÉES COLLECTÉES ET FINALITÉS</h2>
+      <table class="data-table">
+        <tr>
+          <th>Catégorie</th>
+          <th>Contenu traité</th>
+          <th>Finalité exacte</th>
+        </tr>
+        <tr>
+          <td>Compte &amp; Profil</td>
+          <td>Nom affiché, adresse e-mail, photo, ville manuelle (optionnelle)</td>
+          <td>Authentification Firebase et personnalisation du compte</td>
+        </tr>
+        <tr>
+          <td>Préférences &amp; Quotas</td>
+          <td>Fournisseur IA, modèles média, voix TTS, préférences de notifications, compteurs 1m/1h/24h</td>
+          <td>Restauration fidèle de votre environnement sur PC, Web et Mobile</td>
+        </tr>
+        <tr>
+          <td>Mémoire Neuronale (« Cerveau »)</td>
+          <td>Nœuds et liens d'information mémorisés (<code>evaMemory</code> / <code>brain</code>)</td>
+          <td>Continuité personnalisée (consultable, exportable et effaçable dans Paramètres → Cerveau)</td>
+        </tr>
+        <tr>
+          <td>Conversations &amp; Organisation</td>
+          <td>Messages Chat/Vocal, Notes, Agenda et historique de sessions</td>
+          <td>Sauvegarde multi-appareils protégée par règles propriétaire Firestore</td>
+        </tr>
+        <tr>
+          <td>Google Workspace (Opt-in)</td>
+          <td>Jetons OAuth chiffrés côté serveur (<code>googlePrivate</code>) pour Agenda, Gmail, Drive</td>
+          <td>Consultation et actions demandées avec validation explicite avant tout envoi d'e-mail</td>
+        </tr>
+        <tr>
+          <td>Géolocalisation (Opt-in)</td>
+          <td>Ville saisie manuellement ou position navigateur/IP uniquement si activée</td>
+          <td>Météo locale et réponses contextualisées à votre position réelle</td>
+        </tr>
+      </table>
 
-  <h2>7. SÉCURITÉ</h2>
-  <p>Nous mettons en œuvre des mesures techniques et organisationnelles adaptées pour protéger vos données contre tout accès non autorisé, perte ou divulgation. L'accès à vos données est chiffré et limité aux seuls systèmes nécessaires au fonctionnement du service.</p>
+      <h2>3. BASE LÉGALE DU TRAITEMENT</h2>
+      <ul>
+        <li><strong>Exécution du service</strong> — gestion du compte, synchronisation des échanges, notes, agenda et quotas</li>
+        <li><strong>Consentement explicite</strong> — connexion Google Workspace OAuth, géolocalisation, notifications Push, caméra/micro en Mode Live et signalements de bugs</li>
+        <li><strong>Intérêt légitime</strong> — sécurité des accès Firestore, prévention des abus et diagnostic technique</li>
+      </ul>
 
-  <h2>8. MODIFICATIONS</h2>
-  <p>Cette politique peut être mise à jour. Vous serez informé de tout changement significatif via l'application. La date de dernière mise à jour est indiquée en haut de cette page.</p>
-</div>
+      <h2>4. PARTAGE &amp; SOUS-TRAITANTS</h2>
+      <p>Astral Technologie ne vend ni ne loue jamais vos données personnelles. Selon vos réglages actifs, les traitements techniques peuvent impliquer :</p>
+      <ul>
+        <li><strong>Google Firebase</strong> — authentification (Firebase Auth), base isolée par utilisateur (Firestore) et messagerie Push (FCM)</li>
+        <li><strong>Fournisseur IA choisi par vos soins</strong> — Google Gemini, Pollinations AI, Puter, OpenAI, Anthropic ou Hugging Face lorsque vous sélectionnez un moteur cloud</li>
+        <li><strong>Mode 100 % Local sur PC</strong> — avec E.V.A / Qwen GPU, LM Studio ou Ollama, Whisper et Kokoro 82M, vos requêtes restent sur votre machine</li>
+      </ul>
+
+      <h2>5. SÉCURITÉ &amp; ISOLATION</h2>
+      <p>Les règles de sécurité Firestore limitent strictement la lecture et l'écriture de vos collections (<code>conversations</code>, <code>notes</code>, <code>events</code>, <code>brain</code>, <code>stats</code>, <code>cloudworks</code>) à votre identifiant authentifié. Les jetons OAuth sensibles Google sont chiffrés et stockés dans une collection privée inaccessible directement au navigateur (<code>googlePrivate</code>).</p>
+
+      <h2>6. CONSERVATION &amp; VOS DROITS (RGPD)</h2>
+      <p>Conformément au RGPD, vous disposez des droits d'accès, de rectification, de portabilité (export JSON de votre Cerveau) et d'effacement. Vous pouvez modifier ou supprimer votre mémoire neuronale, révoquer vos appareils Push ou supprimer définitivement votre compte et l'ensemble de vos données depuis <strong>Paramètres</strong>.</p>
+
+      <h2>7. MISES À JOUR DE CETTE POLITIQUE</h2>
+      <p>Cette politique reflète l'état réel d'E.V.A Version 1.0 (Décembre 2026) et pourra être mise à jour lors des évolutions futures de la plateforme.</p>
+    </div>
+  </div>
+</main>
+
+<!-- FOOTER UNIFIÉ -->
+<footer class="pub-footer">
+  <div class="pub-footer-brand">
+    <img src="/assets/images/eva-logo.png" alt="EVA" style="height:26px;width:auto;">
+    <span style="color:rgba(0,212,255,0.28);font-size:1.1em;">×</span>
+    <img src="/assets/images/astral-logo.png" alt="Astral Technologie" style="height:30px;width:auto;opacity:0.9;">
+  </div>
+  <div class="pub-footer-copy">© 2026 Astral Technologie — E.V.A Version 1.0 (Stable)</div>
+  <div class="pub-footer-links">
+    <a href="/" class="pub-footer-link">Accueil</a>
+    <a href="/download" class="pub-footer-link">Téléchargement</a>
+    <a href="/conditions" class="pub-footer-link">Conditions</a>
+    <a href="/privacy" class="pub-footer-link active">Confidentialité</a>
+    <a href="/cookies" class="pub-footer-link">Cookies</a>
+  </div>
+</footer>
+
+<script src="/js/core/firebase-config.js"></script>
+<script src="/js/app/public-nav.js"></script>
 </body>
 </html>
-

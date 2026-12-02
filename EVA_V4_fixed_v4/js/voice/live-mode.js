@@ -711,7 +711,7 @@
       },
       {
         name: 'create_reminder',
-        description: 'Crée un rappel ou une alarme dans E.V.A.',
+        description: 'Crée un rappel daté dans E.V.A.',
         parameters: {
           type: 'OBJECT',
           properties: {
