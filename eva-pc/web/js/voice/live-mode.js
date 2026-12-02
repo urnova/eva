@@ -1101,20 +1101,21 @@
     if (!uTxt) uTxt = '[Audio Live]';
     if (!eTxt) return;
     var S = w.S || {};
+    var patch = {
+      type: 'voice',
+      isVoiceSession: true,
+      liveEngine: 'gemini-live',
+      liveBadge: 'Gemini Live'
+    };
     try {
-      // S'assurer qu'on reste dans notre conversation vocale dédiée
+      // S'assurer qu'on reste dans notre conversation vocale dédiée et écrire les métadonnées dès ref.set()
       if (_liveConvId && S.convId !== _liveConvId) S.convId = _liveConvId;
+      w._evaPendingVoiceMeta = patch;
       if (typeof w.saveConvMsg === 'function') {
         await w.saveConvMsg(uTxt, eTxt);
       }
       if (S.convId) {
         _liveConvId = S.convId;
-        var patch = {
-          type: 'voice',
-          isVoiceSession: true,
-          liveEngine: 'gemini-live',
-          liveBadge: 'Gemini Live'
-        };
         if (w.db && S.user) {
           await w.db.collection('users').doc(S.user.uid).collection('conversations').doc(S.convId)
             .set(patch, { merge: true }).catch(function() {});
@@ -1130,6 +1131,8 @@
       }
     } catch (e) {
       console.warn('[GeminiLive] Erreur sauvegarde session vocale:', e);
+    } finally {
+      w._evaPendingVoiceMeta = null;
     }
   }
 

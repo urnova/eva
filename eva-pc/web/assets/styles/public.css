@@ -437,7 +437,7 @@ body::before {
 /* ── GRILLE FOURNISSEURS IA (AVEC VRAIS LOGOS SVG) ── */
 .providers-grid {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(3, 1fr);
   gap: 16px;
 }
 .provider-card {
@@ -473,7 +473,7 @@ body::before {
 .studio-strip {
   margin-top: 22px;
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(2, 1fr);
   gap: 14px;
 }
 .studio-mini {
@@ -491,6 +491,7 @@ body::before {
 
 /* ── DOWNLOAD & CTA CARDS ── */
 .dl-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+.dl-single { max-width: 580px; margin: 0 auto; }
 .dl-card {
   background: var(--surface);
   border: 1px solid var(--border);

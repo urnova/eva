@@ -67,10 +67,10 @@
       <h2>2. DESCRIPTION DU SERVICE (VERSION 1.0)</h2>
       <p>E.V.A est un assistant virtuel personnel développé par <strong>Astral Technologie</strong>. La Version 1.0 comprend notamment :</p>
       <ul>
-        <li><strong>Chat Multi-Fournisseurs</strong> : Google Gemini (2.5 / 3.8 Flash), Pollinations AI, Puter AI, OpenAI (GPT-4.1 / GPT-4o / o4-mini), Anthropic Claude (5.5), ainsi que les moteurs locaux E.V.A / Qwen GPU, LM Studio et Ollama</li>
+        <li><strong>Chat Multi-Fournisseurs</strong> : Google Gemini (2.5 / 3.8 Flash), Pollinations AI, Puter AI, OpenAI (GPT-4.1 / GPT-4o / o4-mini), Anthropic Claude (5.5), les moteurs officiels <strong>E.V.A</strong> développés par Astral Technologie, ainsi que la sélection de modèles locaux Qwen / Llama / Phi, LM Studio et Ollama</li>
         <li><strong>Mode Live Voix &amp; Caméra</strong> : conversations temps réel mains libres (Gemini Live), reconnaissance vocale (Web Speech &amp; Whisper local PC) et réveil vocal « Hey Eva »</li>
         <li><strong>Synthèse vocale (TTS)</strong> : Edge Neural (gratuit), Pollinations Audio (gratuit), Gemini TTS, ElevenLabs, OpenAI Audio, Kokoro 82M locale et voix système (SAPI Windows)</li>
-        <li><strong>Studios Médias indépendants</strong> : génération d'Images (Flux, Hugging Face, AI Horde, Imagen, Puter), Audio/Musique (EVA Edge Audio, Music, Lyria, MusicGen) et Vidéo (Seedance 2.0, Wan 2.7, P-Video, Grok)</li>
+        <li><strong>Génération d'Images, Audio &amp; Vidéo</strong> : studios dédiés pour la génération d'images (Pollinations Flux/Turbo, Google Imagen, Hugging Face FLUX.1-schnell, AI Horde, Puter Images), audio/musique (EVA Edge Audio, Music, Lyria, MusicGen) et vidéo (Seedance 2.0, Wan 2.7, P-Video, Grok)</li>
         <li><strong>Mémoire Neuronale (« Cerveau »)</strong> : graphe de connaissances personnel synchronisé, éditable, exportable et réinitialisable à tout moment</li>
         <li><strong>Organisation &amp; Google Workspace</strong> : Notes synchronisées, Agenda interne + Google Agenda multi-comptes, lecteur/envoi Gmail HTML avec confirmation, et explorateur Google Drive</li>
         <li><strong>Connecteurs &amp; Documents</strong> : serveurs MCP (JSON-RPC), Codemod (GitHub, Notion, Slack), recherche web géolocalisée opt-in, graphiques interactifs et exports PDF, DOCX, XLSX, PPTX</li>
@@ -79,19 +79,9 @@
       </ul>
 
       <h2>3. COMPTE UTILISATEUR &amp; ISOLATION</h2>
-      <p>L'accès à E.V.A nécessite un compte Firebase personnel. Vos identifiants sont strictement confidentiels et chaque compte dispose d'un espace isolé dans Cloud Firestore (préférences, conversations, cerveau, quotas et connexions Workspace).</p>
+      <p>L'accès à E.V.A nécessite un compte Firebase personnel. Vos identifiants sont strictement confidentiels et chaque compte dispose d'un espace dédié dans Cloud Firestore (préférences, conversations, cerveau, quotas et connexions Workspace).</p>
 
-      <h2>4. CLÉS DÉVELOPPEUR ET RÔLES</h2>
-      <p>E.V.A V1 propose des clés d'accès délivrées par Astral Technologie permettant d'attribuer des rôles spécifiques :</p>
-      <ul>
-        <li><strong>Utilisateur</strong> — accès complet aux fonctionnalités standards V1</li>
-        <li><strong>Développeur — Équipe Astral</strong> — accès aux outils de diagnostic, rapports et administration</li>
-        <li><strong>Épouse du Créateur</strong> — accès dédié avec personnalisation avancée du comportement d'E.V.A</li>
-        <li><strong>Créateur — PDG Astral</strong> — accès complet d'administration et de supervision</li>
-      </ul>
-      <p>Ces clés sont personnelles et non cessibles. Astral Technologie se réserve le droit de révoquer toute clé en cas de partage non autorisé ou d'usage abusif.</p>
-
-      <h2>5. UTILISATION ACCEPTABLE</h2>
+      <h2>4. UTILISATION ACCEPTABLE</h2>
       <p>Vous vous engagez à ne pas utiliser E.V.A pour :</p>
       <ul>
         <li>Produire ou diffuser du contenu illégal, frauduleux, diffamatoire ou malveillant</li>
@@ -100,19 +90,19 @@
         <li>Exécuter via CloudWorks ou MCP des commandes portant atteinte à des systèmes tiers sans autorisation</li>
       </ul>
 
-      <h2>6. SERVICES TIERS &amp; FOURNISSEURS D'IA</h2>
-      <p>Lorsque vous sélectionnez un fournisseur cloud (Google Gemini, Pollinations, Puter, OpenAI, Anthropic, ElevenLabs, Google Workspace, Hugging Face), vos requêtes transitent sous votre responsabilité selon leurs conditions respectives. En mode 100 % local sur PC (Qwen GPU, Ollama, LM Studio, Whisper, Kokoro), aucun contenu conversationnel n'est envoyé à un fournisseur IA externe.</p>
+      <h2>5. SERVICES TIERS &amp; FOURNISSEURS D'IA</h2>
+      <p>Lorsque vous sélectionnez un fournisseur cloud (Google Gemini, Pollinations, Puter, OpenAI, Anthropic, ElevenLabs, Google Workspace, Hugging Face), vos requêtes transitent sous votre responsabilité selon leurs conditions respectives. En mode 100 % local sur PC (moteurs E.V.A Astral, Qwen, Ollama, LM Studio, Whisper, Kokoro), aucun contenu conversationnel n'est envoyé à un fournisseur IA externe.</p>
 
-      <h2>7. EXPORTS DE DOCUMENTS &amp; MÉDIAS</h2>
+      <h2>6. EXPORTS DE DOCUMENTS &amp; MÉDIAS</h2>
       <p>Les fichiers (PDF, DOCX, XLSX, PPTX) et médias (images, audio, vidéo) générés dans E.V.A sont fournis à titre d'outil d'assistance. Il vous appartient d'en vérifier l'exactitude avant toute diffusion ou usage professionnel.</p>
 
-      <h2>8. STATUT STABLE V1 &amp; LIMITATION DE RESPONSABILITÉ</h2>
+      <h2>7. STATUT STABLE V1 &amp; LIMITATION DE RESPONSABILITÉ</h2>
       <p>La Version 1.0 constitue la première version stable d'E.V.A. Malgré le soin apporté à sa fiabilité, certains bugs résiduels, ralentissements de modèles gratuits ou indisponibilités d'API tierces peuvent survenir. Astral Technologie ne saurait être tenu responsable des dommages indirects ou interruptions externes.</p>
 
-      <h2>9. PROPRIÉTÉ INTELLECTUELLE &amp; MODIFICATIONS</h2>
+      <h2>8. PROPRIÉTÉ INTELLECTUELLE &amp; MODIFICATIONS</h2>
       <p>La marque E.V.A, l'interface Astral Technologie et les composants logiciels associés restent la propriété d'Astral Technologie. Ces conditions peuvent être mises à jour pour accompagner les évolutions du service.</p>
 
-      <h2>10. SIGNALEMENT &amp; CONTACT</h2>
+      <h2>9. SIGNALEMENT &amp; CONTACT</h2>
       <p>Vous pouvez signaler tout problème technique directement depuis le bouton « Signaler un problème » de l'application ou en le demandant à E.V.A dans le chat.</p>
     </div>
   </div>

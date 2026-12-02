@@ -136,17 +136,21 @@ function renderConvs(filter) {
 
   var _svgPin  = '<svg viewBox="0 0 24 24" style="transform: rotate(45deg); stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;"><path d="M16 11V7a4 4 0 0 0-8 0v4l-2 4h12z"/><path d="M12 15v6"/></svg>';
 
+  var _svgMic = '<svg viewBox="0 0 24 24" style="width:13px;height:13px;stroke:#38bdf8;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/></svg>';
+  var _svgChat = '<svg viewBox="0 0 24 24" style="width:13px;height:13px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>';
+
   list.innerHTML = convs.map(function(c) {
     var act = c.id === S.convId;
     var pinIcon = c.isPinned ? '<div style="position:absolute;top:5px;right:5px;color:#f1c40f;width:16px;height:16px;">'+_svgPin+'</div>' : '';
     var pinBtnText = c.isPinned ? 'Désépingler' : 'Épingler';
-    var isGeminiLive = c.liveEngine === 'gemini-live' || c.liveBadge === 'Gemini Live';
+    var isVoice = !!(c.isVoiceSession || c.type === 'voice' || c.liveEngine === 'gemini-live' || c.liveBadge === 'Gemini Live');
+    var isGeminiLive = !!(c.liveEngine === 'gemini-live' || c.liveBadge === 'Gemini Live' || c.aiProvider === 'gemini-live');
     var liveBadgeHtml = isGeminiLive
       ? '<span style="display:inline-block;margin-left:6px;padding:1px 6px;border-radius:999px;font-size:0.68em;font-weight:700;background:rgba(56,189,248,0.16);color:#38bdf8;border:1px solid rgba(56,189,248,0.38);vertical-align:middle;">Gemini Live</span>'
       : '';
     return '<div class="conv-item'+(act?' active':'')+'" data-id="'+c.id+'" style="position:relative;">' +
       pinIcon +
-      '<div class="conv-icon"><svg viewBox="0 0 24 24" style="width:13px;height:13px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></div>' +
+      '<div class="conv-icon">'+(isVoice ? _svgMic : _svgChat)+'</div>' +
       '<div class="conv-body"><div class="conv-title">'+esc(c.title||'Conversation')+liveBadgeHtml+'</div><div class="conv-preview">'+esc(c.lastMessage||'')+'</div></div>' +
       '<div class="conv-menu-wrap">' +
         '<button class="conv-menu-btn" data-id="'+c.id+'" title="Options" aria-label="Options">'+_svgDots+'</button>' +
@@ -347,6 +351,8 @@ window.togglePinConv = togglePinConv;
 async function saveConvMsg(userMsg, evaMsg) {
   if (!S.user) { document.dispatchEvent(new CustomEvent('eva:appFullyLoaded')); return; }
   try {
+    var liveMeta = (window._evaPendingVoiceMeta && typeof window._evaPendingVoiceMeta === 'object')
+      ? Object.assign({}, window._evaPendingVoiceMeta) : null;
     var ref;
     if (!S.convId) {
       var title = userMsg.slice(0,52);
@@ -354,15 +360,26 @@ async function saveConvMsg(userMsg, evaMsg) {
       S.convId = ref.id;
       var expWrap = document.getElementById('hdrExportWrap');
       if (expWrap) expWrap.style.display = '';
-      var data = {title:title, lastMessage:evaMsg.slice(0,80), createdAt:window.timestamp(), updatedAt:window.timestamp(), aiProvider:getActiveProvider(), aiModel:getActiveModel()};
+      var data = Object.assign({
+        title: title,
+        lastMessage: evaMsg.slice(0,80),
+        createdAt: window.timestamp(),
+        updatedAt: window.timestamp(),
+        aiProvider: getActiveProvider(),
+        aiModel: getActiveModel()
+      }, liveMeta || {});
       await ref.set(data);
-      S.convs.unshift(Object.assign({id:ref.id},data));
+      var localRec = Object.assign({id:ref.id}, data);
+      _convsRecentMap[ref.id] = Object.assign({}, localRec);
+      S.convs.unshift(localRec);
       document.getElementById('convTitleHeader').textContent = title;
     } else {
       ref = db.collection('users').doc(S.user.uid).collection('conversations').doc(S.convId);
-      await ref.update({lastMessage:evaMsg.slice(0,80), updatedAt:window.timestamp()});
+      var upd = Object.assign({lastMessage:evaMsg.slice(0,80), updatedAt:window.timestamp()}, liveMeta || {});
+      await ref.update(upd);
       var c = S.convs.find(function(x){return x.id===S.convId;});
-      if (c) c.lastMessage = evaMsg.slice(0,80);
+      if (c) Object.assign(c, upd);
+      if (_convsRecentMap[S.convId]) Object.assign(_convsRecentMap[S.convId], upd);
     }
     var msgs = ref.collection('messages');
     var attMeta = (window.S && window.S.documents ? window.S.documents.map(function(d){ return { name: d.name, ext: d.ext, size: d.size }; }) : []);

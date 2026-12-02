@@ -58,7 +58,7 @@
       </div>
 
       <div class="legal-highlight">
-        La protection de votre vie privée est intégrée à l'architecture d'<strong>E.V.A V1</strong> : chaque compte utilisateur est strictement isolé dans Firebase, aucune donnée n'est revendue, et vous pouvez choisir d'exécuter l'IA entièrement en local sur votre PC Windows.
+        La protection de vos données est au cœur d'<strong>E.V.A V1</strong> : chaque compte est cloisonné entre utilisateurs dans Firebase, aucune donnée n'est revendue, et nous restons totalement transparents sur ce qui est stocké dans le cloud versus exécuté 100 % en local sur votre PC Windows.
       </div>
 
       <h2>1. RESPONSABLE DU TRAITEMENT</h2>
@@ -89,7 +89,7 @@
         <tr>
           <td>Conversations &amp; Organisation</td>
           <td>Messages Chat/Vocal, Notes, Agenda et historique de sessions</td>
-          <td>Sauvegarde multi-appareils protégée par règles propriétaire Firestore</td>
+          <td>Sauvegarde multi-appareils sur votre compte utilisateur</td>
         </tr>
         <tr>
           <td>Google Workspace (Opt-in)</td>
@@ -113,13 +113,14 @@
       <h2>4. PARTAGE &amp; SOUS-TRAITANTS</h2>
       <p>Astral Technologie ne vend ni ne loue jamais vos données personnelles. Selon vos réglages actifs, les traitements techniques peuvent impliquer :</p>
       <ul>
-        <li><strong>Google Firebase</strong> — authentification (Firebase Auth), base isolée par utilisateur (Firestore) et messagerie Push (FCM)</li>
+        <li><strong>Google Firebase</strong> — authentification (Firebase Auth), base de données (Firestore) et messagerie Push (FCM)</li>
         <li><strong>Fournisseur IA choisi par vos soins</strong> — Google Gemini, Pollinations AI, Puter, OpenAI, Anthropic ou Hugging Face lorsque vous sélectionnez un moteur cloud</li>
-        <li><strong>Mode 100 % Local sur PC</strong> — avec E.V.A / Qwen GPU, LM Studio ou Ollama, Whisper et Kokoro 82M, vos requêtes restent sur votre machine</li>
+        <li><strong>Mode 100 % Local sur PC</strong> — avec les moteurs <strong>E.V.A Officiel Astral</strong>, <strong>Qwen</strong>, LM Studio ou Ollama, ainsi que Whisper et Kokoro 82M, vos prompts restent sur votre machine</li>
       </ul>
 
-      <h2>5. SÉCURITÉ &amp; ISOLATION</h2>
-      <p>Les règles de sécurité Firestore limitent strictement la lecture et l'écriture de vos collections (<code>conversations</code>, <code>notes</code>, <code>events</code>, <code>brain</code>, <code>stats</code>, <code>cloudworks</code>) à votre identifiant authentifié. Les jetons OAuth sensibles Google sont chiffrés et stockés dans une collection privée inaccessible directement au navigateur (<code>googlePrivate</code>).</p>
+      <h2>5. SÉCURITÉ, TRANSPARENCE CLOUD &amp; ACCÈS ADMINISTRATEUR</h2>
+      <p>Les règles d'accès Cloud Firestore cloisonnent strictement les comptes côté application : aucun autre utilisateur ni service tiers externe ne peut lire ou modifier vos collections (<code>conversations</code>, <code>notes</code>, <code>events</code>, <code>brain</code>, <code>stats</code>, <code>cloudworks</code>). Les jetons OAuth sensibles Google sont chiffrés dans une collection privée backend (<code>googlePrivate</code>).</p>
+      <p><strong>Transparence totale :</strong> comme tout stockage cloud standard sans chiffrement de bout en bout (E2EE) côté client, vos échanges et mémoires enregistrés dans Firestore sont chiffrés en transit (HTTPS) et au repos sur les serveurs Google Firebase, mais restent techniquement lisibles depuis la console d'administration du projet par Astral Technologie (uniquement pour la maintenance, le débogage ou le support si vous signalez un incident). Ils ne sont jamais revendus ni exploités à des fins publicitaires.</p>
 
       <h2>6. CONSERVATION &amp; VOS DROITS (RGPD)</h2>
       <p>Conformément au RGPD, vous disposez des droits d'accès, de rectification, de portabilité (export JSON de votre Cerveau) et d'effacement. Vous pouvez modifier ou supprimer votre mémoire neuronale, révoquer vos appareils Push ou supprimer définitivement votre compte et l'ensemble de vos données depuis <strong>Paramètres</strong>.</p>

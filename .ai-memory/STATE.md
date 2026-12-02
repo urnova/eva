@@ -1,7 +1,16 @@
 ﻿# STATE — E.V.A Multiplateforme
 
-- **Phase actuelle** : **E.V.A V1 Stable / Desktop v5.6.58 publiée** (`eva-pc` **v5.6.58** compilée et publiée sur GitHub Releases `E.V.A-Setup-5.6.58.exe`, tag `v5.6.58`, et `EVA_V4_fixed_v4/` + `eva-pc/` poussés sur `origin/main`).
-- **Correctifs & Refonte E.V.A V1 (v5.6.58)** :
+- **Phase actuelle** : **E.V.A V1 Stable / Desktop v5.6.59 publiée** (`eva-pc` **v5.6.59** compilée et publiée sur GitHub Releases `E.V.A-Setup-5.6.59.exe`, tag `v5.6.59`, et `EVA_V4_fixed_v4/` + `eva-pc/` poussés sur `origin/main`).
+- **Correctifs v5.6.59** :
+  - **Badge `Gemini Live` & Icône Micro dans l'onglet Vocal (`conversations.js`, `live-mode.js`)** : écriture atomique de `{ type: 'voice', isVoiceSession: true, liveEngine: 'gemini-live', liveBadge: 'Gemini Live' }` directement dans `saveConvMsg()` via `_evaPendingVoiceMeta` (fin de la course avec `onSnapshot`), mise à jour de `_convsRecentMap`, et affichage d'une icône SVG microphone dédiée à côté des conversations vocales.
+  - **Vitrine & Téléchargement (`index.html`, `download.html`, `public.css`)** : retrait du bloc navigateur/Web de la page Téléchargement et de `#download` (réservés uniquement à l'installeur Windows téléchargeable), distinction claire entre **E.V.A (Moteurs Astral)** et **Qwen & Local Privé**, et ajout explicite de la carte **Génération d'Images** dans la grille 2×2 des studios médias.
+  - **Conditions & Confidentialité (`conditions.html`, `privacy.html`, `cookies.html`)** : retrait complet des clés développeur et rôles privés dans les Conditions d'utilisation ; précision transparente dans `privacy.html` que Cloud Firestore cloisonne les comptes entre utilisateurs mais n'est pas chiffré de bout en bout (`E2EE`) vis-à-vis de l'administration infrastructure (vs mode 100 % local PC hors-cloud).
+- **Vérifications exécutées (v5.6.59)** :
+  - `node --check` sur les fichiers JS modifiés (`conversations.js`, `live-mode.js` Web + PC) : OK ;
+  - `npx tsc --noEmit` (`eva-pc/`) : exit `0` ;
+  - Suite VM comportementale (`verify_fixes.cjs`) : `10/10` passés ;
+  - `node deploy.js` (`eva-pc` v5.6.59) : compilé + `E.V.A-Setup-5.6.59.exe` publié sur GitHub Releases (`tag=v5.6.59`).
+- **Correctifs & Refonte E.V.A V1 (v5.6.58)** (`f9a332c`, `E.V.A-Setup-5.6.58.exe`) :
   - **Passage officiel en Version 1.0 Stable (`chat.html`, `chat.css`, `login.html`, `app-login.html`, `app-signup.html`, `app-reset.html`, `onboarding.html`, `tutorial.js`)** : remplacement des mentions et badges `Beta V4` / `BÊTA V4` / `Beta V3` par `V1 STABLE` / `Version 1.0 Stable`, avec transparence honnête indiquant que quelques bugs mineurs ou aléas d'API tierces peuvent subsister et être signalés dans l'app.
   - **Refonte complète de la Vitrine & Page de Téléchargement (`index.html`, `download.html`, `assets/styles/public.css`, `js/app/public-nav.js`)** : barre de navigation supérieure et footer unifiés, vrais logos SVG vectoriels pour tous les fournisseurs IA & Studios média (Gemini, Pollinations, Puter, OpenAI, Claude, E.V.A/Qwen Local, LM Studio, Ollama — zéro emoji), icône SVG Windows sur la page de téléchargement avec récupération dynamique de la dernière release GitHub + guide SmartScreen, aperçu chat fidèle à la V1 (`Chat`, `Notes`, `Agenda`, `Mails`, `Drive`, `Cloud Works [EXP]`) et section Studios Image/Audio/Vidéo/Voix.
   - **Refonte des pages légales (`conditions.html`, `privacy.html`, `cookies.html`)** : même barre/footer unifiés, icône `/assets/images/eva-icon.png` (fin des 404 `icon-192.png`), contenu aligné sur la Version 1.0 (zéro traceur pub, isolation stricte Firebase Firestore par compte, OAuth chiffré, mode 100 % local GPU PC, quotas personnalisables, géolocalisation opt-in, sans aucune mention d'alarmes supprimées).
