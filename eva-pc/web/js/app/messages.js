@@ -682,10 +682,18 @@ async function handleSend(customText) {
 
   var userCtx = '';
   if (S.profile) {
-    var nick = S.profile.nickname || S.profile.displayName;
+    var _astralInfo = (window.EVAAstral && typeof window.EVAAstral.getAstralIdentitySummary === 'function')
+      ? window.EVAAstral.getAstralIdentitySummary(S.profile)
+      : null;
+    var nick = (_astralInfo && _astralInfo.isCertifiedPseudoLocked && _astralInfo.certifiedDisplayName)
+      ? _astralInfo.certifiedDisplayName
+      : (S.profile.nickname || S.profile.displayName);
     if (nick) userCtx += '\nL\'utilisateur s\'appelle ' + nick + '.';
     if (S.profile.bio) userCtx += ' Contexte personnel : ' + S.profile.bio;
-    if (S.keyPersonality) {
+    if (window.EVAAstral && typeof window.EVAAstral.buildAstralPromptContext === 'function') {
+      var astralCtxBlock = window.EVAAstral.buildAstralPromptContext(S.profile, S.keyPersonality);
+      if (astralCtxBlock) userCtx += '\n' + astralCtxBlock;
+    } else if (S.keyPersonality) {
       userCtx += '\n' + S.keyPersonality;
     }
   }

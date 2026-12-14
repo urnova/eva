@@ -3,6 +3,8 @@
   "cleanUrls": true,
   "rewrites": [
     { "source": "/js/core/firebase-config.js", "destination": "/api/config" },
+    { "source": "/auth/astral-callback", "destination": "/auth/astral-callback.html" },
+    { "source": "/auth/astral-callback/", "destination": "/auth/astral-callback.html" },
     { "source": "/chat/(.*)", "destination": "/chat" },
     { "source": "/login/(.*)", "destination": "/login" },
     { "source": "/onboarding/(.*)", "destination": "/onboarding" }

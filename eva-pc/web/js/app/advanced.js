@@ -227,6 +227,8 @@ function _isCreator() {
   /* Exclure épouse en premier : "Épouse du Créateur" contient "créateur" */
   var wifeTerms = ['creator_wife','wife','femme','epouse','épouse'];
   if (wifeTerms.some(function(t){ return r === t || lbl.indexOf(t) !== -1; })) return false;
+  var emp = S.profile && S.profile.astralEmployee;
+  if (emp && emp.certified && Number(emp.gradeLevel || 0) >= 90) return true;
   var creatorTerms = ['creator', 'createur', 'créateur'];
   return creatorTerms.some(function(t){ return r === t || lbl.indexOf(t) !== -1; });
 }
@@ -234,6 +236,8 @@ function _isCreator() {
 function _isVisionAssistUser() {
   var r = ((S.profile && S.profile.role) || '').toLowerCase().trim();
   var lbl = ((S.profile && S.profile.devKeyLabel) || '').toLowerCase();
+  var emp = S.profile && S.profile.astralEmployee;
+  if (emp && emp.certified && Number(emp.gradeLevel || 0) >= 4) return true;
   var creatorTerms = ['creator', 'createur', 'créateur'];
   var devTerms = ['developer', 'développeur', 'developpeur'];
   var wifeTerms = ['creator_wife', 'wife', 'femme', 'epouse', 'épouse'];

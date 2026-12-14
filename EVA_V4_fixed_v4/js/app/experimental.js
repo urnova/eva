@@ -62,12 +62,21 @@
     if (!c) return;
     var enabled = isExperimentalEnabled();
 
+    var _expAstralSum = (window.EVAAstral && typeof window.EVAAstral.getAstralIdentitySummary === 'function')
+      ? window.EVAAstral.getAstralIdentitySummary(window.S && window.S.profile)
+      : { hasCertifiedEmployee: false };
+
     c.innerHTML =
       '<div class="settings-section">' +
       '<div class="settings-section-title">Fonctions Expérimentales</div>' +
       '<div style="font-size:0.82em;color:var(--text-muted);margin-bottom:20px;line-height:1.7;">' +
       'Ces fonctionnalités sont en cours de développement actif. Elles peuvent être instables ou changer sans préavis.' +
       '</div>' +
+      (_expAstralSum.hasCertifiedEmployee
+        ? '<div style="padding:10px 14px;margin-bottom:14px;border-radius:12px;background:rgba(16,185,129,0.09);border:1px solid rgba(16,185,129,0.35);color:#34d399;font-size:0.78em;">' +
+          '🛡️ <strong>Accréditation Employé Astral R-TOTP active</strong> (' + (_expAstralSum.employeeId || '') + ') — Accès bêtas &amp; manœuvres expérimentales validé.' +
+          '</div>'
+        : '') +
 
       /* Main experimental toggle */
       '<div class="exp-toggle-card' + (enabled ? ' exp-active' : '') + '" id="expMainCard">' +

@@ -510,20 +510,42 @@ function resolveRoleLabel(p) {
   var devLabel = p.devKeyLabel || null;
   var devColor = p.devKeyColor || null;
   var devEmoji = p.devKeyEmoji || null;
+  var astralSum = (typeof window !== 'undefined' && window.EVAAstral && typeof window.EVAAstral.getAstralIdentitySummary === 'function')
+    ? window.EVAAstral.getAstralIdentitySummary(p)
+    : null;
+  var empSuffix = (astralSum && astralSum.hasCertifiedEmployee)
+    ? (' · 🛡️ ' + (astralSum.employeeId || astralSum.roleTitle || 'Astral'))
+    : '';
 
   /* Cas 1 : clé dev avec label + couleur (cas nominal après activateDevKeyDirect) */
   if (devLabel && devColor) {
-    return { text: (devEmoji ? devEmoji + ' ' : '') + devLabel, color: devColor, emoji: devEmoji };
+    return { text: (devEmoji ? devEmoji + ' ' : '') + devLabel + empSuffix, color: devColor, emoji: devEmoji };
   }
 
   /* Cas 2 : clé dev avec label + emoji (sans couleur) */
   if (devLabel && devEmoji) {
-    return { text: devEmoji + ' ' + devLabel, color: null, emoji: devEmoji };
+    return { text: devEmoji + ' ' + devLabel + empSuffix, color: null, emoji: devEmoji };
   }
 
   /* Cas 3 : clé dev avec label seulement (pas de couleur ni emoji) */
   if (devLabel) {
-    return { text: devLabel, color: null, emoji: null };
+    return { text: devLabel + empSuffix, color: null, emoji: null };
+  }
+
+  /* Cas 3b : Employé Astral certifié sans clé dev */
+  if (astralSum && astralSum.hasCertifiedEmployee) {
+    return {
+      text: '🛡️ ' + (astralSum.roleTitle || 'Employé Astral') + (astralSum.grade ? ' · ' + astralSum.grade : ''),
+      color: '#34d399',
+      emoji: '🛡️'
+    };
+  }
+  if (astralSum && astralSum.hasAstralConnect && astralSum.isEmployee) {
+    return {
+      text: '⚡ ' + (astralSum.roleTitle || 'Employé Astral Hub'),
+      color: '#00d4ff',
+      emoji: '⚡'
+    };
   }
 
   /* Cas 4 : rôle clé courte standard */
@@ -562,7 +584,12 @@ window.resolveRoleLabel = resolveRoleLabel;
 
 function renderUserUI(p) {
   if (!p) return;
-  var name = p.displayName || p.email || 'Utilisateur';
+  var astralSum = (typeof window !== 'undefined' && window.EVAAstral && typeof window.EVAAstral.getAstralIdentitySummary === 'function')
+    ? window.EVAAstral.getAstralIdentitySummary(p)
+    : null;
+  var name = (astralSum && astralSum.isCertifiedPseudoLocked && astralSum.certifiedDisplayName)
+    ? astralSum.certifiedDisplayName
+    : (p.displayName || p.email || 'Utilisateur');
   var el = document.getElementById('userNameText');
   if (el) el.textContent = name;
 

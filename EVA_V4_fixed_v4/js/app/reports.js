@@ -20,18 +20,23 @@ function isAdminRole() {
   if (adminTerms.some(function(t) { return role === t || role.indexOf(t) !== -1; })) return true;
   var wifeTerms = ['femme', 'epouse', 'épouse', 'wife'];
   if (wifeTerms.some(function(t) { return label.indexOf(t) !== -1; })) return false;
-  return adminTerms.some(function(t) { return label.indexOf(t) !== -1; });
+  if (adminTerms.some(function(t) { return label.indexOf(t) !== -1; })) return true;
+  var emp = S.profile && S.profile.astralEmployee;
+  return !!(emp && emp.certified && Number(emp.gradeLevel || 0) >= 4);
 }
 
 /* ── Afficher section gold selon le rôle ──── */
 function setupReportsAccess() {
   var role = ((S.profile && S.profile.role) || 'user').toLowerCase().trim();
   var lbl  = ((S.profile && S.profile.devKeyLabel) || '').toLowerCase();
+  var emp  = S.profile && S.profile.astralEmployee;
+  var empCertified = !!(emp && emp.certified);
+  var empLevel = empCertified ? Number(emp.gradeLevel || 0) : 0;
   /* Vérifier épouse EN PREMIER : sinon "Épouse du Créateur" contient "créateur"
      et serait incorrectement détectée comme Créateur */
   var isCreatorWife = ['creator_wife','wife','femme','epouse','épouse'].some(function(t){ return role === t || lbl.indexOf(t) !== -1; });
-  var isCreator     = !isCreatorWife && ['creator','createur','créateur'].some(function(t){ return role === t || lbl.indexOf(t) !== -1; });
-  var isDeveloper   = !isCreatorWife && !isCreator && ['developer','développeur','developpeur'].some(function(t){ return role === t || role.indexOf(t) !== -1 || lbl.indexOf(t) !== -1; });
+  var isCreator     = !isCreatorWife && (['creator','createur','créateur'].some(function(t){ return role === t || lbl.indexOf(t) !== -1; }) || empLevel >= 90);
+  var isDeveloper   = !isCreatorWife && !isCreator && (['developer','développeur','developpeur'].some(function(t){ return role === t || role.indexOf(t) !== -1 || lbl.indexOf(t) !== -1; }) || empLevel >= 4);
 
   var sec = document.getElementById('navGoldSection');
   var navR  = document.getElementById('navReports');

@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>E.V.A — Connexion Astral Connect</title>
+<link rel="icon" type="image/png" href="/assets/images/eva-icon.png">
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore-compat.js"></script>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{
+    min-height:100vh;display:flex;align-items:center;justify-content:center;
+    background:#02050d;color:#e6edf7;font-family:'Inter','Segoe UI',system-ui,sans-serif;
+    padding:20px;
+  }
+  .cb-card{
+    width:100%;max-width:440px;padding:34px 28px;border-radius:20px;
+    background:rgba(13,18,30,0.92);border:1px solid rgba(0,212,255,0.22);
+    box-shadow:0 24px 64px rgba(0,0,0,0.65),0 0 32px rgba(0,212,255,0.08);
+    text-align:center;
+  }
+  .cb-badge{
+    display:inline-flex;align-items:center;gap:8px;padding:5px 12px;border-radius:999px;
+    background:rgba(0,212,255,0.1);border:1px solid rgba(0,212,255,0.28);
+    color:#00d4ff;font-size:0.75em;font-weight:600;margin-bottom:18px;
+  }
+  .cb-title{
+    font-family:'Orbitron',monospace;font-size:1.05em;letter-spacing:1.6px;margin-bottom:10px;
+  }
+  .cb-sub{
+    font-size:0.84em;color:#9aa8c7;line-height:1.55;margin-bottom:20px;
+  }
+  .cb-spinner{
+    width:38px;height:38px;margin:0 auto 18px;border-radius:50%;
+    border:3px solid rgba(0,212,255,0.18);border-top-color:#00d4ff;
+    animation:spin 0.85s linear infinite;
+  }
+  @keyframes spin{to{transform:rotate(360deg);}}
+  .cb-actions{display:none;flex-direction:column;gap:10px;margin-top:16px;}
+  .cb-btn{
+    display:inline-flex;align-items:center;justify-content:center;gap:8px;
+    padding:12px 16px;border-radius:12px;text-decoration:none;font-weight:600;
+    font-size:0.85em;cursor:pointer;border:none;
+  }
+  .cb-btn-primary{background:linear-gradient(135deg,#00d4ff,#0099cc);color:#000;}
+  .cb-btn-secondary{background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.12);color:#e6edf7;}
+  .cb-error{
+    color:#ff6b81;background:rgba(255,77,109,0.1);border:1px solid rgba(255,77,109,0.3);
+    border-radius:12px;padding:12px;font-size:0.82em;margin-top:12px;display:none;
+  }
+</style>
+</head>
+<body>
+  <div class="cb-card">
+    <div class="cb-badge">ASTRAL CONNECT · SSO</div>
+    <div class="cb-spinner" id="cbSpinner"></div>
+    <h1 class="cb-title" id="cbTitle">AUTHENTIFICATION EN COURS</h1>
+    <p class="cb-sub" id="cbSub">Vérification sécurisée de votre session auprès d'Astral Technologie…</p>
+    <div class="cb-error" id="cbError"></div>
+    <div class="cb-actions" id="cbActions"></div>
+  </div>
+
+<script src="/js/core/firebase-config.js"></script>
+<script>
+(function() {
+  var params = new URLSearchParams(window.location.search);
+  var astralToken = params.get('astral_token') || params.get('token') || '';
+  var mode = params.get('mode') || 'login';
+  var isDesktop = params.get('desktop') === '1' || params.get('redirect') === 'eva-desktop';
+  var errParam = params.get('error') || '';
+
+  var spinnerEl = document.getElementById('cbSpinner');
+  var titleEl = document.getElementById('cbTitle');
+  var subEl = document.getElementById('cbSub');
+  var errEl = document.getElementById('cbError');
+  var actionsEl = document.getElementById('cbActions');
+
+  function showFailure(msg) {
+    if (spinnerEl) spinnerEl.style.display = 'none';
+    if (titleEl) titleEl.textContent = 'CONNEXION INTERROMPUE';
+    if (subEl) subEl.textContent = 'Impossible de finaliser l\'authentification Astral Connect.';
+    if (errEl) {
+      errEl.textContent = msg;
+      errEl.style.display = 'block';
+    }
+    if (actionsEl) {
+      actionsEl.style.display = 'flex';
+      actionsEl.innerHTML =
+        '<a class="cb-btn cb-btn-primary" href="/login">Retour à la connexion</a>' +
+        '<a class="cb-btn cb-btn-secondary" href="/">Accueil E.V.A</a>';
+    }
+  }
+
+  function waitCurrentUser(timeoutMs) {
+    return new Promise(function(resolve) {
+      if (auth.currentUser) return resolve(auth.currentUser);
+      var settled = false;
+      var timer = setTimeout(function() {
+        if (!settled) { settled = true; resolve(auth.currentUser || null); }
+      }, timeoutMs || 1800);
+      var unsub = auth.onAuthStateChanged(function(u) {
+        if (!settled) {
+          settled = true;
+          clearTimeout(timer);
+          if (typeof unsub === 'function') unsub();
+          resolve(u || null);
+        }
+      });
+    });
+  }
+
+  async function run() {
+    if (errParam) {
+      return showFailure('Astral Connect a renvoyé une erreur : ' + errParam);
+    }
+    if (!astralToken) {
+      return showFailure('Jeton Astral Connect absent de l\'URL de retour.');
+    }
+
+    try {
+      var headers = { 'Content-Type': 'application/json' };
+      var action = 'sso-login';
+
+      if (mode === 'link') {
+        var existingUser = await waitCurrentUser(2000);
+        if (existingUser) {
+          var idTok = await existingUser.getIdToken();
+          headers['Authorization'] = 'Bearer ' + idTok;
+          action = 'sso-link';
+        }
+      }
+
+      var resp = await fetch('/api/astral/auth', {
+        method: 'POST',
+        headers: headers,
+        body: JSON.stringify({ action: action, token: astralToken })
+      });
+      var data = await resp.json().catch(function() { return {}; });
+
+      if (!resp.ok || !data.ok) {
+        return showFailure(data.message || ('Échec serveur HTTP ' + resp.status));
+      }
+
+      if (action === 'sso-link') {
+        if (spinnerEl) spinnerEl.style.display = 'none';
+        if (titleEl) titleEl.textContent = 'COMPTE ASTRAL LIÉ ✓';
+        if (subEl) subEl.textContent = 'Votre identité Astral Hub est maintenant synchronisée avec E.V.A.';
+        setTimeout(function() {
+          window.location.href = '/chat/settings/dev';
+        }, 700);
+        return;
+      }
+
+      await auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL);
+      var cred = await auth.signInWithCustomToken(data.customToken);
+      var refreshToken = (cred && cred.user && cred.user.refreshToken) || '';
+
+      if (isDesktop && refreshToken) {
+        if (spinnerEl) spinnerEl.style.display = 'none';
+        if (titleEl) titleEl.textContent = 'CONNECTÉ À ASTRAL ✓';
+        if (subEl) subEl.textContent = 'Retour automatique vers E.V.A Desktop…';
+        var deepLink = 'eva-desktop://auth?refreshToken=' + encodeURIComponent(refreshToken);
+        if (actionsEl) {
+          actionsEl.style.display = 'flex';
+          actionsEl.innerHTML =
+            '<a class="cb-btn cb-btn-primary" href="' + deepLink + '">Ouvrir E.V.A Desktop</a>' +
+            '<a class="cb-btn cb-btn-secondary" href="/chat">Continuer sur le Web</a>';
+        }
+        setTimeout(function() { window.location.href = deepLink; }, 500);
+        return;
+      }
+
+      if (spinnerEl) spinnerEl.style.display = 'none';
+      if (titleEl) titleEl.textContent = 'BIENVENUE SUR E.V.A ✓';
+      if (subEl) subEl.textContent = 'Redirection en cours…';
+      window.location.href = data.onboardingCompleted === false ? '/onboarding' : '/chat';
+    } catch (err) {
+      showFailure((err && err.message) || 'Erreur inattendue lors de la connexion.');
+    }
+  }
+
+  run();
+})();
+</script>
+</body>
+</html>

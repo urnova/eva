@@ -742,11 +742,14 @@
     var locCached = (w.EVALocation && typeof w.EVALocation.getCached === 'function') ? w.EVALocation.getCached() : null;
     var geoOn = !!(w.EVALocation && typeof w.EVALocation.isEnabled === 'function' && w.EVALocation.isEnabled());
 
+    var _liveAstralBlock = (w.EVAAstral && typeof w.EVAAstral.buildAstralPromptContext === 'function')
+      ? w.EVAAstral.buildAstralPromptContext(p, S.keyPersonality)
+      : (S.keyPersonality ? String(S.keyPersonality).slice(0, 200) : '');
     var parts = [
       'Tu es E.V.A (Evolutionary Virtual Assistant), créée par Enzo (Astral Technologie). Tu es EVA, jamais Gemini ou une autre IA.',
       nick ? ('Tu échanges à l\'oral en direct avec ' + nick + '.') : 'Tu échanges à l\'oral en direct avec ton utilisateur.',
       p.bio ? ('Contexte profil : ' + String(p.bio).slice(0, 250)) : '',
-      S.keyPersonality ? String(S.keyPersonality).slice(0, 200) : '',
+      _liveAstralBlock,
       'Horloge locale utilisateur au démarrage : ' + clk.frDate + ', ' + clk.hhmm + ' (date ISO : ' + clk.isoDate + ', fuseau : ' + clk.timeZone + ' ' + clk.offsetStr + ').',
       geoOn
         ? (locCached && locCached.city
