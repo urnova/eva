@@ -806,7 +806,7 @@ async function handleSend(customText) {
       try {
         _cachedLoc = await Promise.race([
           window.EVALocation.resolve(false),
-          new Promise(function(res) { setTimeout(function() { res(_cachedLoc); }, 2500); })
+          new Promise(function(res) { setTimeout(function() { res(_cachedLoc); }, 1500); })
         ]);
       } catch(_) {}
     }

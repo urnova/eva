@@ -1,7 +1,15 @@
 ﻿# STATE — E.V.A Multiplateforme
 
-- **Phase actuelle** : **E.V.A V1 Stable / Desktop v5.6.59 publiée** (`eva-pc` **v5.6.59** compilée et publiée sur GitHub Releases `E.V.A-Setup-5.6.59.exe`, tag `v5.6.59`, et `EVA_V4_fixed_v4/` + `eva-pc/` poussés sur `origin/main`).
-- **Correctifs v5.6.59** :
+- **Phase actuelle** : **E.V.A V1 Stable / Desktop v5.6.60 publiée** (`eva-pc` **v5.6.60** compilée et publiée sur GitHub Releases `E.V.A-Setup-5.6.60.exe`, tag `v5.6.60`, et `EVA_V4_fixed_v4/` + `eva-pc/` poussés sur `origin/main`).
+- **Correctifs v5.6.60 (Fiabilité Micro Live & Réactivité réseau faible)** :
+  - **Mode Live micro (`live-mode.js`, `eva-pc/electron/main.ts`)** : libération préalable du wake-word (`EVAWakeWord.stop()`) et `EVASTT.stop()` avant `getUserMedia` + réactivation à la fermeture, repli progressif des contraintes audio (`channelCount: 1` strict → `echoCancellation/noiseSuppression` → `{ audio: true }` → itération par `deviceId`), `_audioCtx.resume()` explicite pour éviter les flux PCM muets, sélecteur `#evaLiveMicSelect`, diagnostic d'erreur explicite (permission refusée / aucun micro / micro occupé) et ajout de `camera`, `geolocation`, `notifications` dans `setPermissionCheckHandler` Electron.
+  - **Réactivité réseau faible (`web-search.js`, `messages.js`, `chat-handler.js`, `providers.js`)** : parallélisation DuckDuckGo + Wikipedia FR dans `fetchDDG()` (`3,2s` max au lieu d'une cascade séquentielle jusqu'à `14s`), course IP parallèle (`1,8s` max), plafond géoloc `handleSend` abaissé à `1,5s`, délai anti-burst restreint aux endpoints anonymes partagés (`pollinations`/`puter` sans freiner les API clés directes), et bascule plus rapide (`22s`) sur repli Pollinations.
+- **Vérifications exécutées (v5.6.60)** :
+  - `node --check` sur les `10` fichiers JS modifiés (`EVA_V4_fixed_v4/` + `eva-pc/web/`) : OK ;
+  - `npx tsc --noEmit` (`eva-pc/`) : exit `0` ;
+  - Suite VM comportementale (`verify_fixes.cjs`) : `11/11` passés ;
+  - `node deploy.js` (`eva-pc` v5.6.60) : compilé + `E.V.A-Setup-5.6.60.exe` publié sur GitHub Releases (`tag=v5.6.60`).
+- **Correctifs v5.6.59** (`9f627f1`, `E.V.A-Setup-5.6.59.exe`) :
   - **Badge `Gemini Live` & Icône Micro dans l'onglet Vocal (`conversations.js`, `live-mode.js`)** : écriture atomique de `{ type: 'voice', isVoiceSession: true, liveEngine: 'gemini-live', liveBadge: 'Gemini Live' }` directement dans `saveConvMsg()` via `_evaPendingVoiceMeta` (fin de la course avec `onSnapshot`), mise à jour de `_convsRecentMap`, et affichage d'une icône SVG microphone dédiée à côté des conversations vocales.
   - **Vitrine & Téléchargement (`index.html`, `download.html`, `public.css`)** : retrait du bloc navigateur/Web de la page Téléchargement et de `#download` (réservés uniquement à l'installeur Windows téléchargeable), distinction claire entre **E.V.A (Moteurs Astral)** et **Qwen & Local Privé**, et ajout explicite de la carte **Génération d'Images** dans la grille 2×2 des studios médias.
   - **Conditions & Confidentialité (`conditions.html`, `privacy.html`, `cookies.html`)** : retrait complet des clés développeur et rôles privés dans les Conditions d'utilisation ; précision transparente dans `privacy.html` que Cloud Firestore cloisonne les comptes entre utilisateurs mais n'est pas chiffré de bout en bout (`E2EE`) vis-à-vis de l'administration infrastructure (vs mode 100 % local PC hors-cloud).

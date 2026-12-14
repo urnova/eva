@@ -16,6 +16,10 @@
   var _audioCtx = null;
   var _analyser = null;
   var _micStream = null;
+  var _micDeviceId = '';
+  var _audioDevices = [];
+  var _micError = '';
+  var _pausedWakeWord = false;
   var _rafId = null;
 
   /* ── Gemini Live WebSocket (audio bidirectionnel + caméra + outils) ── */
@@ -94,6 +98,8 @@
     '.eva-live-cam-bar{display:none;align-items:center;gap:6px;padding:4px 8px;border-radius:999px;background:rgba(18,19,25,0.92);border:1px solid rgba(0,212,255,0.28);max-width:min(100%,460px);}',
     '.eva-live-cam-bar.visible{display:inline-flex;}',
     '.eva-live-cam-select{background:#12131a;color:#e5e7eb;border:1px solid rgba(255,255,255,0.12);border-radius:999px;padding:4px 10px;font-size:0.75em;max-width:240px;outline:none;cursor:pointer;}',
+    '.eva-live-mic-bar{display:none;align-items:center;gap:6px;padding:4px 8px;border-radius:999px;background:rgba(18,19,25,0.92);border:1px solid rgba(56,189,248,0.28);max-width:min(100%,460px);}',
+    '.eva-live-mic-bar.visible{display:inline-flex;}',
     '.eva-live-bottom{position:relative;z-index:2;width:min(100%,600px);display:flex;flex-direction:column;gap:10px;align-items:center;flex-shrink:0;}',
     '.eva-live-quickform{width:min(100%,520px);display:flex;align-items:center;gap:8px;background:rgba(20,21,28,0.92);border:1px solid rgba(255,255,255,0.1);border-radius:999px;padding:5px 6px 5px 16px;box-shadow:0 8px 24px rgba(0,0,0,0.4);}',
     '.eva-live-quickform:focus-within{border-color:rgba(0,212,255,0.45);}',
@@ -146,6 +152,10 @@
         '</div>' +
       '</div>' +
       '<div class="eva-live-bottom">' +
+        '<div class="eva-live-mic-bar" id="evaLiveMicBar">' +
+          '<span style="font-size:0.72em;color:#38bdf8;font-weight:600;padding-left:4px;">Micro :</span>' +
+          '<select id="evaLiveMicSelect" class="eva-live-cam-select" aria-label="Sélectionner un microphone"></select>' +
+        '</div>' +
         '<div class="eva-live-cam-bar" id="evaLiveCamBar">' +
           '<span style="font-size:0.72em;color:#67e8f9;font-weight:600;padding-left:4px;">Caméra :</span>' +
           '<select id="evaLiveCamSelect" class="eva-live-cam-select" aria-label="Sélectionner une caméra"></select>' +
@@ -182,6 +192,30 @@
     ov.querySelector('#evaLiveCamFlipBtn').onclick = function() {
       _cycleOrFlipCamera();
     };
+
+    var micSel = ov.querySelector('#evaLiveMicSelect');
+    if (micSel) {
+      micSel.onchange = async function() {
+        var val = String(this.value || '');
+        _micDeviceId = val;
+        _stopMicAnalyser();
+        var micOk = await _initMicAnalyser(val);
+        _startAudioVisualizer();
+        var mb = document.getElementById('evaLiveMuteBtn');
+        if (micOk) {
+          _muteMic = false;
+          if (mb) { mb.classList.remove('muted'); mb.innerHTML = SVG_MIC + '<span>Micro actif</span>'; }
+          _setLiveState('listening', 'Microphone actif — parlez à E.V.A...', '');
+          if (_geminiWs && _geminiWs.readyState === 1 && _geminiReady) {
+            _attachLiveMicProcessor(_geminiWs);
+          }
+        } else if (_micError) {
+          if (w.toast) w.toast(_micError, 'warning');
+          if (mb) { mb.classList.add('muted'); mb.innerHTML = SVG_MIC_OFF + '<span>Micro indisponible</span>'; }
+          _setLiveState('muted', _micError, '');
+        }
+      };
+    }
 
     var camSel = ov.querySelector('#evaLiveCamSelect');
     if (camSel) {
@@ -479,21 +513,130 @@
     _rafId = requestAnimationFrame(tick);
   }
 
-  async function _initMicAnalyser() {
+  function _describeMicError(err) {
+    var name = (err && err.name) || '';
+    if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
+      return 'Accès au microphone refusé (vérifiez les permissions du navigateur ou de Windows).';
+    }
+    if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
+      return 'Aucun microphone détecté sur cet appareil (vérifiez le branchement / périphérique par défaut Windows).';
+    }
+    if (name === 'NotReadableError' || name === 'TrackStartError') {
+      return 'Microphone déjà utilisé par une autre application ou bloqué par le pilote audio.';
+    }
+    if (name === 'OverconstrainedError') {
+      return 'Le microphone ne supporte pas la configuration audio demandée.';
+    }
+    if (typeof location !== 'undefined' && location.protocol === 'http:' && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') {
+      return 'Le microphone requiert une connexion sécurisée HTTPS.';
+    }
+    return 'Microphone inaccessible (' + (err && err.message ? err.message : (name || 'erreur audio')) + ').';
+  }
+
+  async function _refreshMicOptions(activeDeviceId) {
+    var sel = document.getElementById('evaLiveMicSelect');
+    var bar = document.getElementById('evaLiveMicBar');
+    if (!sel) return;
     try {
-      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return false;
-      _micStream = await navigator.mediaDevices.getUserMedia({
-        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 }
-      });
+      if (navigator.mediaDevices && navigator.mediaDevices.enumerateDevices) {
+        var all = await navigator.mediaDevices.enumerateDevices();
+        _audioDevices = all.filter(function(d) { return d && d.kind === 'audioinput'; });
+      }
+    } catch (_) { _audioDevices = []; }
+
+    if (!_audioDevices.length) {
+      sel.innerHTML = '<option value="">Aucun micro détecté</option>';
+      if (bar) bar.classList.add('visible');
+      return;
+    }
+    var curId = _micDeviceId || activeDeviceId || '';
+    sel.innerHTML = _audioDevices.map(function(d, idx) {
+      var label = (d.label && d.label.trim()) ? d.label.trim() : ('Microphone ' + (idx + 1));
+      var did = String(d.deviceId || '');
+      var selected = curId && did === curId;
+      return '<option value="' + did.replace(/"/g, '&quot;') + '"' + (selected ? ' selected' : '') + '>' + label.replace(/</g, '&lt;') + '</option>';
+    }).join('');
+    if (bar) bar.classList.toggle('visible', _audioDevices.length > 1 || !_micStream);
+  }
+
+  async function _initMicAnalyser(forcedDeviceId) {
+    _micError = '';
+    try {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        _micError = _describeMicError({ name: 'Unsupported' });
+        await _refreshMicOptions('');
+        return false;
+      }
+      var targetId = (typeof forcedDeviceId === 'string' && forcedDeviceId) ? forcedDeviceId : _micDeviceId;
+      var candidates = targetId
+        ? [
+            { audio: { deviceId: { exact: targetId }, echoCancellation: true, noiseSuppression: true, autoGainControl: true } },
+            { audio: { deviceId: { exact: targetId } } },
+            { audio: true }
+          ]
+        : [
+            { audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } },
+            { audio: { echoCancellation: true, noiseSuppression: true } },
+            { audio: true }
+          ];
+
+      var lastErr = null;
+      _micStream = null;
+      for (var ci = 0; ci < candidates.length; ci++) {
+        try {
+          _micStream = await navigator.mediaDevices.getUserMedia(candidates[ci]);
+          if (_micStream) break;
+        } catch (ce) {
+          lastErr = ce;
+          if (ce && (ce.name === 'NotAllowedError' || ce.name === 'PermissionDeniedError')) break;
+        }
+      }
+
+      // Dernier recours : essayer explicitement chaque audioinput disponible si le défaut Windows a échoué
+      if (!_micStream && (!lastErr || (lastErr.name !== 'NotAllowedError' && lastErr.name !== 'PermissionDeniedError'))) {
+        try {
+          if (navigator.mediaDevices.enumerateDevices) {
+            var devs = (await navigator.mediaDevices.enumerateDevices()).filter(function(d) { return d && d.kind === 'audioinput' && d.deviceId; });
+            for (var di = 0; di < devs.length; di++) {
+              try {
+                _micStream = await navigator.mediaDevices.getUserMedia({ audio: { deviceId: { exact: devs[di].deviceId } } });
+                if (_micStream) { _micDeviceId = devs[di].deviceId; break; }
+              } catch (de) { lastErr = de; }
+            }
+          }
+        } catch (_) {}
+      }
+
+      if (!_micStream) {
+        _micError = _describeMicError(lastErr);
+        await _refreshMicOptions('');
+        return false;
+      }
+
+      var activeTr = _micStream.getAudioTracks ? _micStream.getAudioTracks()[0] : null;
+      var activeId = (activeTr && activeTr.getSettings && activeTr.getSettings().deviceId) || targetId || '';
+      if (activeId) _micDeviceId = activeId;
+      await _refreshMicOptions(activeId);
+
       var Ctx = w.AudioContext || w.webkitAudioContext;
-      if (!Ctx) return false;
+      if (!Ctx) {
+        _micError = 'Web Audio API non supportée par ce navigateur.';
+        return false;
+      }
       _audioCtx = new Ctx();
+      if (_audioCtx.state === 'suspended' && typeof _audioCtx.resume === 'function') {
+        try { await _audioCtx.resume(); } catch (_) {}
+      }
       var src = _audioCtx.createMediaStreamSource(_micStream);
       _analyser = _audioCtx.createAnalyser();
       _analyser.fftSize = 64;
       src.connect(_analyser);
       return true;
-    } catch (_) { return false; }
+    } catch (e) {
+      _micError = _describeMicError(e);
+      await _refreshMicOptions('');
+      return false;
+    }
   }
 
   function _stopMicAnalyser() {
@@ -1207,6 +1350,71 @@
     }
   }
 
+  function _attachLiveMicProcessor(ws) {
+    if (!_micStream || !_audioCtx || !ws) return false;
+    if (_geminiMicProc) {
+      try { _geminiMicProc.disconnect(); } catch (_) {}
+      _geminiMicProc = null;
+    }
+    try {
+      if (_audioCtx.state === 'suspended' && typeof _audioCtx.resume === 'function') {
+        _audioCtx.resume().catch(function() {});
+      }
+      var src = _audioCtx.createMediaStreamSource(_micStream);
+      var proc = _audioCtx.createScriptProcessor(4096, 1, 1);
+      var inRate = _audioCtx.sampleRate || 48000;
+      proc.onaudioprocess = function(e) {
+        if (!_active || !_geminiReady || _muteMic || ws.readyState !== 1) return;
+        var input = e.inputBuffer.getChannelData(0);
+
+        // Barge-in vocal : interrompre l'audio sortant si l'utilisateur parle clairement (RMS soutenu)
+        if (_geminiQueuedSources.length > 0) {
+          var sumSq = 0;
+          for (var sIdx = 0; sIdx < input.length; sIdx += 4) sumSq += input[sIdx] * input[sIdx];
+          var rms = Math.sqrt(sumSq / (Math.ceil(input.length / 4) || 1));
+          if (rms > 0.065) {
+            _bargeFrames++;
+            if (_bargeFrames >= 3) {
+              _bargeFrames = 0;
+              _flushGeminiAudioQueue();
+              _setLiveState('listening');
+            }
+          } else {
+            _bargeFrames = 0;
+          }
+        } else {
+          _bargeFrames = 0;
+        }
+
+        var ratio = inRate / 16000;
+        var outLen = Math.max(1, Math.floor(input.length / ratio));
+        var pcm16 = new Int16Array(outLen);
+        for (var k = 0; k < outLen; k++) {
+          var s = Math.max(-1, Math.min(1, input[Math.floor(k * ratio)] || 0));
+          pcm16[k] = s < 0 ? s * 32768 : s * 32767;
+        }
+        ws.send(JSON.stringify({
+          realtimeInput: {
+            mediaChunks: [{ mimeType: 'audio/pcm;rate=16000', data: _arrayBufToBase64(pcm16.buffer) }]
+          }
+        }));
+      };
+      src.connect(proc);
+      if (typeof _audioCtx.createGain === 'function') {
+        var silentSink = _audioCtx.createGain();
+        silentSink.gain.value = 0;
+        proc.connect(silentSink);
+        silentSink.connect(_audioCtx.destination);
+      } else {
+        proc.connect(_audioCtx.destination);
+      }
+      _geminiMicProc = proc;
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   function _startGeminiLiveSession() {
     var cfg = (w.S && w.S.config) || {};
     var key = (cfg.geminiApiKey || '').trim();
@@ -1267,54 +1475,11 @@
           if (msg.setupComplete !== undefined) {
             setupAcked = true;
             _geminiReady = true;
-            _setLiveState(_muteMic ? 'muted' : 'listening', 'Parlez naturellement à E.V.A...', '');
-
-            // Démarrer flux micro 16kHz PCM vers Gemini Live
             if (_micStream && _audioCtx) {
-              try {
-                var src = _audioCtx.createMediaStreamSource(_micStream);
-                var proc = _audioCtx.createScriptProcessor(4096, 1, 1);
-                var inRate = _audioCtx.sampleRate || 48000;
-                proc.onaudioprocess = function(e) {
-                  if (!_active || !_geminiReady || _muteMic || ws.readyState !== 1) return;
-                  var input = e.inputBuffer.getChannelData(0);
-
-                  // Barge-in vocal : interrompre l'audio sortant si l'utilisateur parle clairement (RMS soutenu)
-                  if (_geminiQueuedSources.length > 0) {
-                    var sumSq = 0;
-                    for (var sIdx = 0; sIdx < input.length; sIdx += 4) sumSq += input[sIdx] * input[sIdx];
-                    var rms = Math.sqrt(sumSq / (Math.ceil(input.length / 4) || 1));
-                    if (rms > 0.065) {
-                      _bargeFrames++;
-                      if (_bargeFrames >= 3) {
-                        _bargeFrames = 0;
-                        _flushGeminiAudioQueue();
-                        _setLiveState('listening');
-                      }
-                    } else {
-                      _bargeFrames = 0;
-                    }
-                  } else {
-                    _bargeFrames = 0;
-                  }
-
-                  var ratio = inRate / 16000;
-                  var outLen = Math.max(1, Math.floor(input.length / ratio));
-                  var pcm16 = new Int16Array(outLen);
-                  for (var k = 0; k < outLen; k++) {
-                    var s = Math.max(-1, Math.min(1, input[Math.floor(k * ratio)] || 0));
-                    pcm16[k] = s < 0 ? s * 32768 : s * 32767;
-                  }
-                  ws.send(JSON.stringify({
-                    realtimeInput: {
-                      mediaChunks: [{ mimeType: 'audio/pcm;rate=16000', data: _arrayBufToBase64(pcm16.buffer) }]
-                    }
-                  }));
-                };
-                src.connect(proc);
-                proc.connect(_audioCtx.destination);
-                _geminiMicProc = proc;
-              } catch(_) {}
+              _setLiveState(_muteMic ? 'muted' : 'listening', 'Parlez naturellement à E.V.A...', '');
+              _attachLiveMicProcessor(ws);
+            } else {
+              _setLiveState('muted', _micError || 'Micro non détecté — utilisez la saisie texte ou changez de micro.', '');
             }
             return;
           }
@@ -1446,8 +1611,22 @@
     var cbar = document.getElementById('evaLiveCamBar');
     if (cbar) cbar.classList.remove('visible');
 
+    // Libérer le micro d'une éventuelle écoute wake-word ou dictée avant d'ouvrir Gemini Live
+    _pausedWakeWord = !!(w.S && w.S.wakeWordOn);
+    if (w.EVAWakeWord && typeof w.EVAWakeWord.stop === 'function') {
+      try { w.EVAWakeWord.stop(); } catch (_) {}
+    }
+    if (w.EVASTT && typeof w.EVASTT.isListening === 'function' && w.EVASTT.isListening() && typeof w.EVASTT.stop === 'function') {
+      try { w.EVASTT.stop(); } catch (_) {}
+    }
+
     _setLiveState('listening', 'Initialisation audio...', '');
-    await _initMicAnalyser();
+    var micOk = await _initMicAnalyser();
+    if (!micOk && _micError) {
+      if (w.toast) w.toast(_micError, 'warning');
+      _setLiveState('muted', _micError, '');
+      if (mb) { mb.classList.add('muted'); mb.innerHTML = SVG_MIC_OFF + '<span>Micro indisponible</span>'; }
+    }
     _startAudioVisualizer();
     _startGeminiLiveSession();
   }
@@ -1469,6 +1648,14 @@
     _stopMicAnalyser();
     var ov = document.getElementById('evaLiveOverlay');
     if (ov) ov.classList.remove('open');
+    if (_pausedWakeWord) {
+      _pausedWakeWord = false;
+      setTimeout(function() {
+        if (!_active && w.S && w.S.wakeWordOn && !w.S.busy && w.EVAWakeWord && typeof w.EVAWakeWord.start === 'function') {
+          try { w.EVAWakeWord.start(); } catch (_) {}
+        }
+      }, 300);
+    }
   }
 
   function toggleLiveMode() {

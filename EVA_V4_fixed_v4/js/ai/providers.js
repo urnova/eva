@@ -904,7 +904,7 @@ class PollinationsProvider {
       const att = attempts[ai];
       const hasNext = ai < attempts.length - 1;
       try {
-        const r = await _fetchEndpoint(att, 40000);
+        const r = await _fetchEndpoint(att, hasNext ? 22000 : 40000);
         if (r.ok) { response = r; modelUsed = att.model; break; }
 
         const errText = await r.text().catch(() => '');

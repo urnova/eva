@@ -542,7 +542,7 @@ app.whenReady().then(async () => {
     }
   });
   session.defaultSession.setPermissionCheckHandler((_wc: any, permission: string) => {
-    const allowed = ['media', 'microphone', 'audioCapture'];
+    const allowed = ['media', 'microphone', 'audioCapture', 'camera', 'geolocation', 'notifications'];
     return allowed.indexOf(permission) !== -1;
   });
 

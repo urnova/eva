@@ -159,10 +159,12 @@ async function sendMessage(userMessage, options) {
         return { success: false, aborted: true, error: 'Génération annulée' };
       }
 
-      // Délai configurable entre requêtes cloud (ignoré pour les synthèses internes skipDelay/skipHistory)
+      // Délai configurable pour protéger les endpoints anonymes partagés (pollinations/puter) sans ralentir les API clés directes
       const isLocal = ['eva', 'qwen', 'lmstudio', 'ollama'].includes(provName);
-      const delayEnabled = liveCfg?.requestDelayEnabled !== false && !options.skipDelay && !options.skipHistory;
-      const delayMs = delayEnabled ? (Number(liveCfg?.requestDelayMs) || 1500) : 0;
+      const isSharedFree = (provName === 'pollinations' || provName === 'puter');
+      const explicitDelay = liveCfg && liveCfg.requestDelayMs !== undefined ? Number(liveCfg.requestDelayMs) : NaN;
+      const delayEnabled = liveCfg?.requestDelayEnabled !== false && !options.skipDelay && !options.skipHistory && (isSharedFree || (Number.isFinite(explicitDelay) && explicitDelay > 0));
+      const delayMs = delayEnabled ? (Number.isFinite(explicitDelay) ? explicitDelay : 1200) : 0;
       if (!isLocal && delayMs > 0 && _lastCloudReqAt > 0) {
         const wait = delayMs - (Date.now() - _lastCloudReqAt);
         if (wait > 0) await new Promise(r => setTimeout(r, wait));

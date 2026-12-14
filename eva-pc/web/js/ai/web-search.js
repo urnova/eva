@@ -329,23 +329,37 @@ async function _detectUserLocation(forceRefresh) {
       }
     }
 
-    /* 2. Géolocalisation réseau IP (si GPS absent, imprécis >2.5km ou retombé sur le centroïde Paris) */
+    /* 2. Géolocalisation réseau IP en parallèle (évite jusqu'à 7,5s de cascade sur réseau lent) */
     var endpoints = [
       { url: 'https://ipwho.is/', map: function(d){ return d && d.success !== false && d.city ? { city: d.city, countryCode: (d.country_code || '').toUpperCase(), lat: Number(d.latitude), lon: Number(d.longitude), source: 'ip', approximate: true } : null; } },
       { url: 'https://get.geojs.io/v1/ip/geo.json', map: function(d){ return d && d.city ? { city: d.city, countryCode: (d.country_code || d.country || '').toUpperCase(), lat: Number(d.latitude), lon: Number(d.longitude), source: 'ip', approximate: true } : null; } },
       { url: 'https://ipinfo.io/json', map: function(d){ var p = String(d && d.loc || '').split(','); return d && d.city ? { city: d.city, countryCode: (d.country || '').toUpperCase(), lat: Number(p[0]), lon: Number(p[1]), source: 'ip', approximate: true } : null; } }
     ];
-    for (var i = 0; i < endpoints.length; i++) {
-      try {
-        var r = await _fetchWithTimeout(endpoints[i].url, 2500);
-        if (r && r.ok) {
-          var mapped = endpoints[i].map(await r.json());
-          if (mapped && mapped.city) {
-            return _storeGeo(mapped);
-          }
-        }
-      } catch(_) {}
-    }
+    try {
+      var ipWinner = await new Promise(function(resolve) {
+        var settled = false;
+        var pending = endpoints.length;
+        endpoints.forEach(function(ep) {
+          _fetchWithTimeout(ep.url, 1800)
+            .then(function(r) { return r && r.ok ? r.json() : null; })
+            .then(function(json) {
+              var mapped = json ? ep.map(json) : null;
+              if (mapped && mapped.city && !settled) {
+                settled = true;
+                resolve(mapped);
+              }
+            })
+            .catch(function() {})
+            .finally(function() {
+              pending--;
+              if (pending === 0 && !settled) resolve(null);
+            });
+        });
+      });
+      if (ipWinner && ipWinner.city) {
+        return _storeGeo(ipWinner);
+      }
+    } catch(_) {}
 
     if (gps && Number.isFinite(gps.lat) && Number.isFinite(gps.lon)) {
       return _storeGeo({
@@ -476,19 +490,24 @@ async function fetchWeather(city, preferredCountry, fallbackCoords) {
   }
 }
 
-/* ── Recherche DuckDuckGo (Instant Answer + Scraping HTML Fallback) ── */
+/* ── Recherche DuckDuckGo + Wikipedia en parallèle (latence bornée sur réseau lent) ── */
 async function fetchDDG(query) {
   try {
     var parts = [];
-    
-    // 1. Essai API Instant Answer (rapide, propre pour les définitions)
-    var res = await _fetchWithTimeout(
+    var ddgReq = _fetchWithTimeout(
       'https://api.duckduckgo.com/?q=' + encodeURIComponent(query) +
       '&format=json&no_redirect=1&no_html=1&skip_disambig=1',
-      4500
-    );
-    if (res.ok) {
-      var data = await res.json();
+      3200
+    ).then(function(r) { return r && r.ok ? r.json() : null; }).catch(function() { return null; });
+
+    var wikiReq = _fetchWithTimeout(
+      'https://fr.wikipedia.org/w/api.php?action=query&list=search&srsearch=' + encodeURIComponent(query) + '&utf8=1&format=json&origin=*&srlimit=3',
+      3200
+    ).then(function(r) { return r && r.ok ? r.json() : null; }).catch(function() { return null; });
+
+    var parallelRes = await Promise.all([ddgReq, wikiReq]);
+    var data = parallelRes[0];
+    if (data) {
       if (data.Answer) parts.push('Réponse directe : ' + data.Answer);
       if (data.AbstractText) {
         parts.push(data.AbstractText + (data.AbstractSource ? ' (Source : ' + data.AbstractUrl + ')' : ''));
@@ -501,26 +520,19 @@ async function fetchDDG(query) {
       }
     }
 
-    // 2. Fallback Wikipedia FR + DuckDuckGo HTML via CORS
-    if (parts.length === 0) {
-      var wikiRes = await _fetchWithTimeout(
-        'https://fr.wikipedia.org/w/api.php?action=query&list=search&srsearch=' + encodeURIComponent(query) + '&utf8=1&format=json&origin=*&srlimit=3',
-        4500
-      ).catch(function() { return null; });
-      if (wikiRes && wikiRes.ok) {
-        var wData = await wikiRes.json().catch(function() { return null; });
-        var hits = wData && wData.query && wData.query.search;
-        if (hits && hits.length > 0) {
-          parts.push('Wikipedia FR :\n' + hits.map(function(h) {
-            return '- ' + h.title + ' : ' + String(h.snippet || '').replace(/<[^>]+>/g, '');
-          }).join('\n'));
-        }
+    var wData = parallelRes[1];
+    if (parts.length === 0 && wData) {
+      var hits = wData && wData.query && wData.query.search;
+      if (hits && hits.length > 0) {
+        parts.push('Wikipedia FR :\n' + hits.map(function(h) {
+          return '- ' + h.title + ' : ' + String(h.snippet || '').replace(/<[^>]+>/g, '');
+        }).join('\n'));
       }
     }
 
     if (parts.length === 0) {
       var htmlUrl = 'https://api.allorigins.win/get?url=' + encodeURIComponent('https://html.duckduckgo.com/html/?q=' + encodeURIComponent(query));
-      var res2 = await _fetchWithTimeout(htmlUrl, 5000).catch(function() { return null; });
+      var res2 = await _fetchWithTimeout(htmlUrl, 3000).catch(function() { return null; });
       if (res2 && res2.ok) {
         var data2 = await res2.json();
         var html = data2.contents || '';
