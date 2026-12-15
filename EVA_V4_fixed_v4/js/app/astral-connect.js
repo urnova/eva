@@ -166,10 +166,9 @@
     return res;
   }
 
-  function _isEmpSessionExpired(emp) {
-    if (!emp || !emp.expiresAt) return false;
-    var ts = Date.parse(emp.expiresAt);
-    return Number.isFinite(ts) && ts <= Date.now();
+  function _isEmpSessionExpired() {
+    // La vérification employé R-TOTP reste acquise définitivement jusqu'à dissociation manuelle
+    return false;
   }
 
   function getAstralIdentitySummary(profile) {

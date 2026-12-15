@@ -1,14 +1,17 @@
 ﻿# STATE — E.V.A Multiplateforme
 
-- **Phase actuelle** : **Astral Connect SSO & Employé R-TOTP / Desktop v5.6.62 publiée** (`eva-pc` **v5.6.62** compilée et publiée sur GitHub Releases `E.V.A-Setup-5.6.62.exe`, tag `v5.6.62`).
-- **Correctifs v5.6.62 (Réponses plates Astral Hub, Clé Dev masquée par défaut & Refonte UI Accès & Clés Astral)** :
-  - **Parsing JSON Astral Hub corrigé (`lib/astral/astralCore.js`, `js/app/astral-connect.js`)** : prise en charge du format plat réellement renvoyé par `/api/connect/verify` et `/api/connect/employee/verify` (`valid: true, uid, email, employeeId...` sans enveloppe `user`/`employee`, corrigeant `Échec de vérification Astral Hub (HTTP 200)` et `Jeton Astral Connect invalide ou expiré`), association automatique des comptes existants Google/Email par adresse e-mail lors du SSO ou du contrôle R-TOTP, et maintien du code rotatif 60 s obligatoire pour certifier le statut employé.
-  - **Refonte UI `Accès & Clés Astral` & Clé Dev masquée (`settings-panel.js`)** : `#sDevKey` passe en `type="password"` par défaut à chaque rechargement/ouverture avec bouton œil SVG (`_toggleDevKeyVisibility`), aucune clé brute affichée en clair dans la carte récapitulative, présentation épurée basée sur l'e-mail du compte + carte R-TOTP 60 s compacte.
-- **Vérifications exécutées (v5.6.62)** :
-  - `node --check` (`astralCore.js`, `auth.js`, `astral-connect.js`, `settings-panel.js` Web + PC) : OK ;
-  - Suite VM comportementale (`verify_fixes.cjs`) : `12/12` passés (payloads plats + imbriqués, rapprochement e-mail Google/Astral Connect, masquage `#sDevKey` + absence de fuite texte) ;
+- **Phase actuelle** : **Astral Connect SSO, PC Launcher restauré & R-TOTP permanent / Desktop v5.6.63 publiée** (`eva-pc` **v5.6.63** compilée et publiée sur GitHub Releases `E.V.A-Setup-5.6.63.exe`, tag `v5.6.63`).
+- **Correctifs v5.6.63 (Restauration portail connexion PC, R-TOTP permanent, Ordre Cerveau, Badges & Thème SSO)** :
+  - **Restauration connexion/déconnexion PC (`eva-pc/web/app-login.html`, `auth.js`, `ui-setup.js`, `settings-panel.js`)** : restauration du portail Desktop natif (« Se connecter » / « S'inscrire » redirigeant vers le navigateur en ligne `?redirect=eva-desktop` avec retour `onAuthCallback` + persistance `localStorage` et IndexedDB `firebaseLocalStorageDb`), et correction de `evaSignOut` / `signOutBtn` pour ne plus renvoyer Electron sur `/` (`splash.html` en boucle) mais directement sur `/app-login.html`.
+  - **Certification Employé R-TOTP permanente (`lib/astral/astralCore.js`, `js/app/astral-connect.js`, `settings-panel.js`)** : suppression de l'expiration automatique après 1 h (`_isEmpSessionExpired` = `false`, `persistentSession: true`, retrait de `Vérifier session` et `ACTIF 1H`) — l'utilisateur reste certifié tant qu'il ne clique pas sur `Dissocier`.
+  - **Ordre texte Cerveau (`settings-panel.js`, `memory.js`)** : horodatage `updatedAt` à chaque ajout/modification/correction de nœud et tri par défaut du plus récent en haut dans `#brainEntityQuickList` (avec bouton de bascule `↓ Plus récents en haut` / `↑ Plus anciens en haut`).
+  - **Badges Rôle & Thème `auth/astral-callback.html`** : refonte visuelle complète de [auth/astral-callback.html](file:///f:/code/eva/evaprojectmultiplatforme/EVA_V4_fixed_v4/auth/astral-callback.html) au thème exact d'E.V.A (`#111113`, grille cyan, orbes floutés, logo E.V.A, police Orbitron) et allègement des badges de rôle combinés (`✓ Employé Astral` / `✓ Astral` sans empiler deux titres concurrents).
+- **Vérifications exécutées (v5.6.63)** :
+  - `node --check` sur tous les fichiers JS modifiés (`astralCore.js`, `astral-connect.js`, `auth.js`, `ui-setup.js`, `memory.js`, `settings-panel.js` Web + PC) : OK ;
+  - Suite VM comportementale (`verify_fixes.cjs`) : `12/12` passés (R-TOTP permanent, portail PC `app-login.html`, redirection `evaSignOut`, ordre Cerveau décroissant, thème `#111113`) ;
   - `npx tsc --noEmit` (`eva-pc/`) : exit `0` ;
-  - `node deploy.js` (`eva-pc` v5.6.62) : compilé + `E.V.A-Setup-5.6.62.exe` publié sur GitHub Releases (`tag=v5.6.62`).
+  - `node deploy.js` (`eva-pc` v5.6.63) : compilé + `E.V.A-Setup-5.6.63.exe` publié sur GitHub Releases (`tag=v5.6.63`).
+- **Historique v5.6.62** (`fd94ce6`, `E.V.A-Setup-5.6.62.exe`) : parsing plat Astral Hub, clé dev masquée (`type="password"` + œil SVG) & refonte UI `Accès & Clés Astral`.
 - **Historique v5.6.61** (`b3830d0`, `E.V.A-Setup-5.6.61.exe`) : intégration initiale Astral Connect SSO & Employé R-TOTP.
 - **Historique v5.6.60** : Fiabilité Micro Live (`live-mode.js`, `eva-pc/electron/main.ts`) & Réactivité réseau faible (`web-search.js`, `messages.js`, `chat-handler.js`, `providers.js`), `11/11` passés, `E.V.A-Setup-5.6.60.exe`.
 - **Correctifs v5.6.59** (`9f627f1`, `E.V.A-Setup-5.6.59.exe`) :

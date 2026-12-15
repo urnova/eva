@@ -51,10 +51,16 @@ window.evaSignOut = function(redirectUrl) {
   evaResetAccountMemory();
   window._evaLastAuthUid = null;
   try { localStorage.removeItem('eva_session_id'); } catch(_) {}
-  var target = redirectUrl || (window.eva ? '/app-login.html' : '/login');
-  return auth.signOut().then(function() {
-    window.location.href = target;
-  });
+  /* Sur Electron Desktop, ne JAMAIS rediriger vers '/' (splash.html figé) ou '/login' */
+  var target = window.eva
+    ? '/app-login.html'
+    : (redirectUrl || '/login');
+  if (typeof auth !== 'undefined' && auth && typeof auth.signOut === 'function') {
+    return auth.signOut().catch(function() {}).then(function() {
+      window.location.href = target;
+    });
+  }
+  window.location.href = target;
 };
 
 /* ═══ AUTH ═══ */
@@ -102,7 +108,7 @@ function initAuth() {
     user.getIdToken().catch(function(err) {
       if (err && (err.code === 'auth/user-disabled' || err.code === 'auth/user-not-found')) {
         console.warn('[AUTH] Compte désactivé ou supprimé :', err);
-        window.evaSignOut('/login');
+        window.evaSignOut(window.eva ? '/app-login.html' : '/login');
       }
     });
 
@@ -110,7 +116,7 @@ function initAuth() {
     sessionRef.get().then(function(docSnap) {
       if (docSnap.exists && docSnap.data().revoke === true) {
         console.warn('[AUTH] Session marquée comme révoquée, déconnexion immédiate...');
-        window.evaSignOut('/login');
+        window.evaSignOut(window.eva ? '/app-login.html' : '/login');
         return;
       }
 
@@ -153,7 +159,7 @@ function initAuth() {
     sessionRef.onSnapshot(function(doc) {
       if (doc.exists && doc.data().revoke === true) {
         console.warn('[AUTH] Session révoquée en temps réel');
-        window.evaSignOut('/login');
+        window.evaSignOut(window.eva ? '/app-login.html' : '/login');
       }
     });
 
@@ -514,7 +520,7 @@ function resolveRoleLabel(p) {
     ? window.EVAAstral.getAstralIdentitySummary(p)
     : null;
   var empSuffix = (astralSum && astralSum.hasCertifiedEmployee)
-    ? (' · 🛡️ ' + (astralSum.employeeId || astralSum.roleTitle || 'Astral'))
+    ? ' · ✓ Astral'
     : '';
 
   /* Cas 1 : clé dev avec label + couleur (cas nominal après activateDevKeyDirect) */

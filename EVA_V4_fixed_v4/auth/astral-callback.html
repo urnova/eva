@@ -5,63 +5,107 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>E.V.A — Connexion Astral Connect</title>
 <link rel="icon" type="image/png" href="/assets/images/eva-icon.png">
-<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<meta name="theme-color" content="#00d4ff">
+<link rel="stylesheet" href="/assets/styles/fonts.css">
 <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore-compat.js"></script>
 <style>
-  *{box-sizing:border-box;margin:0;padding:0;}
-  body{
-    min-height:100vh;display:flex;align-items:center;justify-content:center;
-    background:#02050d;color:#e6edf7;font-family:'Inter','Segoe UI',system-ui,sans-serif;
-    padding:20px;
-  }
-  .cb-card{
-    width:100%;max-width:440px;padding:34px 28px;border-radius:20px;
-    background:rgba(13,18,30,0.92);border:1px solid rgba(0,212,255,0.22);
-    box-shadow:0 24px 64px rgba(0,0,0,0.65),0 0 32px rgba(0,212,255,0.08);
-    text-align:center;
-  }
-  .cb-badge{
-    display:inline-flex;align-items:center;gap:8px;padding:5px 12px;border-radius:999px;
-    background:rgba(0,212,255,0.1);border:1px solid rgba(0,212,255,0.28);
-    color:#00d4ff;font-size:0.75em;font-weight:600;margin-bottom:18px;
-  }
-  .cb-title{
-    font-family:'Orbitron',monospace;font-size:1.05em;letter-spacing:1.6px;margin-bottom:10px;
-  }
-  .cb-sub{
-    font-size:0.84em;color:#9aa8c7;line-height:1.55;margin-bottom:20px;
-  }
-  .cb-spinner{
-    width:38px;height:38px;margin:0 auto 18px;border-radius:50%;
-    border:3px solid rgba(0,212,255,0.18);border-top-color:#00d4ff;
-    animation:spin 0.85s linear infinite;
-  }
-  @keyframes spin{to{transform:rotate(360deg);}}
-  .cb-actions{display:none;flex-direction:column;gap:10px;margin-top:16px;}
-  .cb-btn{
-    display:inline-flex;align-items:center;justify-content:center;gap:8px;
-    padding:12px 16px;border-radius:12px;text-decoration:none;font-weight:600;
-    font-size:0.85em;cursor:pointer;border:none;
-  }
-  .cb-btn-primary{background:linear-gradient(135deg,#00d4ff,#0099cc);color:#000;}
-  .cb-btn-secondary{background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.12);color:#e6edf7;}
-  .cb-error{
-    color:#ff6b81;background:rgba(255,77,109,0.1);border:1px solid rgba(255,77,109,0.3);
-    border-radius:12px;padding:12px;font-size:0.82em;margin-top:12px;display:none;
-  }
+:root{
+  --cyan:#00d4ff;--cyan-dim:rgba(0,212,255,0.10);--cyan-glow:rgba(0,212,255,0.28);
+  --green:#4ade80;--purple:#a78bfa;--red:#f87171;
+  --bg:#111113;--surface:rgba(24,24,27,0.97);--surface2:#222228;
+  --border:rgba(255,255,255,0.07);--text:#e4e4ef;--text-muted:#88889a;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+html,body{height:100%;font-family:'Inter','Segoe UI',system-ui,sans-serif;background:var(--bg);color:var(--text);}
+body::before{
+  content:'';position:fixed;inset:0;
+  background-image:linear-gradient(rgba(0,212,255,0.015) 1px,transparent 1px),linear-gradient(90deg,rgba(0,212,255,0.015) 1px,transparent 1px);
+  background-size:60px 60px;pointer-events:none;z-index:0;
+}
+.bg-orb{position:fixed;border-radius:50%;pointer-events:none;filter:blur(100px);z-index:0;}
+.bg-orb-1{width:500px;height:500px;background:rgba(0,212,255,0.06);top:-150px;right:-150px;}
+.bg-orb-2{width:400px;height:400px;background:rgba(167,139,250,0.05);bottom:-150px;left:-100px;}
+
+.page{
+  position:relative;z-index:1;min-height:100vh;
+  display:flex;align-items:center;justify-content:center;padding:20px;
+}
+.cb-card{
+  width:100%;max-width:460px;padding:38px 34px;
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:24px;text-align:center;
+  box-shadow:0 40px 100px rgba(0,0,0,0.7),0 0 0 1px rgba(0,212,255,0.06);
+  backdrop-filter:blur(30px);
+  animation:panelIn 0.45s cubic-bezier(0.34,1.56,0.64,1);
+}
+@keyframes panelIn{from{opacity:0;transform:translateY(20px) scale(0.97)}to{opacity:1;transform:none}}
+.cb-logo{
+  width:128px;height:auto;object-fit:contain;margin:0 auto 14px;display:block;
+  filter:drop-shadow(0 0 22px rgba(0,212,255,0.35));
+}
+.cb-pill{
+  display:inline-flex;align-items:center;gap:7px;padding:4px 12px;border-radius:999px;
+  background:var(--cyan-dim);border:1px solid rgba(0,212,255,0.28);
+  color:var(--cyan);font-size:0.72em;font-weight:700;letter-spacing:1.2px;margin-bottom:18px;
+}
+.cb-spinner{
+  width:42px;height:42px;margin:0 auto 18px;border-radius:50%;
+  border:2.5px solid rgba(0,212,255,0.16);border-top-color:var(--cyan);
+  animation:spin 0.85s linear infinite;
+}
+@keyframes spin{to{transform:rotate(360deg);}}
+.cb-title{
+  font-family:'Orbitron',monospace;font-size:1.05em;letter-spacing:2.4px;
+  color:var(--text);margin-bottom:8px;
+}
+.cb-sub{
+  font-size:0.8em;color:var(--text-muted);line-height:1.6;margin-bottom:18px;
+}
+.cb-error{
+  display:none;color:var(--red);background:rgba(248,113,113,0.1);
+  border:1px solid rgba(248,113,113,0.28);border-radius:12px;
+  padding:12px 14px;font-size:0.78em;line-height:1.5;margin-top:8px;
+}
+.cb-actions{display:none;flex-direction:column;gap:10px;margin-top:18px;}
+.cb-btn{
+  display:flex;align-items:center;justify-content:center;gap:8px;width:100%;
+  padding:13px 16px;border-radius:12px;text-decoration:none;font-weight:700;
+  font-size:0.82em;letter-spacing:1px;cursor:pointer;border:none;transition:all 0.2s;
+  font-family:'Inter','Segoe UI',system-ui,sans-serif;
+}
+.cb-btn-primary{
+  background:linear-gradient(135deg,var(--cyan),#0099cc);color:#000;
+  font-family:'Orbitron',monospace;letter-spacing:1.5px;
+  box-shadow:0 0 22px rgba(0,212,255,0.28);
+}
+.cb-btn-primary:hover{transform:translateY(-1px);box-shadow:0 8px 26px rgba(0,212,255,0.45);}
+.cb-btn-secondary{
+  background:rgba(255,255,255,0.04);border:1px solid var(--border);color:var(--text);
+}
+.cb-btn-secondary:hover{background:rgba(255,255,255,0.08);border-color:rgba(255,255,255,0.16);}
+.cb-footer{
+  margin-top:20px;font-size:0.7em;color:var(--text-muted);
+}
 </style>
 </head>
 <body>
+<div class="bg-orb bg-orb-1"></div>
+<div class="bg-orb bg-orb-2"></div>
+
+<div class="page">
   <div class="cb-card">
-    <div class="cb-badge">ASTRAL CONNECT · SSO</div>
+    <img src="/assets/images/eva-logo.png" alt="E.V.A" class="cb-logo">
+    <div class="cb-pill">ASTRAL CONNECT</div>
     <div class="cb-spinner" id="cbSpinner"></div>
-    <h1 class="cb-title" id="cbTitle">AUTHENTIFICATION EN COURS</h1>
+    <h1 class="cb-title" id="cbTitle">CONNEXION EN COURS</h1>
     <p class="cb-sub" id="cbSub">Vérification sécurisée de votre session auprès d'Astral Technologie…</p>
     <div class="cb-error" id="cbError"></div>
     <div class="cb-actions" id="cbActions"></div>
+    <div class="cb-footer">E.V.A · Astral Technologie © 2026</div>
   </div>
+</div>
 
 <script src="/js/core/firebase-config.js"></script>
 <script>
@@ -89,7 +133,7 @@
     if (actionsEl) {
       actionsEl.style.display = 'flex';
       actionsEl.innerHTML =
-        '<a class="cb-btn cb-btn-primary" href="/login">Retour à la connexion</a>' +
+        '<a class="cb-btn cb-btn-primary" href="' + (isDesktop ? '/app-login.html?redirect=eva-desktop' : '/login') + '">RETOUR À LA CONNEXION</a>' +
         '<a class="cb-btn cb-btn-secondary" href="/">Accueil E.V.A</a>';
     }
   }
@@ -146,7 +190,7 @@
 
       if (action === 'sso-link') {
         if (spinnerEl) spinnerEl.style.display = 'none';
-        if (titleEl) titleEl.textContent = 'COMPTE ASTRAL LIÉ ✓';
+        if (titleEl) titleEl.textContent = 'COMPTE ASTRAL SYNCHRONISÉ ✓';
         if (subEl) subEl.textContent = 'Votre identité Astral Hub est maintenant synchronisée avec E.V.A.';
         setTimeout(function() {
           window.location.href = '/chat/settings/dev';
@@ -160,13 +204,13 @@
 
       if (isDesktop && refreshToken) {
         if (spinnerEl) spinnerEl.style.display = 'none';
-        if (titleEl) titleEl.textContent = 'CONNECTÉ À ASTRAL ✓';
+        if (titleEl) titleEl.textContent = 'CONNEXION RÉUSSIE ✓';
         if (subEl) subEl.textContent = 'Retour automatique vers E.V.A Desktop…';
         var deepLink = 'eva-desktop://auth?refreshToken=' + encodeURIComponent(refreshToken);
         if (actionsEl) {
           actionsEl.style.display = 'flex';
           actionsEl.innerHTML =
-            '<a class="cb-btn cb-btn-primary" href="' + deepLink + '">Ouvrir E.V.A Desktop</a>' +
+            '<a class="cb-btn cb-btn-primary" href="' + deepLink + '">OUVRIR E.V.A DESKTOP</a>' +
             '<a class="cb-btn cb-btn-secondary" href="/chat">Continuer sur le Web</a>';
         }
         setTimeout(function() { window.location.href = deepLink; }, 500);

@@ -41,9 +41,9 @@ function buildAstralConnectRecord(hubUser, nowIso) {
 }
 
 function buildAstralEmployeeRecord(emp, data, fallbackId, nowIso) {
-  const expiresAt = data.expiresAt || new Date(Date.now() + 3600 * 1000).toISOString();
   return {
     certified: true,
+    persistentSession: true,
     uid: emp.uid || null,
     email: emp.email || null,
     employeeId: String(emp.employeeId || fallbackId || '').toUpperCase(),
@@ -55,8 +55,7 @@ function buildAstralEmployeeRecord(emp, data, fallbackId, nowIso) {
     discordUsername: emp.discordUsername || null,
     experimentalEnabled: data.experimentalEnabled !== false,
     sessionToken: data.sessionToken || null,
-    verifiedAt: nowIso,
-    expiresAt
+    verifiedAt: nowIso
   };
 }
 
@@ -324,7 +323,7 @@ export async function handleAstralAuthAction(req, _res, deps = {}) {
     if (!sessionToken) {
       return {
         status: 200,
-        body: { ok: true, valid: false, reason: 'NO_SESSION_TOKEN' }
+        body: { ok: true, valid: !!(currentEmp && currentEmp.certified), astralEmployee: currentEmp }
       };
     }
 
@@ -337,19 +336,10 @@ export async function handleAstralAuthAction(req, _res, deps = {}) {
     const empUser = (hubData && hubData.user && typeof hubData.user === 'object') ? hubData.user : hubData;
 
     if (!hubResp.ok || !hubData || hubData.valid !== true || !empUser || (!empUser.uid && !empUser.employeeId && !empUser.email)) {
-      const cleared = Object.assign({}, currentEmp || {}, {
-        certified: false,
-        sessionToken: null,
-        expiredAt: nowIso
-      });
-      const patch = { astralEmployee: cleared };
-      if (!(data.astralConnect && data.astralConnect.linked && data.astralConnect.isEmployee)) {
-        patch.certifiedDisplayName = null;
-      }
-      await userRef.set(patch, { merge: true });
+      // Ne jamais révoquer la certification permanente quand le JWT Hub 1h arrive à terme
       return {
         status: 200,
-        body: { ok: true, valid: false, expired: true, astralEmployee: cleared }
+        body: { ok: true, valid: !!(currentEmp && currentEmp.certified), astralEmployee: currentEmp }
       };
     }
 

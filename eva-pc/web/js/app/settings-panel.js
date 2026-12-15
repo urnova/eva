@@ -103,8 +103,8 @@ function renderSettings(section) {
         } else {
           html += '<div style="font-size:0.78em;color:var(--cyan)">'+esc(roleLabels[(p.role||'user').toLowerCase()]||dLabel||p.role||roleLabels.user)+'</div>';
         }
-        if (_astralSum && _astralSum.isEmployee) {
-          html += '<div style="display:inline-flex;align-items:center;border:1px solid rgba(16,185,129,0.45);background:rgba(16,185,129,0.12);color:#34d399;border-radius:20px;padding:1px 10px 2px;font-size:0.74em;font-weight:700;white-space:nowrap;">🛡️ '+esc(_astralSum.roleTitle||'Employé Astral')+'</div>';
+        if (_astralSum && _astralSum.hasCertifiedEmployee) {
+          html += '<div style="display:inline-flex;align-items:center;border:1px solid rgba(16,185,129,0.4);background:rgba(16,185,129,0.1);color:#34d399;border-radius:20px;padding:1px 9px 2px;font-size:0.72em;font-weight:700;white-space:nowrap;">✓ Employé Astral</div>';
         }
         return html;
       })() + '</div></div>' +
@@ -1001,10 +1001,34 @@ function renderSettings(section) {
 } else if (section === 'brain') {
     var _rawBNodes = (S.evaMemory && S.evaMemory.nodes) ? S.evaMemory.nodes : [];
     var _rawBLinks = (S.evaMemory && S.evaMemory.links) ? S.evaMemory.links : [];
-    var _bNodes = Array.isArray(_rawBNodes) ? _rawBNodes : Object.values(_rawBNodes || {});
+    var _bNodesRawList = Array.isArray(_rawBNodes) ? _rawBNodes : Object.values(_rawBNodes || {});
     var _bLinks = Array.isArray(_rawBLinks) ? _rawBLinks : Object.values(_rawBLinks || {});
+    var _brainOrderDesc = window._brainListOrder !== 'asc';
+    var _bNodesIndexed = _bNodesRawList.map(function(nd, idx) {
+      var ts = nd && nd.updatedAt ? Date.parse(nd.updatedAt) : NaN;
+      return { nd: nd, idx: idx, ts: Number.isFinite(ts) ? ts : null };
+    });
+    _bNodesIndexed.sort(function(a, b) {
+      if (a.ts !== null && b.ts !== null && a.ts !== b.ts) {
+        return _brainOrderDesc ? (b.ts - a.ts) : (a.ts - b.ts);
+      }
+      if (a.ts !== null && b.ts === null) return _brainOrderDesc ? -1 : 1;
+      if (a.ts === null && b.ts !== null) return _brainOrderDesc ? 1 : -1;
+      return _brainOrderDesc ? (b.idx - a.idx) : (a.idx - b.idx);
+    });
+    var _bNodes = _bNodesIndexed.map(function(x) { return x.nd; });
+    window._toggleBrainListOrder = function() {
+      window._brainListOrder = (_brainOrderDesc ? 'asc' : 'desc');
+      renderSettings('brain');
+    };
     var _bListHtml = _bNodes.length
-      ? '<div id="brainEntityQuickList" style="display:flex;flex-direction:column;gap:6px;max-height:190px;overflow-y:auto;margin-top:10px;padding-right:2px;">' +
+      ? '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:10px;margin-bottom:4px;">' +
+          '<span style="font-size:0.71em;color:var(--text-muted);font-weight:600;">Souvenirs &amp; modifications (' + _bNodes.length + ')</span>' +
+          '<button type="button" onclick="window._toggleBrainListOrder()" style="background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.1);color:#94a3b8;border-radius:6px;padding:2px 8px;font-size:0.68em;cursor:pointer;">' +
+            (_brainOrderDesc ? '↓ Plus récents en haut' : '↑ Plus anciens en haut') +
+          '</button>' +
+        '</div>' +
+        '<div id="brainEntityQuickList" style="display:flex;flex-direction:column;gap:6px;max-height:190px;overflow-y:auto;margin-top:4px;padding-right:2px;">' +
         _bNodes.map(function(nd) {
           var canEdit = !!window._brainEditMode;
           return '<div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px;padding:8px 10px;border-radius:10px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.07);">' +
@@ -1126,7 +1150,7 @@ function renderSettings(section) {
         '<div class="settings-section">' +
         '<div class="settings-section-title">Danger zone</div>' +
       '<div style="display:flex;flex-direction:column;gap:8px">' +
-      '<button class="btn btn-secondary" onclick="if(window.evaSignOut){window.evaSignOut(\'/\');}else{auth.signOut().then(function(){window.location.href=\'/\';});}">🚪 Se déconnecter</button>' +
+      '<button class="btn btn-secondary" onclick="var out=(window.eva?\'/app-login.html\':\'/\');if(window.evaSignOut){window.evaSignOut(out);}else{auth.signOut().then(function(){window.location.href=out;});}">🚪 Se déconnecter</button>' +
       '<button class="btn btn-danger" onclick="if(confirm(\'Supprimer toutes les conversations ? Cette action est irréversible.\'))clearAllConvs()">🗑️ Effacer toutes les conversations</button>' +
       '<button class="btn btn-danger" onclick="deleteMyAccount()" style="margin-top:4px">⛔ Supprimer mon compte</button>' +
       '</div>' +
@@ -1344,8 +1368,8 @@ function renderSettings(section) {
             '<div style="color:var(--text-muted);font-size:0.9em;margin-bottom:2px;">Employé R-TOTP</div>' +
             '<div style="color:' + (aSum.hasCertifiedEmployee ? '#34d399' : '#94a3b8') + ';font-weight:600;">' +
               (aSum.hasCertifiedEmployee
-                ? esc(aSum.certifiedDisplayName || aSum.roleTitle) + (expTxt ? ' · ' + esc(expTxt) : '')
-                : (aSum.isSessionExpired ? 'Session expirée' : 'En attente de code')) +
+                ? esc(aSum.certifiedDisplayName || aSum.roleTitle) + ' · Certifié'
+                : 'En attente de code') +
             '</div>' +
           '</div>' +
           '<div style="padding:8px 10px;border-radius:10px;background:rgba(255,255,255,0.025);border:1px solid rgba(255,255,255,0.06);">' +
@@ -1361,10 +1385,12 @@ function renderSettings(section) {
       '<div style="padding:16px;background:rgba(0,212,255,0.035);border:1px solid rgba(0,212,255,0.24);border-radius:14px;margin-bottom:14px;">' +
         '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;flex-wrap:wrap;">' +
           '<div style="display:flex;align-items:center;gap:7px;font-size:0.86em;font-weight:700;color:var(--cyan);">' + svgShield + ' <span>Vérification Employé Astral (R-TOTP)</span></div>' +
-          '<span style="font-size:0.68em;font-weight:700;letter-spacing:0.5px;padding:2px 8px;border-radius:999px;background:rgba(0,212,255,0.1);border:1px solid rgba(0,212,255,0.28);color:#7dd3fc;">CODE ROTATIF 60S</span>' +
+          (aSum.hasCertifiedEmployee
+            ? '<span style="font-size:0.68em;font-weight:700;letter-spacing:0.5px;padding:2px 8px;border-radius:999px;background:rgba(16,185,129,0.14);border:1px solid rgba(16,185,129,0.4);color:#34d399;">CERTIFIÉ PERMANENT</span>'
+            : '<span style="font-size:0.68em;font-weight:700;letter-spacing:0.5px;padding:2px 8px;border-radius:999px;background:rgba(0,212,255,0.1);border:1px solid rgba(0,212,255,0.28);color:#7dd3fc;">CODE ROTATIF 60S</span>') +
         '</div>' +
         '<div style="font-size:0.73em;color:var(--text-muted);margin-bottom:12px;line-height:1.45;">' +
-          'Obligatoire pour certifier votre statut employé et verrouiller votre pseudo officiel (même si vous êtes connecté via Astral Connect).' +
+          'Une fois validé par code rotatif 60 s, votre accès employé reste actif en permanence sur ce compte (même après connexion Astral Connect).' +
         '</div>' +
         '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-bottom:10px;">' +
           '<div class="form-field" style="margin:0;">' +
@@ -1378,8 +1404,7 @@ function renderSettings(section) {
         '</div>' +
         '<div id="sAstralTotpStatus" style="display:none;margin:8px 0 10px;padding:8px 11px;border-radius:9px;font-size:0.77em;line-height:1.4;"></div>' +
         '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">' +
-          '<button type="button" class="btn btn-primary" id="btnVerifyAstralTotp" onclick="_submitAstralRTotp()">' + svgShield + ' Vérifier R-TOTP</button>' +
-          (empObj.sessionToken ? '<button type="button" class="btn btn-secondary" onclick="_checkAstralSession()">🔄 Vérifier session</button>' : '') +
+          '<button type="button" class="btn btn-primary" id="btnVerifyAstralTotp" onclick="_submitAstralRTotp()">' + svgShield + (aSum.hasCertifiedEmployee ? ' Re-vérifier' : ' Vérifier R-TOTP') + '</button>' +
           (empObj.employeeId ? '<button type="button" class="btn btn-secondary" onclick="_unlinkAstralTarget(\'employee\')">Dissocier</button>' : '') +
         '</div>' +
       '</div>' +

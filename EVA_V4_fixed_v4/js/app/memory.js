@@ -221,6 +221,7 @@ async function extractUserInsights(lastUserMsg, lastEvaMsg) {
     var emailPattern = /[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/i;
     var explicitForget = /(?:oublie|supprime|efface|retire).*(?:m[ée]moire|cerveau|de ta t[êe]te|fiche)/i.test(cleanLastUser);
 
+    var _nowNodeIso = new Date().toISOString();
     // 1. Ajouter nouveaux nœuds (filtrés anti-email)
     if (Array.isArray(patch.add_nodes)) {
       patch.add_nodes.forEach(function(n) {
@@ -236,7 +237,8 @@ async function extractUserInsights(lastUserMsg, lastEvaMsg) {
             label: lbl,
             type: n.type || 'concept',
             details: det,
-            group: n.group || 2
+            group: n.group || 2,
+            updatedAt: _nowNodeIso
           });
           updated = true;
         }
@@ -256,6 +258,7 @@ async function extractUserInsights(lastUserMsg, lastEvaMsg) {
             var merged = _mergeNodeDetails(target.details, cleanDet);
             if (merged !== target.details) {
               target.details = merged;
+              target.updatedAt = _nowNodeIso;
               updated = true;
             }
           }
@@ -273,6 +276,7 @@ async function extractUserInsights(lastUserMsg, lastEvaMsg) {
         if (emailPattern.test(cleanCor)) cleanCor = cleanCor.replace(emailPattern, '').trim();
         if (cleanCor && cleanCor !== target.details) {
           target.details = cleanCor;
+          target.updatedAt = _nowNodeIso;
           updated = true;
         }
       });
