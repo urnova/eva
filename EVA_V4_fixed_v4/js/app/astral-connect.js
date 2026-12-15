@@ -125,6 +125,9 @@
 
     if (w.S) {
       var empPatch = { astralEmployee: res.astralEmployee };
+      if (res.astralConnect) {
+        empPatch.astralConnect = res.astralConnect;
+      }
       if (res.astralEmployee && res.astralEmployee.displayName) {
         empPatch.displayName = res.astralEmployee.displayName;
         empPatch.certifiedDisplayName = res.astralEmployee.displayName;

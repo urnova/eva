@@ -45,6 +45,7 @@ function buildAstralEmployeeRecord(emp, data, fallbackId, nowIso) {
   return {
     certified: true,
     uid: emp.uid || null,
+    email: emp.email || null,
     employeeId: String(emp.employeeId || fallbackId || '').toUpperCase(),
     displayName: emp.displayName || null,
     photoURL: emp.photoURL || null,
@@ -140,16 +141,16 @@ export async function handleAstralAuthAction(req, _res, deps = {}) {
       headers: { Accept: 'application/json' }
     });
     const hubData = await parseJsonSafe(hubResp);
+    const hubUser = (hubData && hubData.user && typeof hubData.user === 'object') ? hubData.user : hubData;
 
-    if (!hubResp.ok || !hubData.valid || !hubData.user) {
+    if (!hubResp.ok || !hubData || hubData.valid !== true || !hubUser || (!hubUser.uid && !hubUser.email)) {
       throw createAstralApiError(
         hubResp.status === 429 ? 429 : 401,
         'INVALID_ASTRAL_TOKEN',
-        hubData.error || 'Jeton Astral Connect invalide ou expiré.'
+        (hubData && (hubData.error || hubData.message)) || 'Jeton Astral Connect invalide ou expiré.'
       );
     }
 
-    const hubUser = hubData.user;
     const astralConnect = buildAstralConnectRecord(hubUser, nowIso);
 
     if (action === 'sso-link') {
@@ -256,31 +257,46 @@ export async function handleAstralAuthAction(req, _res, deps = {}) {
         'Content-Type': 'application/json',
         Accept: 'application/json'
       },
-      body: JSON.stringify({ employeeId, code, minLevel })
+      body: JSON.stringify({
+        employeeId,
+        code,
+        minLevel,
+        app: 'E.V.A',
+        platform: String(body.platform || 'E.V.A')
+      })
     });
     const hubData = await parseJsonSafe(hubResp);
+    const empData = (hubData && hubData.employee && typeof hubData.employee === 'object') ? hubData.employee : hubData;
 
-    if (!hubResp.ok || !hubData.valid || !hubData.employee) {
+    if (!hubResp.ok || !hubData || hubData.valid !== true || !empData || (!empData.employeeId && !empData.uid)) {
       const httpStatus = [400, 401, 403, 404, 429].includes(hubResp.status) ? hubResp.status : 401;
       throw createAstralApiError(
         httpStatus,
-        hubData.code || `HUB_HTTP_${httpStatus}`,
+        (hubData && hubData.code) || `HUB_HTTP_${httpStatus}`,
         mapEmployeeVerifyError(hubResp.status, hubData),
         { hubStatus: hubResp.status }
       );
     }
 
-    const astralEmployee = buildAstralEmployeeRecord(hubData.employee, hubData, employeeId, nowIso);
+    const astralEmployee = buildAstralEmployeeRecord(empData, hubData, employeeId, nowIso);
     const userRef = dbApi.collection('users').doc(uid);
+    const existingSnap = await userRef.get();
+    const existingData = existingSnap.exists ? (existingSnap.data() || {}) : {};
     const patch = { astralEmployee };
     if (astralEmployee.displayName) {
       patch.certifiedDisplayName = astralEmployee.displayName;
       patch.displayName = astralEmployee.displayName;
     }
-    if (astralEmployee.photoURL) {
-      const existingSnap = await userRef.get();
-      const existingData = existingSnap.exists ? (existingSnap.data() || {}) : {};
-      if (!existingData.photoURL) patch.photoURL = astralEmployee.photoURL;
+    if (astralEmployee.photoURL && !existingData.photoURL) {
+      patch.photoURL = astralEmployee.photoURL;
+    }
+    if (
+      astralEmployee.email &&
+      (!existingData.email || String(existingData.email).toLowerCase() === String(astralEmployee.email).toLowerCase())
+    ) {
+      patch.astralConnect = Object.assign({}, existingData.astralConnect || {}, buildAstralConnectRecord(empData, nowIso), {
+        linkedByEmail: true
+      });
     }
 
     await userRef.set(patch, { merge: true });
@@ -291,6 +307,7 @@ export async function handleAstralAuthAction(req, _res, deps = {}) {
         ok: true,
         action: 'employee-verify',
         astralEmployee,
+        ...(patch.astralConnect ? { astralConnect: patch.astralConnect } : {}),
         experimentalEnabled: astralEmployee.experimentalEnabled
       }
     };
@@ -317,8 +334,9 @@ export async function handleAstralAuthAction(req, _res, deps = {}) {
       headers: { Accept: 'application/json' }
     });
     const hubData = await parseJsonSafe(hubResp);
+    const empUser = (hubData && hubData.user && typeof hubData.user === 'object') ? hubData.user : hubData;
 
-    if (!hubResp.ok || !hubData.valid || !hubData.user) {
+    if (!hubResp.ok || !hubData || hubData.valid !== true || !empUser || (!empUser.uid && !empUser.employeeId && !empUser.email)) {
       const cleared = Object.assign({}, currentEmp || {}, {
         certified: false,
         sessionToken: null,
@@ -335,7 +353,6 @@ export async function handleAstralAuthAction(req, _res, deps = {}) {
       };
     }
 
-    const empUser = hubData.user;
     const refreshed = Object.assign({}, currentEmp || {}, {
       certified: true,
       uid: empUser.uid || (currentEmp && currentEmp.uid) || null,

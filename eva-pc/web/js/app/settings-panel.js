@@ -1286,111 +1286,122 @@ function renderSettings(section) {
     var devKey = (S.profile && S.profile.devKey) || '';
     var devLabel = (S.profile && S.profile.devKeyLabel) || '';
     var devRole = (S.profile && S.profile.role) || 'user';
-    var roleColors = {creator:'#ffd700',developer:'var(--cyan)',creator_wife:'#ff69b4',user:'#aaa'};
+    var roleColors = {creator:'#ffd700',developer:'var(--cyan)',creator_wife:'#ff69b4',user:'#94a3b8'};
     var roleLabels = {creator:'👑 Créateur',developer:'⚙️ Développeur',creator_wife:'💎 Épouse du créateur',user:'👤 Utilisateur'};
     var aSum = (window.EVAAstral && typeof window.EVAAstral.getAstralIdentitySummary === 'function')
       ? window.EVAAstral.getAstralIdentitySummary(S.profile)
       : { hasCertifiedEmployee: false, hasAstralConnect: false, isCertifiedPseudoLocked: false };
     var empObj = (S.profile && S.profile.astralEmployee) || {};
     var connObj = (S.profile && S.profile.astralConnect) || {};
+    var acctEmail = (S.user && S.user.email) || (S.profile && S.profile.email) || connObj.email || '—';
 
     var expTxt = '';
     if (aSum.hasCertifiedEmployee && aSum.expiresAt) {
       try {
-        expTxt = ' · session valide jusqu\'à ' + new Date(aSum.expiresAt).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+        expTxt = new Date(aSum.expiresAt).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
       } catch (_) {}
     }
+
+    var svgShield = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>';
+    var svgBolt = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>';
+    var svgKey = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/></svg>';
+    var svgEyeOpen = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>';
+
+    var activeRoleColor = esc(roleColors[devRole.toLowerCase()] || roleColors[devRole] || '#94a3b8');
+    var activeRoleName = esc(devLabel || roleLabels[devRole.toLowerCase()] || roleLabels[devRole] || devRole);
 
     c.innerHTML =
       '<div class="settings-section">' +
       '<div class="settings-section-title">Accès &amp; Clés Astral</div>' +
-      '<div style="font-size:0.78em;color:var(--text-muted);margin-bottom:16px;line-height:1.55;">' +
-      'E.V.A combine la vérification haute sécurité <strong>Employé Astral Hub (R-TOTP 60s)</strong>, le SSO <strong>Astral Connect</strong> et les <strong>Clés Développeur Firebase</strong>.' +
+      '<div style="font-size:0.78em;color:var(--text-muted);margin-bottom:14px;line-height:1.5;">' +
+      'Identité Astral Hub liée par e-mail, accréditation employé <strong>R-TOTP 60 s</strong> et clé développeur interne.' +
       '</div>' +
 
-      /* Carte Statut Unifié */
-      '<div style="padding:14px 16px;background:var(--surface2);border:1px solid var(--border);border-radius:14px;margin-bottom:16px;">' +
-        '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding-bottom:10px;border-bottom:1px solid var(--border);">' +
-          '<div style="font-size:0.8em;font-weight:700;color:var(--text);">Accréditation globale</div>' +
+      /* 1. Hero Accréditation Globale */
+      '<div style="padding:14px 16px;background:linear-gradient(145deg,rgba(15,23,42,0.88),rgba(8,14,28,0.92));border:1px solid rgba(0,212,255,0.22);border-radius:14px;margin-bottom:14px;box-shadow:0 8px 24px rgba(0,0,0,0.25);">' +
+        '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px;">' +
+          '<div>' +
+            '<div style="font-size:0.7em;text-transform:uppercase;letter-spacing:0.8px;color:var(--text-muted);">Statut du compte</div>' +
+            '<div style="font-size:0.86em;font-weight:700;color:var(--text);margin-top:2px;">' + esc(acctEmail) + '</div>' +
+          '</div>' +
           '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">' +
-            '<span style="font-size:0.76em;padding:2px 10px;border-radius:999px;border:1px solid rgba(255,255,255,0.14);color:'+esc(roleColors[devRole.toLowerCase()]||roleColors[devRole]||'#aaa')+'">'+esc(roleLabels[devRole.toLowerCase()]||roleLabels[devRole]||devLabel||devRole)+'</span>' +
+            '<span style="display:inline-flex;align-items:center;gap:5px;font-size:0.74em;font-weight:700;padding:3px 10px;border-radius:999px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.14);color:' + activeRoleColor + ';">' + activeRoleName + '</span>' +
             (aSum.hasCertifiedEmployee
-              ? '<span style="font-size:0.76em;padding:2px 10px;border-radius:999px;background:rgba(16,185,129,0.14);border:1px solid rgba(16,185,129,0.45);color:#34d399;font-weight:700;">🛡️ '+esc(aSum.roleTitle||'Employé Astral')+' ('+esc(aSum.employeeId||'')+')</span>'
-              : (aSum.isSessionExpired
-                  ? '<span style="font-size:0.76em;padding:2px 10px;border-radius:999px;background:rgba(245,158,11,0.12);border:1px solid rgba(245,158,11,0.35);color:#fbbf24;">⏳ Session R-TOTP expirée</span>'
-                  : '')) +
+              ? '<span style="display:inline-flex;align-items:center;gap:5px;font-size:0.74em;font-weight:700;padding:3px 10px;border-radius:999px;background:rgba(16,185,129,0.14);border:1px solid rgba(16,185,129,0.45);color:#34d399;">' + svgShield + ' Certifié ' + esc(aSum.employeeId || '') + '</span>'
+              : '<span style="display:inline-flex;align-items:center;gap:5px;font-size:0.72em;font-weight:600;padding:3px 10px;border-radius:999px;background:rgba(245,158,11,0.1);border:1px solid rgba(245,158,11,0.3);color:#fbbf24;">⏳ R-TOTP requis</span>') +
           '</div>' +
         '</div>' +
-        '<div style="margin-top:10px;font-size:0.74em;color:var(--text-muted);display:flex;flex-direction:column;gap:4px;">' +
-          '<div>• <strong>Employé R-TOTP (Astral Hub)</strong> : ' +
-            (aSum.hasCertifiedEmployee
-              ? '<span style="color:#34d399;">Certifié ✓</span> — ' + esc(aSum.certifiedDisplayName || '') + (aSum.grade ? ' (Grade ' + esc(aSum.grade) + ')' : '') + esc(expTxt)
-              : (aSum.isSessionExpired ? '<span style="color:#fbbf24;">Session expirée — saisissez un nouveau code rotatif</span>' : 'Non activé')) +
+
+        '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px;padding-top:10px;border-top:1px solid rgba(255,255,255,0.07);font-size:0.74em;">' +
+          '<div style="padding:8px 10px;border-radius:10px;background:rgba(255,255,255,0.025);border:1px solid rgba(255,255,255,0.06);">' +
+            '<div style="color:var(--text-muted);font-size:0.9em;margin-bottom:2px;">Astral Connect (E-mail)</div>' +
+            '<div style="color:' + (aSum.hasAstralConnect ? '#38bdf8' : '#cbd5e1') + ';font-weight:600;display:flex;align-items:center;justify-content:space-between;gap:6px;">' +
+              '<span>' + (aSum.hasAstralConnect ? esc(connObj.roleTitle || 'Synchronisé ✓') : 'Associé par e-mail') + '</span>' +
+              '<button type="button" onclick="_linkAstralConnect()" style="background:rgba(0,212,255,0.12);border:1px solid rgba(0,212,255,0.3);color:var(--cyan);border-radius:6px;padding:2px 7px;font-size:0.86em;font-weight:600;cursor:pointer;white-space:nowrap;">' + (aSum.hasAstralConnect ? 'Actualiser' : 'Sync') + '</button>' +
+            '</div>' +
           '</div>' +
-          '<div>• <strong>Astral Connect SSO</strong> : ' +
-            (aSum.hasAstralConnect
-              ? '<span style="color:var(--cyan);">Lié ✓</span> — ' + esc(connObj.displayName || connObj.email || '') + (connObj.roleTitle ? ' (' + esc(connObj.roleTitle) + ')' : '')
-              : 'Non lié') +
+          '<div style="padding:8px 10px;border-radius:10px;background:rgba(255,255,255,0.025);border:1px solid rgba(255,255,255,0.06);">' +
+            '<div style="color:var(--text-muted);font-size:0.9em;margin-bottom:2px;">Employé R-TOTP</div>' +
+            '<div style="color:' + (aSum.hasCertifiedEmployee ? '#34d399' : '#94a3b8') + ';font-weight:600;">' +
+              (aSum.hasCertifiedEmployee
+                ? esc(aSum.certifiedDisplayName || aSum.roleTitle) + (expTxt ? ' · ' + esc(expTxt) : '')
+                : (aSum.isSessionExpired ? 'Session expirée' : 'En attente de code')) +
+            '</div>' +
           '</div>' +
-          '<div>• <strong>Clé Développeur (Firebase)</strong> : ' +
-            (devKey ? '<code style="color:var(--cyan)">' + esc(devKey) + '</code>' + (devLabel ? ' — ' + esc(devLabel) : '') : 'Aucune clé active') +
+          '<div style="padding:8px 10px;border-radius:10px;background:rgba(255,255,255,0.025);border:1px solid rgba(255,255,255,0.06);">' +
+            '<div style="color:var(--text-muted);font-size:0.9em;margin-bottom:2px;">Clé Dev Firebase</div>' +
+            '<div style="color:' + (devKey ? 'var(--cyan)' : '#94a3b8') + ';font-weight:600;">' +
+              (devKey ? 'Active ✓ · ••••••••' : 'Aucune clé') +
+            '</div>' +
           '</div>' +
         '</div>' +
       '</div>' +
 
-      /* Section 1 : R-TOTP Employé Astral */
-      '<div style="padding:16px;background:rgba(0,212,255,0.04);border:1px solid rgba(0,212,255,0.22);border-radius:14px;margin-bottom:16px;">' +
-        '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">' +
-          '<div style="font-size:0.86em;font-weight:700;color:var(--cyan);">🛡️ Vérification Employé Astral (Code Rotatif R-TOTP)</div>' +
-          (aSum.hasCertifiedEmployee ? '<span style="font-size:0.72em;color:#34d399;font-weight:700;">ACTIF 1H</span>' : '') +
+      /* 2. Carte Vérification Employé Astral (R-TOTP 60s) */
+      '<div style="padding:16px;background:rgba(0,212,255,0.035);border:1px solid rgba(0,212,255,0.24);border-radius:14px;margin-bottom:14px;">' +
+        '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;flex-wrap:wrap;">' +
+          '<div style="display:flex;align-items:center;gap:7px;font-size:0.86em;font-weight:700;color:var(--cyan);">' + svgShield + ' <span>Vérification Employé Astral (R-TOTP)</span></div>' +
+          '<span style="font-size:0.68em;font-weight:700;letter-spacing:0.5px;padding:2px 8px;border-radius:999px;background:rgba(0,212,255,0.1);border:1px solid rgba(0,212,255,0.28);color:#7dd3fc;">CODE ROTATIF 60S</span>' +
         '</div>' +
-        '<div style="font-size:0.74em;color:var(--text-muted);margin-bottom:12px;line-height:1.5;">' +
-        'Réservé aux membres et collaborateurs Astral Hub : débloque les accréditations expérimentales/bêtas internes, informe E.V.A de votre identité vérifiée et verrouille votre pseudo officiel (sans bloquer CloudWorks).' +
+        '<div style="font-size:0.73em;color:var(--text-muted);margin-bottom:12px;line-height:1.45;">' +
+          'Obligatoire pour certifier votre statut employé et verrouiller votre pseudo officiel (même si vous êtes connecté via Astral Connect).' +
         '</div>' +
-        '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:10px;">' +
+        '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-bottom:10px;">' +
           '<div class="form-field" style="margin:0;">' +
-            '<label class="form-label">Identifiant employé</label>' +
-            '<input type="text" class="form-input" id="sAstralEmployeeId" placeholder="ASTR-0042" maxlength="9" value="'+esc(empObj.employeeId || connObj.employeeId || '')+'" autocomplete="off" spellcheck="false" style="text-transform:uppercase;font-family:monospace;letter-spacing:1px;" oninput="_onAstralEmpIdInput(this)">' +
+            '<label class="form-label" style="font-size:0.72em;">Identifiant employé</label>' +
+            '<input type="text" class="form-input" id="sAstralEmployeeId" placeholder="AAAA-0000" maxlength="9" value="' + esc(empObj.employeeId || connObj.employeeId || '') + '" autocomplete="off" spellcheck="false" style="text-transform:uppercase;font-family:monospace;letter-spacing:1.5px;font-weight:600;" oninput="_onAstralEmpIdInput(this)">' +
           '</div>' +
           '<div class="form-field" style="margin:0;">' +
-            '<label class="form-label">Code rotatif R-TOTP (60s)</label>' +
-            '<input type="text" class="form-input" id="sAstralTotpCode" placeholder="000000" maxlength="6" inputmode="numeric" autocomplete="one-time-code" style="font-family:monospace;letter-spacing:3px;" oninput="_onAstralTotpInput(this)">' +
+            '<label class="form-label" style="font-size:0.72em;">Code rotatif 6 chiffres</label>' +
+            '<input type="text" class="form-input" id="sAstralTotpCode" placeholder="000000" maxlength="6" inputmode="numeric" autocomplete="one-time-code" style="font-family:monospace;letter-spacing:4px;font-weight:700;" oninput="_onAstralTotpInput(this)" onkeydown="if(event.key===\'Enter\')_submitAstralRTotp()">' +
           '</div>' +
         '</div>' +
-        '<div id="sAstralTotpStatus" style="margin:6px 0 10px;font-size:0.78em;min-height:18px"></div>' +
-        '<div style="display:flex;gap:8px;flex-wrap:wrap;">' +
-          '<button type="button" class="btn btn-primary" id="btnVerifyAstralTotp" onclick="_submitAstralRTotp()">🛡️ Vérifier R-TOTP</button>' +
+        '<div id="sAstralTotpStatus" style="display:none;margin:8px 0 10px;padding:8px 11px;border-radius:9px;font-size:0.77em;line-height:1.4;"></div>' +
+        '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">' +
+          '<button type="button" class="btn btn-primary" id="btnVerifyAstralTotp" onclick="_submitAstralRTotp()">' + svgShield + ' Vérifier R-TOTP</button>' +
           (empObj.sessionToken ? '<button type="button" class="btn btn-secondary" onclick="_checkAstralSession()">🔄 Vérifier session</button>' : '') +
-          (empObj.employeeId ? '<button type="button" class="btn btn-secondary" onclick="_unlinkAstralTarget(\'employee\')">Dissocier employé</button>' : '') +
+          (empObj.employeeId ? '<button type="button" class="btn btn-secondary" onclick="_unlinkAstralTarget(\'employee\')">Dissocier</button>' : '') +
         '</div>' +
       '</div>' +
 
-      /* Section 2 : Astral Connect SSO */
-      '<div style="padding:16px;background:var(--surface2);border:1px solid var(--border);border-radius:14px;margin-bottom:16px;">' +
-        '<div style="font-size:0.86em;font-weight:700;color:var(--text);margin-bottom:6px;">⚡ Astral Connect (Compte Astral Hub)</div>' +
-        '<div style="font-size:0.74em;color:var(--text-muted);margin-bottom:12px;line-height:1.5;">' +
-        (aSum.hasAstralConnect
-          ? 'Lié à <strong>' + esc(connObj.displayName || connObj.email || 'Astral Hub') + '</strong>' + (connObj.roleTitle ? ' · ' + esc(connObj.roleTitle) : '') + (connObj.discordUsername ? ' · Discord : ' + esc(connObj.discordUsername) : '') + '.'
-          : 'Connectez ou liez votre compte Astral Hub pour synchroniser automatiquement votre profil, votre grade et votre liaison Discord.') +
-        '</div>' +
-        '<div style="display:flex;gap:8px;flex-wrap:wrap;">' +
-          '<button type="button" class="btn btn-secondary" style="border-color:rgba(0,212,255,0.4);color:#e6f9ff;" onclick="_linkAstralConnect()">' +
-            (aSum.hasAstralConnect ? '🔄 Resynchroniser Astral Connect' : '⚡ Lier avec Astral Connect') +
-          '</button>' +
-          (aSum.hasAstralConnect ? '<button type="button" class="btn btn-secondary" onclick="_unlinkAstralTarget(\'connect\')">Délier</button>' : '') +
-        '</div>' +
-      '</div>' +
-
-      /* Section 3 : Clés Développeur Firebase */
+      /* 3. Carte Clé Développeur Firebase (toujours masquée par défaut + bouton œil) */
       '<div style="padding:16px;background:var(--surface2);border:1px solid var(--border);border-radius:14px;">' +
-        '<div style="font-size:0.86em;font-weight:700;color:var(--text);margin-bottom:8px;">🔑 Clés Développeur (Firebase)</div>' +
-        '<div class="form-field"><label class="form-label">Entrer une clé d\'accès interne</label>' +
-        '<input type="text" class="form-input" id="sDevKey" placeholder="ASTRAL-XXXXX-XXXXX" value="'+esc(devKey)+'" autocomplete="off" spellcheck="false">' +
-        '<div class="settings-row-sub" style="margin-top:4px">Gérées côté Firebase (<code>dev_keys_valid</code>) pour activer les profils historiques Développeur, Créateur ou Épouse. Complémentaire au code R-TOTP Astral Hub.</div></div>' +
-        '<div id="sDevKeyStatus" style="margin:6px 0;font-size:0.8em;min-height:18px"></div>' +
-        '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">' +
-          '<button class="btn btn-primary" onclick="activateDevKeyDirect()">🔑 Activer la clé</button>' +
-          (devKey ? '<button class="btn btn-secondary" onclick="deactivateDevKeyDirect()">Désactiver</button>' : '') +
+        '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;flex-wrap:wrap;">' +
+          '<div style="display:flex;align-items:center;gap:7px;font-size:0.86em;font-weight:700;color:var(--text);">' + svgKey + ' <span>Clé Développeur (Firebase)</span></div>' +
+          '<span style="font-size:0.68em;color:var(--text-muted);padding:2px 8px;border-radius:999px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.08);">Masquée par défaut</span>' +
+        '</div>' +
+        '<div class="form-field" style="margin:0;">' +
+          '<label class="form-label" style="font-size:0.72em;">Clé d\'accès interne</label>' +
+          '<div style="position:relative;display:flex;align-items:center;">' +
+            '<input type="password" class="form-input" id="sDevKey" placeholder="ASTRAL-XXXXX-XXXXX" value="' + esc(devKey) + '" autocomplete="new-password" spellcheck="false" style="padding-right:42px;font-family:monospace;letter-spacing:0.6px;width:100%;">' +
+            '<button type="button" id="btnToggleDevKey" onclick="_toggleDevKeyVisibility()" aria-label="Afficher ou masquer la clé développeur" title="Afficher / masquer" style="position:absolute;right:6px;top:50%;transform:translateY(-50%);width:30px;height:30px;display:flex;align-items:center;justify-content:center;background:transparent;border:none;color:var(--text-muted);cursor:pointer;border-radius:8px;transition:color 0.2s,background 0.2s;" onmouseover="this.style.color=\'var(--cyan)\';this.style.background=\'rgba(255,255,255,0.06)\'" onmouseout="this.style.color=\'var(--text-muted)\';this.style.background=\'transparent\'">' + svgEyeOpen + '</button>' +
+          '</div>' +
+          '<div class="settings-row-sub" style="margin-top:5px;">Active les rôles internes Firebase (<code>dev_keys_valid</code>) en complément d\'Astral Hub.</div>' +
+        '</div>' +
+        '<div id="sDevKeyStatus" style="margin:6px 0;font-size:0.78em;min-height:16px"></div>' +
+        '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;">' +
+          '<button type="button" class="btn btn-primary" onclick="activateDevKeyDirect()">' + svgKey + ' Activer la clé</button>' +
+          (devKey ? '<button type="button" class="btn btn-secondary" onclick="deactivateDevKeyDirect()">Désactiver</button>' : '') +
         '</div>' +
       '</div>' +
       '</div>';
@@ -1536,28 +1547,59 @@ async function _submitAstralRTotp() {
   var btn = document.getElementById('btnVerifyAstralTotp');
   if (!idEl || !codeEl || !window.EVAAstral) return;
   if (btn) { btn.disabled = true; btn.textContent = 'Vérification…'; }
-  if (statusEl) statusEl.innerHTML = '<span style="color:var(--text-muted)">Vérification auprès d\'Astral Hub en cours…</span>';
+  if (statusEl) {
+    statusEl.style.display = 'block';
+    statusEl.style.background = 'rgba(0,212,255,0.08)';
+    statusEl.style.border = '1px solid rgba(0,212,255,0.22)';
+    statusEl.style.color = 'var(--text-muted)';
+    statusEl.textContent = 'Vérification auprès d\'Astral Hub en cours…';
+  }
   try {
     var res = await window.EVAAstral.verifyEmployeeRTotp(idEl.value, codeEl.value);
     var emp = res.astralEmployee || {};
     if (statusEl) {
-      statusEl.innerHTML = '<span style="color:#34d399">✅ Accès employé certifié : ' + esc(emp.displayName || emp.employeeId) + ' · ' + esc(emp.roleTitle || '') + '</span>';
+      statusEl.style.display = 'block';
+      statusEl.style.background = 'rgba(16,185,129,0.12)';
+      statusEl.style.border = '1px solid rgba(16,185,129,0.35)';
+      statusEl.style.color = '#34d399';
+      statusEl.textContent = '✅ Accès employé certifié : ' + (emp.displayName || emp.employeeId) + ' · ' + (emp.roleTitle || '');
     }
     toast('Identité employé Astral certifiée ✓', 'success');
     renderSettings('dev');
   } catch (err) {
     if (statusEl) {
-      statusEl.innerHTML = '<span style="color:#ff6b81">❌ ' + esc((err && err.message) || 'Échec de vérification') + '</span>';
+      statusEl.style.display = 'block';
+      statusEl.style.background = 'rgba(255,77,109,0.1)';
+      statusEl.style.border = '1px solid rgba(255,77,109,0.32)';
+      statusEl.style.color = '#ff6b81';
+      statusEl.textContent = '❌ ' + ((err && err.message) || 'Échec de vérification');
     }
     toast((err && err.message) || 'Code R-TOTP invalide', 'error');
   } finally {
-    if (btn) { btn.disabled = false; btn.textContent = '🛡️ Vérifier R-TOTP'; }
+    if (btn) { btn.disabled = false; btn.textContent = 'Vérifier R-TOTP'; }
   }
+}
+function _toggleDevKeyVisibility() {
+  var inp = document.getElementById('sDevKey');
+  var btn = document.getElementById('btnToggleDevKey');
+  if (!inp || !btn) return;
+  var reveal = inp.type === 'password';
+  inp.type = reveal ? 'text' : 'password';
+  btn.innerHTML = reveal
+    ? '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" x2="22" y1="2" y2="22"/></svg>'
+    : '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>';
+  btn.title = reveal ? 'Masquer la clé' : 'Afficher la clé';
 }
 async function _checkAstralSession() {
   if (!window.EVAAstral) return;
   var statusEl = document.getElementById('sAstralTotpStatus');
-  if (statusEl) statusEl.innerHTML = '<span style="color:var(--text-muted)">Contrôle de la session sur Astral Hub…</span>';
+  if (statusEl) {
+    statusEl.style.display = 'block';
+    statusEl.style.background = 'rgba(0,212,255,0.08)';
+    statusEl.style.border = '1px solid rgba(0,212,255,0.22)';
+    statusEl.style.color = 'var(--text-muted)';
+    statusEl.textContent = 'Contrôle de la session sur Astral Hub…';
+  }
   try {
     var res = await window.EVAAstral.checkEmployeeSession();
     if (res && res.valid) {
@@ -1567,7 +1609,13 @@ async function _checkAstralSession() {
     }
     renderSettings('dev');
   } catch (err) {
-    if (statusEl) statusEl.innerHTML = '<span style="color:#ff6b81">❌ ' + esc(err.message || 'Erreur réseau') + '</span>';
+    if (statusEl) {
+      statusEl.style.display = 'block';
+      statusEl.style.background = 'rgba(255,77,109,0.1)';
+      statusEl.style.border = '1px solid rgba(255,77,109,0.32)';
+      statusEl.style.color = '#ff6b81';
+      statusEl.textContent = '❌ ' + (err.message || 'Erreur réseau');
+    }
     toast('Impossible de vérifier la session', 'error');
   }
 }
@@ -1593,6 +1641,7 @@ async function _unlinkAstralTarget(target) {
 window._onAstralEmpIdInput = _onAstralEmpIdInput;
 window._onAstralTotpInput = _onAstralTotpInput;
 window._submitAstralRTotp = _submitAstralRTotp;
+window._toggleDevKeyVisibility = _toggleDevKeyVisibility;
 window._checkAstralSession = _checkAstralSession;
 window._linkAstralConnect = _linkAstralConnect;
 window._unlinkAstralTarget = _unlinkAstralTarget;
