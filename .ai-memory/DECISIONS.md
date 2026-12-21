@@ -88,3 +88,15 @@
   - Toute configuration/état lié au compte (`preferences`/clés API, `connectors`/comptes Google Workspace + jetons OAuth, `quotas`, `city`, `experimentalFeatures`, `tutorialCompleted`, préférences Voix/TTS) vit **exclusivement** dans Firestore (`users/{uid}`) et dans `window.S` isolé par UID. Seuls les identifiants matériels/session locale (`cw_device_id`, `cw_hostname`, `eva_device_fp`, `eva_session_id`), la détection cache navigateur WebLLM (`eva_webllm_cached_*`), l'alerte d'installation PWA (`pwa.js`) et le jeton Firebase Auth SDK (`firebase:authUser:...`) restent côté navigateur.
   - `auth.js` (`evaPurgeLegacyLocalData()`, `evaResetAccountMemory()`, `evaSignOut()`) purge activement les anciennes clés partagées `eva_*` et remet à zéro `S` + les caches `EVAConnectors`/`EVAQuotas` à chaque boot, changement d'utilisateur et déconnexion ; `loadProfile()` réassigne `S.config = Object.assign({}, S.profile.preferences || {})` sans jamais fusionner d'état résiduel.
   - Dans `settings-panel.js` (section `usage`), la résolution du modèle actif dépend strictement du provider actif (`_modelKeyByProv[_curProv]`) afin d'éviter qu'un champ d'un autre fournisseur (`pollinationsModel: 'openai'`) s'affiche sous Gemini.
+
+## Dossiers vivants Astral Archive (Backblaze B2 — projet `p-i3qhju-mxwibu6j`)
+
+- **Guide Officiel & Fonctionnement (L2+)** : `docKey: "eva-guide-officiel"` (`minGrade: "2"`, version actuelle `v1.1`, archive ID `arc-yyrbnp-mxxvpl6o`).
+- **Architecture, Sécurité & Exploitation (L4+)** : `docKey: "eva-architecture-securite"` (`minGrade: "4"`, version actuelle `v1.1`, archive ID `arc-2xf3qh-mxxvpmm8`).
+- **Logo officiel Brand Kit Astral Hub** : `br-logo-eva` (`https://eva.astraltechnologie.fr/assets/images/eva-logo.png`, SVG `eva-logo.svg`).
+- **Astral Mail & Isolation JWT** :
+  - `EVA_V4_fixed_v4/api/astral/mail.js` + `lib/astral/astralMailCore.js` (7 fonctions Vercel au total ≤ 12 Hobby) proxifient `https://www.astraltechnologie.fr/api/mail/*`.
+  - Les JWT Astral Connect (`ssoToken`) et R-TOTP (`employeeSessionToken`) sont stockés exclusivement côté serveur dans `users/{uid}/astralPrivate/session` (`allow read, write: if false;`), jamais dans les documents profil lisibles par le client. L'expiration du JWT webmail ne révoque jamais la certification Employé R-TOTP permanente.
+  - Les e-mails transactionnels serveur (`welcome`, `report-alert`, `support-reply`) utilisent `ASTRAL_MAIL_WEBHOOK_SECRET` (optionnel, dégradation gracieuse si absent) et `EVA_SUPPORT_ALERT_EMAIL`.
+- **Règle de préservation Desktop** : ne JAMAIS écraser `eva-pc/web/chat.html` (`#chat-splash` + custom titlebar) ni `eva-pc/web/app-login.html` (portail navigateur Electron) par les versions Web.
+- **Règle permanente** : à chaque évolution majeure d'architecture, de routes HTTP, de noms de variables `.env` ou de sécurité, régénérer le PDF concerné (logos Astral + E.V.A, thème sombre, noms de variables uniquement — jamais de valeur secrète) et le ré-uploader via `POST /api/agent/archives` avec le **même `docKey`** en incrémentant `version` (`v1.1`, `v2.0`, etc.). Ne pas publier de communiqué Discord/annonces sans validation explicite.

@@ -2078,6 +2078,20 @@ async function finish() {
       }, { merge: true }).catch(function(){});
     }
 
+    // E-mail de bienvenue Astral Mail (best-effort, borné à 2,5 s pour ne pas ralentir le démarrage)
+    try {
+      var idTok = await currentUser.getIdToken();
+      var ac = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      var tm = ac ? setTimeout(function(){ ac.abort(); }, 2500) : null;
+      await fetch('/api/astral/mail', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + idTok },
+        body: JSON.stringify({ action: 'welcome' }),
+        signal: ac ? ac.signal : undefined
+      }).catch(function(){});
+      if (tm) clearTimeout(tm);
+    } catch(_){}
+
     window.location.href = '/chat';
   } catch(e) {
     window.location.href = '/chat';

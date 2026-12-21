@@ -1409,7 +1409,26 @@ function renderSettings(section) {
         '</div>' +
       '</div>' +
 
-      /* 3. Carte Clé Développeur Firebase (toujours masquée par défaut + bouton œil) */
+      /* 3. Carte Astral Mail & Charte Commune (Astral Hub) */
+      '<div style="padding:16px;background:rgba(167,139,250,0.04);border:1px solid rgba(167,139,250,0.24);border-radius:14px;margin-bottom:14px;">' +
+        '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;flex-wrap:wrap;">' +
+          '<div style="display:flex;align-items:center;gap:7px;font-size:0.86em;font-weight:700;color:#c4b5fd;">' +
+            '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><polyline points="22,6 12,13 2,6"/></svg>' +
+            '<span>Astral Mail &amp; Charte Commune</span>' +
+          '</div>' +
+          '<span style="font-size:0.68em;font-weight:700;letter-spacing:0.4px;padding:2px 8px;border-radius:999px;background:rgba(167,139,250,0.14);border:1px solid rgba(167,139,250,0.38);color:#c4b5fd;">ASTRAL HUB</span>' +
+        '</div>' +
+        '<div style="font-size:0.73em;color:var(--text-muted);margin-bottom:10px;line-height:1.45;">' +
+          'Messagerie officielle <strong>@astraltechnologie.fr</strong>, templates brandés et logos communs (Astral &amp; E.V.A) reliés directement à Astral Hub.' +
+        '</div>' +
+        '<div id="sAstralMailStatusLine" style="font-size:0.74em;color:#cbd5e1;margin-bottom:10px;">Boîte intégrée dans l\'onglet <strong>Mails</strong>' + (aSum.gradeLevel >= 4 ? ' (accès Level 4+ actif)' : ' (accès selon grade Level 4+ ou adresse @astraltechnologie.fr)') + '.</div>' +
+        '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">' +
+          '<button type="button" class="btn btn-primary" onclick="if(typeof closeSettingsModal===\'function\')closeSettingsModal();if(typeof setView===\'function\')setView(\'mail\');if(window.EVAMail&&window.EVAMail.setProvider)window.EVAMail.setProvider(\'astral\');">Ouvrir Astral Mail</button>' +
+          '<button type="button" class="btn btn-secondary" onclick="_linkAstralConnect()">Synchroniser session mail</button>' +
+        '</div>' +
+      '</div>' +
+
+      /* 4. Carte Clé Développeur Firebase (toujours masquée par défaut + bouton œil) */
       '<div style="padding:16px;background:var(--surface2);border:1px solid var(--border);border-radius:14px;">' +
         '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;flex-wrap:wrap;">' +
           '<div style="display:flex;align-items:center;gap:7px;font-size:0.86em;font-weight:700;color:var(--text);">' + svgKey + ' <span>Clé Développeur (Firebase)</span></div>' +

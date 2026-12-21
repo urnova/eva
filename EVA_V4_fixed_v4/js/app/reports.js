@@ -202,6 +202,15 @@ async function submitReport() {
       resolvedAt: null
     };
     await db.collection('reports').add(reportData);
+    if ((reportData.priority === 'high' || reportData.priority === 'critical') && window.EVAAstralMail) {
+      window.EVAAstralMail.sendReportAlert({
+        reportType: reportData.type,
+        priority: reportData.priority,
+        description: desc,
+        platform: window.eva ? 'PC Desktop (Windows)' : 'Web / Mobile',
+        source: 'eva-report-modal'
+      }).catch(function(){});
+    }
     closeReportModal();
     toast('Rapport envoyé. Merci !', 'success');
     updateReportBadge();
@@ -269,6 +278,15 @@ async function submitEvaAutoReport(opts) {
   };
   try {
     var docRef = await db.collection('reports').add(reportData);
+    if ((reportData.priority === 'high' || reportData.priority === 'critical') && window.EVAAstralMail) {
+      window.EVAAstralMail.sendReportAlert({
+        reportType: rType,
+        priority: reportData.priority,
+        description: desc,
+        platform: platform,
+        source: reportData.reportSource
+      }).catch(function(){});
+    }
     updateReportBadge();
     if (window._currentView === 'reports' && typeof loadReports === 'function') loadReports();
     if (typeof toast === 'function') toast("Rapport envoyé aux développeurs de la part d'E.V.A ✓", 'success');
@@ -393,6 +411,39 @@ function renderReports() {
       if (confirm('Supprimer ce rapport définitivement ?')) deleteReport(id);
     });
   });
+  list.querySelectorAll('.btn-rp-mail-reply').forEach(function(btn) {
+    btn.addEventListener('click', async function(e) {
+      e.stopPropagation();
+      var id = this.dataset.rid;
+      var r = RS.allReports.find(function(x){ return x.id === id; });
+      if (!r || !r.userEmail || !window.EVAAstralMail) return;
+      var notesEl = list.querySelector('.rp-admin-notes[data-rid="'+id+'"]');
+      var msg = (notesEl ? notesEl.value : '').trim();
+      if (!msg) {
+        toast('Écrivez votre réponse dans les notes avant d\'envoyer par Astral Mail.', 'warning');
+        if (notesEl) notesEl.focus();
+        return;
+      }
+      var origLabel = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = 'Envoi…';
+      try {
+        await window.EVAAstralMail.sendSupportReply({
+          to: r.userEmail,
+          subject: 'Suivi de votre signalement E.V.A (' + (r.status || 'en cours') + ')',
+          text: 'Bonjour ' + (r.userName || '') + ',\n\n' + msg + '\n\nMerci pour votre retour,\nL\'équipe E.V.A — Astral Technologie',
+          template: 'support_reply'
+        });
+        toast('Réponse Astral Mail envoyée à ' + r.userEmail + ' ✓', 'success');
+        btn.textContent = '✓ Envoyé';
+        setTimeout(function(){ btn.textContent = origLabel; btn.disabled = false; }, 2200);
+      } catch (err) {
+        toast('Erreur Astral Mail : ' + ((err && err.message) || err), 'error');
+        btn.textContent = origLabel;
+        btn.disabled = false;
+      }
+    });
+  });
 }
 
 function buildReportCard(r) {
@@ -445,6 +496,7 @@ function buildReportCard(r) {
         '<div class="rp-detail-lbl" style="margin-top:10px;">Notes admin</div>',
         '<textarea class="rp-admin-notes" data-rid="'+r.id+'" placeholder="Notes internes...">'+esc(r.adminNotes||'')+'</textarea>',
         '<button class="btn-rp-save" data-rid="'+r.id+'">💾 Sauvegarder</button>',
+        (r.userEmail ? '<button class="btn-rp-mail-reply" data-rid="'+r.id+'" style="background:rgba(167,139,250,0.14);border:1px solid rgba(167,139,250,0.38);color:#c4b5fd;padding:6px 12px;border-radius:8px;font-size:0.75em;font-weight:600;cursor:pointer;margin-left:6px;">✉ Répondre (Astral Mail)</button>' : ''),
         '<button class="btn-rp-del" data-rid="'+r.id+'">🗑 Supprimer</button>',
       '</div>',
     '</div>'

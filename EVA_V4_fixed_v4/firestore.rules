@@ -35,6 +35,11 @@ service cloud.firestore {
         allow write: if false;
       }
 
+      // ════ Jetons de session Astral Connect / R-TOTP (backend uniquement) ════
+      match /astralPrivate/{docId} {
+        allow read, write: if false;
+      }
+
       // ════ Sessions Actives ════
       match /sessions/{sessionId} {
         allow read, write: if isOwner(userId);

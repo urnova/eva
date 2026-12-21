@@ -170,12 +170,20 @@ export async function handleAstralAuthAction(req, _res, deps = {}) {
       }
 
       await userRef.set(updatePayload, { merge: true });
+      await userRef.collection('astralPrivate').doc('session').set({
+        ssoToken: token,
+        astralUid: hubUser.uid || null,
+        email: hubUser.email || null,
+        gradeLevel: Number(hubUser.gradeLevel || 0),
+        ssoUpdatedAt: nowIso
+      }, { merge: true });
       return {
         status: 200,
         body: {
           ok: true,
           action: 'sso-link',
           astralConnect,
+          mailSessionReady: true,
           certifiedDisplayName: updatePayload.certifiedDisplayName || existingData.certifiedDisplayName || null
         }
       };
@@ -216,6 +224,14 @@ export async function handleAstralAuthAction(req, _res, deps = {}) {
       }
       await userRef.set(patch, { merge: true });
     }
+
+    await userRef.collection('astralPrivate').doc('session').set({
+      ssoToken: token,
+      astralUid: hubUser.uid || null,
+      email: hubUser.email || firebaseUser.email || null,
+      gradeLevel: Number(hubUser.gradeLevel || 0),
+      ssoUpdatedAt: nowIso
+    }, { merge: true });
 
     const customToken = await authApi.createCustomToken(evaUid, {
       astralUid: hubUser.uid || null,
@@ -278,20 +294,23 @@ export async function handleAstralAuthAction(req, _res, deps = {}) {
     }
 
     const astralEmployee = buildAstralEmployeeRecord(empData, hubData, employeeId, nowIso);
+    const empSessionToken = astralEmployee.sessionToken || null;
+    const publicAstralEmployee = Object.assign({}, astralEmployee);
+    delete publicAstralEmployee.sessionToken;
     const userRef = dbApi.collection('users').doc(uid);
     const existingSnap = await userRef.get();
     const existingData = existingSnap.exists ? (existingSnap.data() || {}) : {};
-    const patch = { astralEmployee };
-    if (astralEmployee.displayName) {
-      patch.certifiedDisplayName = astralEmployee.displayName;
-      patch.displayName = astralEmployee.displayName;
+    const patch = { astralEmployee: publicAstralEmployee };
+    if (publicAstralEmployee.displayName) {
+      patch.certifiedDisplayName = publicAstralEmployee.displayName;
+      patch.displayName = publicAstralEmployee.displayName;
     }
-    if (astralEmployee.photoURL && !existingData.photoURL) {
-      patch.photoURL = astralEmployee.photoURL;
+    if (publicAstralEmployee.photoURL && !existingData.photoURL) {
+      patch.photoURL = publicAstralEmployee.photoURL;
     }
     if (
-      astralEmployee.email &&
-      (!existingData.email || String(existingData.email).toLowerCase() === String(astralEmployee.email).toLowerCase())
+      publicAstralEmployee.email &&
+      (!existingData.email || String(existingData.email).toLowerCase() === String(publicAstralEmployee.email).toLowerCase())
     ) {
       patch.astralConnect = Object.assign({}, existingData.astralConnect || {}, buildAstralConnectRecord(empData, nowIso), {
         linkedByEmail: true
@@ -299,15 +318,24 @@ export async function handleAstralAuthAction(req, _res, deps = {}) {
     }
 
     await userRef.set(patch, { merge: true });
+    if (empSessionToken) {
+      await userRef.collection('astralPrivate').doc('session').set({
+        employeeSessionToken: empSessionToken,
+        employeeId: publicAstralEmployee.employeeId || employeeId,
+        gradeLevel: Number(publicAstralEmployee.gradeLevel || 0),
+        employeeUpdatedAt: nowIso
+      }, { merge: true });
+    }
 
     return {
       status: 200,
       body: {
         ok: true,
         action: 'employee-verify',
-        astralEmployee,
+        astralEmployee: publicAstralEmployee,
         ...(patch.astralConnect ? { astralConnect: patch.astralConnect } : {}),
-        experimentalEnabled: astralEmployee.experimentalEnabled
+        mailSessionReady: !!empSessionToken,
+        experimentalEnabled: publicAstralEmployee.experimentalEnabled
       }
     };
   }
@@ -315,10 +343,14 @@ export async function handleAstralAuthAction(req, _res, deps = {}) {
   if (action === 'session-check') {
     const { uid } = await verifyReq(req);
     const userRef = dbApi.collection('users').doc(uid);
-    const userSnap = await userRef.get();
+    const [userSnap, privSnap] = await Promise.all([
+      userRef.get(),
+      userRef.collection('astralPrivate').doc('session').get().catch(() => ({ exists: false, data: () => ({}) }))
+    ]);
     const data = userSnap.exists ? (userSnap.data() || {}) : {};
+    const privData = privSnap.exists ? (privSnap.data() || {}) : {};
     const currentEmp = data.astralEmployee || null;
-    const sessionToken = String(body.sessionToken || (currentEmp && currentEmp.sessionToken) || '').trim();
+    const sessionToken = String(body.sessionToken || privData.employeeSessionToken || (currentEmp && currentEmp.sessionToken) || '').trim();
 
     if (!sessionToken) {
       return {
@@ -397,6 +429,14 @@ export async function handleAstralAuthAction(req, _res, deps = {}) {
     }
 
     await userRef.set(patch, { merge: true });
+    const privRef = userRef.collection('astralPrivate').doc('session');
+    if (target === 'all') {
+      await privRef.delete().catch(() => {});
+    } else if (target === 'employee') {
+      await privRef.set({ employeeSessionToken: null, employeeUpdatedAt: nowIso }, { merge: true }).catch(() => {});
+    } else if (target === 'connect') {
+      await privRef.set({ ssoToken: null, ssoUpdatedAt: nowIso }, { merge: true }).catch(() => {});
+    }
     return {
       status: 200,
       body: { ok: true, action: 'unlink', target, patch }

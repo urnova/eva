@@ -988,6 +988,14 @@
     } else {
       disabled.push('Gmail');
     }
+    var astralMailSum = (w.EVAAstral && typeof w.EVAAstral.getAstralIdentitySummary === 'function')
+      ? w.EVAAstral.getAstralIdentitySummary() : null;
+    if (astralMailSum && (astralMailSum.hasAstralConnect || astralMailSum.hasCertifiedEmployee) && w.EVAAstralMail) {
+      parts.push(
+        '• Astral Mail (@astraltechnologie.fr — templates officiels Astral Hub) : ' +
+        'utilise [ACTION:{"type":"astral_mail","op":"list|send","folder":"inbox|clients|sent|spam","template":"custom|support_reply|project_update|invitation|newsletter|security_alert|maintenance","identityId":"optionnel (ex: eva)","to":"destinataire@exemple.com","subject":"...","body":"...","ctaLabel":"optionnel","ctaUrl":"optionnel"}] — privilégie Astral Mail pour tout e-mail officiel Astral/E.V.A, support ou mise à jour projet. JAMAIS d\'envoi sans confirmation humaine.'
+      );
+    }
     if (st.gdrive.mode !== 'off') {
       parts.push(
         '• Google Drive [' + st.gdrive.mode.toUpperCase() + (st.gdrive.mcpUrl ? (' — ' + st.gdrive.mcpUrl) : (' — ' + _describeSectionAccounts('gdrive'))) + '] : ' +
@@ -1450,6 +1458,77 @@
     return { pendingConfirmation: true, cardConfig: mailConfirmOpts };
   }
 
+  /* ── Astral Mail (@astraltechnologie.fr — Astral Hub API + templates officiels) ── */
+  async function handleAstralMailAction(action) {
+    action = action || {};
+    if (!w.EVAAstralMail) {
+      return { disabled: true, service: 'Astral Mail', note: 'Module Astral Mail indisponible.' };
+    }
+    var op = String(action.op || 'list').toLowerCase();
+    if (op === 'list' || op === 'read' || op === 'inbox') {
+      try {
+        var folder = String(action.folder || 'inbox');
+        var res = folder === 'sent'
+          ? await w.EVAAstralMail.getOutbox(8)
+          : await w.EVAAstralMail.getInbox(folder, 8);
+        var rawList = Array.isArray(res && res.items) ? res.items : (Array.isArray(res && res.messages) ? res.messages : []);
+        var mapped = rawList.slice(0, 8).map(function(m) {
+          return {
+            id: m.id,
+            provider: 'astral',
+            from: m.from || m.fromEmail || (m.senderName || 'Astral Mail'),
+            subject: m.subject || '(Sans objet)',
+            snippet: String(m.text || m.snippet || '').slice(0, 160),
+            date: m.receivedAt || m.sentAt || m.createdAt || '',
+            accountEmail: 'Astral Mail'
+          };
+        });
+        if (!action._structured) renderGmailListCard(mapped);
+        return { account: 'Astral Mail (@astraltechnologie.fr)', folder: folder, emails: mapped };
+      } catch (err) {
+        if (err && err.needsAstralAuth) {
+          return { needsAuth: true, service: 'Astral Mail', note: err.message };
+        }
+        throw err;
+      }
+    }
+
+    var resolvedTo = resolveContactRecipient(action.to || '');
+    var finalTo = (resolvedTo && resolvedTo.email) || (action.to || '');
+    var toLabel = (resolvedTo && resolvedTo.contact)
+      ? (resolvedTo.contact.name + ' <' + resolvedTo.email + '>')
+      : (finalTo || '(destinataire à confirmer)');
+    var tpl = String(action.template || 'custom');
+    var mailConfirmOpts = {
+      service: 'astral_mail',
+      badge: 'Astral Mail',
+      badgeCls: 'agent-gmail',
+      summary: 'E-mail Astral Mail prêt vers ' + toLabel + ' (modèle : ' + tpl + ')',
+      details: 'Objet : ' + (action.subject || 'Message E.V.A') +
+        (action.identityId ? ('\nIdentité : ' + action.identityId) : '') +
+        '\nMessage :\n' + (action.body || action.text || ''),
+      confirmLabel: 'Envoyer via Astral Mail',
+      onConfirm: async function() {
+        if (!finalTo || finalTo.indexOf('@') === -1) {
+          throw new Error('Adresse e-mail introuvable pour « ' + (action.to || '') + ' ».');
+        }
+        await w.EVAAstralMail.send({
+          to: finalTo,
+          subject: action.subject || 'Message E.V.A',
+          text: action.body || action.text || '',
+          template: tpl,
+          priority: action.priority || 'normal',
+          identityId: action.identityId || undefined,
+          ctaLabel: action.ctaLabel || undefined,
+          ctaUrl: action.ctaUrl || undefined
+        });
+        return 'E-mail Astral Mail envoyé à ' + toLabel + ' ✓';
+      }
+    };
+    if (!action._structured) renderConfirmationCard(mailConfirmOpts);
+    return { pendingConfirmation: true, cardConfig: mailConfirmOpts };
+  }
+
   /* ── GitHub, Drive, Slack/Discord & MCP Custom Dispatcher ── */
   async function handleGithubQuery(action) {
     var st = loadState();
@@ -1725,6 +1804,22 @@
           notice: cardNotice,
           emptyMessage: emptyMsg,
           events: cItems.slice(0, 10)
+        }) + '\n```'
+      };
+    }
+    if (act.type === 'astral_mail') {
+      var amRes = await handleAstralMailAction(act);
+      if (!amRes) return null;
+      if (amRes.disabled || amRes.needsAuth || amRes.pendingConfirmation) return amRes;
+      var amItems = amRes.emails || [];
+      return {
+        kind: 'mail',
+        data: amRes,
+        cardBlock: '```eva-mail\n' + _safeCardJson({
+          title: 'Astral Mail (@astraltechnologie.fr)',
+          account: 'Astral Mail',
+          query: amRes.folder || 'inbox',
+          emails: amItems.slice(0, 8)
         }) + '\n```'
       };
     }
@@ -2194,6 +2289,7 @@
     buildSystemPromptAddendum: buildSystemPromptAddendum,
     handleCalendarAction: handleCalendarAction,
     handleGmailAction: handleGmailAction,
+    handleAstralMailAction: handleAstralMailAction,
     handleGithubQuery: handleGithubQuery,
     handleConnectorAction: handleConnectorAction,
     runActionStructured: runActionStructured,
@@ -2385,12 +2481,19 @@
      VUE MAILS DÉDIÉE (#viewMail) — Lecture, Résumé EVA, Réponse & Rédaction
      ═══════════════════════════════════════════════════════════════════════ */
   var _mailFilter = 'inbox';
+  var _mailProvider = 'gmail'; // 'gmail' | 'astral'
   var _mailAccountFilter = 'all';
   var _mailQuery = '';
   var _mailItems = [];
   var _mailSelected = null;
   var _mailLastError = null;
   var _mailEditingContactId = '';
+  var _astralMailIdentities = [];
+  var _astralMailContacts = [];
+  var _astralMailMeta = null;
+  var _astralMailError = null;
+  var _astralMailFilter = 'inbox';
+  var _astralMailLoadedOnce = false;
 
   async function _saveContactFromUi() {
     var nameEl = document.getElementById('ctNameInput');
@@ -2701,6 +2804,198 @@
     }
   }
 
+  function _mailProviderBarHtml() {
+    var gmailActive = _mailProvider !== 'astral';
+    var aSum = (w.EVAAstral && typeof w.EVAAstral.getAstralIdentitySummary === 'function')
+      ? w.EVAAstral.getAstralIdentitySummary() : null;
+    var aBadge = (aSum && aSum.gradeLevel >= 4) ? ' · L' + aSum.gradeLevel : '';
+    return '<div class="mail-account-bar" style="margin-bottom:6px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;">' +
+      '<button type="button" class="mail-acc-pill' + (gmailActive ? ' active' : '') + '" onclick="EVAMail.setProvider(\'gmail\')">Gmail (Workspace)</button>' +
+      '<button type="button" class="mail-acc-pill' + (!gmailActive ? ' active' : '') + '" style="' + (!gmailActive ? 'background:rgba(167,139,250,0.2);border-color:rgba(167,139,250,0.5);color:#ddd6fe;' : '') + '" onclick="EVAMail.setProvider(\'astral\')">Astral Mail (@astraltechnologie.fr' + _esc(aBadge) + ')</button>' +
+    '</div>';
+  }
+
+  function _astralMailToolbarHtml() {
+    var ph = _astralMailFilter === 'contacts' ? 'Rechercher un contact Astral...' : 'Filtrer les e-mails Astral...';
+    var tabs = [
+      ['inbox', 'Boîte de réception'],
+      ['clients', 'Clients'],
+      ['sent', 'Envoyés'],
+      ['spam', 'Spam'],
+      ['trash', 'Corbeille'],
+      ['contacts', 'Contacts Astral' + (_astralMailContacts.length ? ' (' + _astralMailContacts.length + ')' : '')]
+    ];
+    return '<div class="mail-toolbar">' +
+      _mailProviderBarHtml() +
+      '<div class="mail-toolbar-row">' +
+        '<div class="mail-tabs">' +
+          tabs.map(function(tb) {
+            return '<button type="button" class="mail-tab' + (_astralMailFilter === tb[0] ? ' active' : '') + '" onclick="EVAMail.setFilter(\'' + tb[0] + '\')">' + _esc(tb[1]) + '</button>';
+          }).join('') +
+        '</div>' +
+        '<input type="search" id="mailSearchInput" class="mail-search" placeholder="' + ph + '" value="' + _esc(_mailQuery) + '" onkeydown="if(event.key===\'Enter\')EVAMail.search(this.value)">' +
+      '</div>' +
+    '</div>';
+  }
+
+  function _renderAstralMailView(root) {
+    if (_astralMailError) {
+      var ae = _astralMailError;
+      var needsSync = ae.needsAstralAuth || ae.code === 'ASTRAL_MAIL_REAUTH_REQUIRED';
+      root.innerHTML =
+        '<div class="mail-shell">' +
+          _astralMailToolbarHtml() +
+          '<div class="mail-onboard-card" style="border-color:rgba(167,139,250,0.3);">' +
+            '<div style="font-size:1.02em;font-weight:700;color:#ddd6fe;margin-bottom:6px;">' + (needsSync ? 'Synchronisation Astral Connect requise' : 'Accès Astral Mail indisponible') + '</div>' +
+            '<p style="font-size:0.84em;color:#b4b4c6;line-height:1.6;margin-bottom:14px;">' + _esc(ae.message || 'Impossible de joindre Astral Mail.') + '</p>' +
+            '<div style="display:flex;gap:8px;flex-wrap:wrap;">' +
+              (needsSync && w.EVAAstral
+                ? '<button type="button" class="btn btn-primary" onclick="EVAAstral.loginWithAstralConnect({mode:\'link\'})">Synchroniser Astral Connect</button>'
+                : '') +
+              '<button type="button" class="btn btn-secondary" onclick="EVAMail.load()">Réessayer</button>' +
+            '</div>' +
+          '</div>' +
+        '</div>';
+      return;
+    }
+
+    var hasEvaId = _astralMailIdentities.some(function(x) {
+      return String(x.id || '').toLowerCase() === 'eva' || String(x.email || '').toLowerCase() === 'eva@astraltechnologie.fr';
+    });
+    var aSum = (w.EVAAstral && typeof w.EVAAstral.getAstralIdentitySummary === 'function')
+      ? w.EVAAstral.getAstralIdentitySummary() : null;
+    var setupBanner = (!hasEvaId && aSum && aSum.gradeLevel >= 5)
+      ? '<div style="margin-bottom:10px;padding:10px 14px;border-radius:12px;background:rgba(167,139,250,0.08);border:1px solid rgba(167,139,250,0.28);display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">' +
+          '<span style="font-size:0.8em;color:#ddd6fe;">L\'expéditeur officiel <strong>E.V.A (eva@astraltechnologie.fr)</strong> n\'est pas encore enregistré sur Astral Hub.</span>' +
+          '<button type="button" class="btn btn-primary" style="font-size:0.74em;padding:5px 11px;" onclick="EVAMail.setupEvaIdentity()">Configurer eva@astraltechnologie.fr</button>' +
+        '</div>'
+      : '';
+
+    if (_astralMailFilter === 'contacts') {
+      var qC = _normStr(_mailQuery);
+      var filteredC = qC
+        ? _astralMailContacts.filter(function(c) {
+            return _normStr(c.name || '').indexOf(qC) !== -1 || String(c.email || '').toLowerCase().indexOf(qC) !== -1;
+          })
+        : _astralMailContacts;
+      var ctHtml = filteredC.length
+        ? filteredC.map(function(c) {
+            var je = _esc(c.email || '').replace(/'/g, "\\'");
+            var ji = _esc(c.id || '').replace(/'/g, "\\'");
+            return '<div class="mail-contact-card">' +
+              '<div class="mail-contact-top">' +
+                _avatarCircleHtml({ name: c.name, email: c.email }, 'sm') +
+                '<div style="min-width:0;flex:1;"><div class="gws-avatar-name">' + _esc(c.name) + '</div><div class="gws-avatar-email">' + _esc(c.email) + '</div></div>' +
+                (c.tag ? '<span style="font-size:0.65em;padding:2px 7px;border-radius:999px;background:rgba(167,139,250,0.14);color:#c4b5fd;">' + _esc(c.tag) + '</span>' : '') +
+              '</div>' +
+              (c.note ? '<div style="font-size:0.74em;color:#94a3b8;">' + _esc(c.note) + '</div>' : '') +
+              '<div class="mail-contact-actions">' +
+                '<button type="button" class="btn btn-primary" style="font-size:0.73em;padding:5px 10px;" onclick="EVAMail.openCompose({provider:\'astral\',to:\'' + je + '\'})">Écrire</button>' +
+                '<button type="button" class="btn btn-secondary" style="font-size:0.73em;padding:5px 9px;color:#f87171;" onclick="EVAMail.removeAstralContact(\'' + ji + '\')">Supprimer</button>' +
+              '</div>' +
+            '</div>';
+          }).join('')
+        : '<div style="padding:26px;text-align:center;color:#9a9aa8;font-size:0.84em;grid-column:1/-1;">Aucun contact Astral Mail trouvé.</div>';
+      root.innerHTML =
+        '<div class="mail-shell">' +
+          _astralMailToolbarHtml() +
+          setupBanner +
+          '<div class="mail-contacts-panel">' +
+            '<div class="mail-contact-form">' +
+              '<div style="font-weight:700;font-size:0.86em;color:#f3f4f8;margin-bottom:8px;">Ajouter un contact Astral Hub</div>' +
+              '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px;margin-bottom:8px;">' +
+                '<input id="amCtName" class="form-input" placeholder="Nom">' +
+                '<input id="amCtEmail" class="form-input" placeholder="email@exemple.com">' +
+                '<input id="amCtNote" class="form-input" placeholder="Note / contexte">' +
+              '</div>' +
+              '<button type="button" class="btn btn-primary" style="font-size:0.78em;padding:7px 14px;" onclick="EVAMail.saveAstralContact()">+ Enregistrer sur Astral Hub</button>' +
+            '</div>' +
+            '<div class="mail-contacts-grid">' + ctHtml + '</div>' +
+          '</div>' +
+        '</div>';
+      return;
+    }
+
+    var q = _normStr(_mailQuery);
+    var shown = q
+      ? _mailItems.filter(function(m) {
+          return _normStr(m.from || '').indexOf(q) !== -1 ||
+                 _normStr(m.subject || '').indexOf(q) !== -1 ||
+                 _normStr(m.snippet || '').indexOf(q) !== -1;
+        })
+      : _mailItems;
+
+    var listHtml = shown.length
+      ? shown.map(function(m) {
+          var act = _mailSelected && _mailSelected.id === m.id ? ' active' : '';
+          var isUnread = m.isUnread === true;
+          var isStarred = m.isStarred === true;
+          var isUrgent = m.priority === 'urgent';
+          var readCls = isUnread ? ' is-unread' : ' is-read';
+          var senderClean = String(m.from || '?').replace(/<[^>]+>/g, '').replace(/"/g, '').trim() || m.from || '?';
+          var ini = senderClean.charAt(0).toUpperCase() || '?';
+          return '<div class="mail-row' + act + readCls + '" onclick="EVAMail.openMsg(\'' + _esc(m.id) + '\')">' +
+            '<div class="mail-row-top">' +
+              '<span class="mail-row-ava" style="background:rgba(167,139,250,0.18);color:#ddd6fe;">' + _esc(ini) + (isUnread ? '<span class="mail-unread-dot" title="Non lu"></span>' : '') + '</span>' +
+              '<div style="min-width:0;flex:1;">' +
+                '<div class="mail-row-from">' + (isUrgent ? '<span class="mail-urgent-arrow" title="Urgent">➤</span>' : '') + _esc(senderClean) + '</div>' +
+                (m.category ? '<div class="mail-row-acc">' + _esc(m.category) + '</div>' : '') +
+              '</div>' +
+              (_astralMailFilter !== 'sent'
+                ? '<button type="button" class="mail-star-btn' + (isStarred ? ' starred' : '') + '" onclick="event.stopPropagation();EVAMail.toggleStar(\'' + _esc(m.id) + '\')">' + (isStarred ? '★' : '☆') + '</button>'
+                : '') +
+            '</div>' +
+            '<div class="mail-row-subj">' + _esc(m.subject) + '</div>' +
+            '<div class="mail-row-snip">' + _esc(m.snippet) + '</div>' +
+          '</div>';
+        }).join('')
+      : '<div style="padding:28px;text-align:center;color:#9a9aa8;font-size:0.84em;">Aucun e-mail dans ce dossier Astral Mail.</div>';
+
+    var aiBoxHtml = '';
+    if (_mailSelected && _mailSelected._aiSummaryState) {
+      var aiSt = _mailSelected._aiSummaryState;
+      aiBoxHtml = '<div id="mailAiSummaryBox" class="mail-ai-card">' +
+        '<div class="mail-ai-head"><span class="mail-ai-pulse"></span><span>Agent Mail E.V.A</span></div>' +
+        '<div class="mail-ai-body">' + (aiSt.loading ? 'Analyse en cours...' : _linkifyEscapedText(aiSt.text).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').replace(/\n/g, '<br>')) + '</div>' +
+      '</div>';
+    }
+
+    var bodyHtml = _mailSelected
+      ? (_mailSelected.html
+          ? '<div class="mail-iframe-wrap"><iframe id="mailHtmlFrame" class="mail-html-frame" sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer" title="Contenu HTML Astral Mail"></iframe></div>'
+          : '<div class="mail-reader-body">' + _linkifyEscapedText(_mailSelected.body || _mailSelected.snippet || '(Contenu vide)') + '</div>')
+      : '';
+
+    var readerHtml = _mailSelected
+      ? '<div class="mail-reader-mobile-back"><button type="button" class="btn btn-secondary" style="font-size:0.76em;padding:5px 11px;" onclick="EVAMail.backToList()">← Liste</button></div>' +
+        '<div class="mail-reader-head">' +
+          '<div class="mail-reader-subj">' + _esc(_mailSelected.subject) + '</div>' +
+          '<div class="mail-reader-meta">' + (_astralMailFilter === 'sent' ? 'À : ' : 'De : ') + '<strong>' + _esc(_astralMailFilter === 'sent' ? (_mailSelected.to || '') : (_mailSelected.from || '')) + '</strong>' + (_mailSelected.date ? ' · ' + _esc(_mailSelected.date) : '') + (_mailSelected.template ? ' · modèle: ' + _esc(_mailSelected.template) : '') + '</div>' +
+        '</div>' +
+        '<div class="mail-reader-actions">' +
+          '<button type="button" class="btn btn-primary" style="font-size:0.78em;padding:6px 12px;" onclick="EVAMail.askEvaSummarize()">Résumer avec EVA</button>' +
+          (_astralMailFilter !== 'sent' ? '<button type="button" class="btn btn-secondary" style="font-size:0.78em;padding:6px 12px;" onclick="EVAMail.openCompose({provider:\'astral\',to:\'' + _esc(String(_mailSelected.from || '').match(/[^\s<>]+@[^\s<>]+/) ? String(_mailSelected.from || '').match(/[^\s<>]+@[^\s<>]+/)[0] : '').replace(/'/g, "\\'") + '\',subject:\'Re: ' + _esc(_mailSelected.subject || '').replace(/'/g, "\\'") + '\',template:\'support_reply\'})">Répondre (Astral)</button>' : '') +
+          '<button type="button" class="btn btn-secondary" style="font-size:0.78em;padding:6px 12px;color:#f87171;" onclick="EVAMail.trashMsg(\'' + _esc(_mailSelected.id) + '\')">Supprimer</button>' +
+        '</div>' +
+        aiBoxHtml +
+        bodyHtml
+      : '<div style="margin:auto;text-align:center;color:#9a9aa8;font-size:0.86em;padding:24px;">Sélectionnez un e-mail Astral Hub pour le lire ou répondre avec les templates officiels.</div>';
+
+    root.innerHTML =
+      '<div class="mail-shell">' +
+        _astralMailToolbarHtml() +
+        setupBanner +
+        '<div class="mail-grid' + (_mailSelected ? ' has-selection' : '') + '">' +
+          '<div class="mail-list">' + listHtml + '</div>' +
+          '<div class="mail-reader">' + readerHtml + '</div>' +
+        '</div>' +
+      '</div>';
+
+    if (_mailSelected && _mailSelected.html) {
+      _mountMailIframe(_mailSelected);
+    }
+  }
+
   function _mailToolbarHtml() {
     var contactsCount = getContacts().length;
     var ph = _mailFilter === 'contacts' ? 'Rechercher un contact...' : 'Rechercher un expéditeur, objet...';
@@ -2731,6 +3026,7 @@
       '</div>';
     }
     return '<div class="mail-toolbar">' +
+      _mailProviderBarHtml() +
       '<div class="mail-toolbar-row">' +
         '<div class="mail-tabs">' +
           tabs.map(function(tb) {
@@ -2747,6 +3043,10 @@
     mountHeaderAvatarSwitcher('gmail', 'viewMail', 'EVAMail.load()');
     var root = document.getElementById('mailViewBody');
     if (!root) return;
+    if (_mailProvider === 'astral') {
+      _renderAstralMailView(root);
+      return;
+    }
     var st = loadState();
     var mailMode = (st.gmail && st.gmail.mode) || 'native';
     if (mailMode === 'off') {
@@ -2926,6 +3226,50 @@
       var ok = await connectGoogleWorkspace({ isPrimary: true, forceConsent: true });
       if (ok) this.load();
     },
+    setProvider: function(provider) {
+      _mailProvider = provider === 'astral' ? 'astral' : 'gmail';
+      _mailSelected = null;
+      _mailItems = [];
+      _mailQuery = '';
+      this.load();
+    },
+    setupEvaIdentity: async function() {
+      if (!w.EVAAstralMail) return;
+      try {
+        await w.EVAAstralMail.upsertEvaIdentity();
+        if (w.toast) w.toast('Expéditeur E.V.A (eva@astraltechnologie.fr) configuré sur Astral Hub ✓', 'success');
+        this.load();
+      } catch (e) {
+        if (w.toast) w.toast('Erreur identité E.V.A : ' + (e.message || e), 'error');
+      }
+    },
+    saveAstralContact: async function() {
+      if (!w.EVAAstralMail) return;
+      var name = ((document.getElementById('amCtName') || {}).value || '').trim();
+      var email = ((document.getElementById('amCtEmail') || {}).value || '').trim();
+      var note = ((document.getElementById('amCtNote') || {}).value || '').trim();
+      if (!name || !email || email.indexOf('@') === -1) {
+        if (w.toast) w.toast('Nom et adresse e-mail valides requis', 'warning');
+        return;
+      }
+      try {
+        await w.EVAAstralMail.saveContact({ name: name, email: email, note: note, tag: 'client' });
+        if (w.toast) w.toast('Contact Astral enregistré ✓', 'success');
+        this.load();
+      } catch (e) {
+        if (w.toast) w.toast('Erreur contact : ' + (e.message || e), 'error');
+      }
+    },
+    removeAstralContact: async function(id) {
+      if (!w.EVAAstralMail || !confirm('Supprimer ce contact Astral Hub ?')) return;
+      try {
+        await w.EVAAstralMail.deleteContact(id);
+        if (w.toast) w.toast('Contact Astral supprimé', 'info');
+        this.load();
+      } catch (e) {
+        if (w.toast) w.toast('Erreur suppression : ' + (e.message || e), 'error');
+      }
+    },
     backToList: function() {
       _mailSelected = null;
       _renderMailView();
@@ -2943,6 +3287,17 @@
       this.load();
     },
     setFilter: function(f) {
+      if (_mailProvider === 'astral') {
+        _astralMailFilter = f;
+        _mailSelected = null;
+        if (f === 'contacts') {
+          _mailQuery = '';
+          this.load();
+          return;
+        }
+        this.load();
+        return;
+      }
       _mailFilter = f;
       _mailSelected = null;
       if (f === 'contacts') {
@@ -2954,7 +3309,7 @@
     },
     search: function(q) {
       _mailQuery = String(q || '').trim();
-      if (_mailFilter === 'contacts') {
+      if (_mailProvider === 'astral' || _mailFilter === 'contacts') {
         _renderMailView();
         return;
       }
@@ -2963,6 +3318,14 @@
     toggleStar: async function(id) {
       var item = _mailItems.find(function(x) { return x.id === id; });
       if (!item) return;
+      if (item.provider === 'astral' && w.EVAAstralMail) {
+        var nextStar = !item.isStarred;
+        item.isStarred = nextStar;
+        _renderMailView();
+        try { await w.EVAAstralMail.toggleStar(id, nextStar); }
+        catch (e) { item.isStarred = !nextStar; _renderMailView(); }
+        return;
+      }
       var tok = (item.accountEmail ? getGoogleToken(item.accountEmail, 'gmail') : null) || getGoogleToken(null, 'gmail');
       if (!tok) return;
       var labels = Array.isArray(item.labelIds) ? item.labelIds.slice() : [];
@@ -3014,6 +3377,59 @@
     cancelEditContact: _cancelEditContactFromUi,
     removeContact: _deleteContactFromUi,
     load: async function() {
+      if (_mailProvider === 'astral') {
+        if (!w.EVAAstralMail) {
+          _astralMailError = { message: 'Module Astral Mail non chargé.' };
+          _renderMailView();
+          return;
+        }
+        _astralMailError = null;
+        var aRoot = document.getElementById('mailViewBody');
+        if (aRoot && !_astralMailLoadedOnce) {
+          aRoot.innerHTML = '<div class="empty-state"><p>Synchronisation Astral Mail (@astraltechnologie.fr)...</p></div>';
+        }
+        try {
+          var [idRes, ctRes, msgRes] = await Promise.all([
+            w.EVAAstralMail.getIdentities().catch(function() { return { identities: [] }; }),
+            w.EVAAstralMail.getContacts().catch(function() { return { contacts: [] }; }),
+            _astralMailFilter === 'contacts'
+              ? Promise.resolve({ items: [] })
+              : (_astralMailFilter === 'sent'
+                  ? w.EVAAstralMail.getOutbox(40)
+                  : w.EVAAstralMail.getInbox(_astralMailFilter, 40))
+          ]);
+          _astralMailIdentities = Array.isArray(idRes && (idRes.identities || idRes.items)) ? (idRes.identities || idRes.items) : [];
+          _astralMailContacts = Array.isArray(ctRes && (ctRes.contacts || ctRes.items)) ? (ctRes.contacts || ctRes.items) : [];
+          var rawItems = Array.isArray(msgRes && (msgRes.items || msgRes.messages || msgRes.outbox || msgRes.inbox))
+            ? (msgRes.items || msgRes.messages || msgRes.outbox || msgRes.inbox)
+            : [];
+          _mailItems = rawItems.map(function(m) {
+            return {
+              id: m.id,
+              provider: 'astral',
+              from: m.from || m.fromEmail || m.senderName || 'Astral Mail',
+              to: m.to || '',
+              subject: m.subject || '(Sans objet)',
+              snippet: String(m.text || m.snippet || '').slice(0, 180),
+              body: m.text || '',
+              html: m.html || '',
+              date: m.receivedAt || m.sentAt || m.createdAt || '',
+              priority: m.priority || 'normal',
+              category: m.category || '',
+              template: m.template || '',
+              isUnread: m.read === false,
+              isStarred: m.starred === true,
+              accountEmail: 'Astral Mail'
+            };
+          });
+          _astralMailLoadedOnce = true;
+          _renderMailView();
+        } catch (err) {
+          _astralMailError = err;
+          _renderMailView();
+        }
+        return;
+      }
       if (_mailFilter === 'contacts') {
         _renderMailView();
         return;
@@ -3117,6 +3533,15 @@
     openMsg: async function(id) {
       var item = _mailItems.find(function(x) { return x.id === id; });
       if (!item) return;
+      if (item.provider === 'astral') {
+        if (item.isUnread && w.EVAAstralMail && _astralMailFilter !== 'sent') {
+          item.isUnread = false;
+          w.EVAAstralMail.markRead(id, true).catch(function() {});
+        }
+        _mailSelected = item;
+        _renderMailView();
+        return;
+      }
       var tok = (item.accountEmail ? getGoogleToken(item.accountEmail, 'gmail') : null) || getGoogleToken(null, 'gmail');
       if (!tok) return;
       var wasUnread = (item.isUnread === true) || (Array.isArray(item.labelIds) && item.labelIds.indexOf('UNREAD') !== -1);
@@ -3259,6 +3684,20 @@
     },
     trashMsg: async function(id) {
       var item = _mailItems.find(function(x) { return x.id === id; });
+      if (item && item.provider === 'astral' && w.EVAAstralMail) {
+        if (!confirm('Supprimer définitivement cet e-mail Astral Mail ?')) return;
+        try {
+          if (_astralMailFilter === 'sent') await w.EVAAstralMail.deleteOutbox(id);
+          else await w.EVAAstralMail.deleteInbox(id);
+          _mailItems = _mailItems.filter(function(x) { return x.id !== id; });
+          if (_mailSelected && _mailSelected.id === id) _mailSelected = null;
+          if (w.toast) w.toast('E-mail Astral supprimé ✓', 'success');
+          _renderMailView();
+        } catch (e) {
+          if (w.toast) w.toast('Erreur suppression : ' + (e.message || e), 'error');
+        }
+        return;
+      }
       var tok = (item && item.accountEmail ? getGoogleToken(item.accountEmail, 'gmail') : null) || getGoogleToken(null, 'gmail');
       if (!tok || !confirm('Déplacer cet e-mail vers la corbeille Gmail ?')) return;
       try {
@@ -3278,14 +3717,18 @@
     },
     openCompose: function(prefill) {
       var activeToks = getActiveTokensForSection('gmail');
+      var useAstral = (prefill && prefill.provider === 'astral') || (_mailProvider === 'astral' && !(prefill && prefill.provider === 'gmail'));
       var tok = (prefill && prefill.accountEmail ? getGoogleToken(prefill.accountEmail, 'gmail') : null) || activeToks[0] || getGoogleToken(null, 'gmail');
-      if (!tok) { this.connect(); return; }
+      if (!useAstral && !tok) {
+        if (w.EVAAstralMail) { useAstral = true; }
+        else { this.connect(); return; }
+      }
       var existing = document.getElementById('mailComposeModal');
       if (existing) existing.remove();
-      var contacts = getContacts();
+      var contacts = useAstral ? _astralMailContacts.concat(getContacts()) : getContacts();
       var datalistHtml = contacts.length
         ? '<datalist id="mcContactsList">' + contacts.map(function(c) {
-            return '<option value="' + _esc(c.email) + '">' + _esc(c.name) + (c.notes ? ' — ' + _esc(c.notes) : '') + '</option>';
+            return '<option value="' + _esc(c.email) + '">' + _esc(c.name) + (c.notes || c.note ? ' — ' + _esc(c.notes || c.note) : '') + '</option>';
           }).join('') + '</datalist>'
         : '';
       var chipsHtml = contacts.length
@@ -3295,21 +3738,50 @@
             }).join('') +
           '</div>'
         : '';
+      var providerSelHtml = '<select id="mcProvider" class="form-input" style="font-size:0.8em;" onchange="var b=document.getElementById(\'mcAstralOpts\');if(b)b.style.display=this.value===\'astral\'?\'flex\':\'none\';var g=document.getElementById(\'mcFromAcc\');if(g)g.style.display=this.value===\'astral\'?\'none\':\'\';">' +
+        (activeToks.length ? '<option value="gmail"' + (!useAstral ? ' selected' : '') + '>Via Gmail Workspace</option>' : '') +
+        (w.EVAAstralMail ? '<option value="astral"' + (useAstral ? ' selected' : '') + '>Via Astral Mail (@astraltechnologie.fr · templates officiels)</option>' : '') +
+      '</select>';
       var fromSelectHtml = activeToks.length > 1
-        ? '<select id="mcFromAcc" class="form-input" style="font-size:0.8em;">' +
+        ? '<select id="mcFromAcc" class="form-input" style="font-size:0.8em;' + (useAstral ? 'display:none;' : '') + '">' +
             activeToks.map(function(t) {
-              var sel = t.email === tok.email ? ' selected' : '';
+              var sel = tok && t.email === tok.email ? ' selected' : '';
               return '<option value="' + _esc(t.email) + '"' + sel + '>De : ' + _esc(t.email) + (t.isPrimary ? ' (Principal)' : '') + '</option>';
             }).join('') +
           '</select>'
         : '';
+      var idOptsHtml = _astralMailIdentities.length
+        ? '<select id="mcAstralIdentity" class="form-input" style="font-size:0.78em;">' +
+            _astralMailIdentities.map(function(idn) {
+              var sel = (prefill && prefill.identityId === idn.id) ? ' selected' : '';
+              return '<option value="' + _esc(idn.id) + '"' + sel + '>Identité : ' + _esc(idn.name || idn.email) + ' (' + _esc(idn.email) + ')</option>';
+            }).join('') +
+          '</select>'
+        : '';
+      var tplOpts = (w.EVAAstralMail && w.EVAAstralMail.TEMPLATES) || [{ id: 'custom', label: 'Libre (design Astral)' }];
+      var tplSelHtml = '<select id="mcAstralTemplate" class="form-input" style="font-size:0.78em;">' +
+        tplOpts.map(function(tp) {
+          var sel = ((prefill && prefill.template) || 'custom') === tp.id ? ' selected' : '';
+          return '<option value="' + _esc(tp.id) + '"' + sel + '>Modèle : ' + _esc(tp.label) + '</option>';
+        }).join('') +
+      '</select>';
+      var astralOptsHtml = '<div id="mcAstralOpts" style="display:' + (useAstral ? 'flex' : 'none') + ';flex-direction:column;gap:8px;padding:10px;border-radius:10px;background:rgba(167,139,250,0.06);border:1px solid rgba(167,139,250,0.22);">' +
+        idOptsHtml +
+        tplSelHtml +
+        '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">' +
+          '<input id="mcAstralCtaLabel" type="text" class="form-input" style="font-size:0.76em;" placeholder="Bouton CTA (optionnel)">' +
+          '<input id="mcAstralCtaUrl" type="url" class="form-input" style="font-size:0.76em;" placeholder="URL CTA https://...">' +
+        '</div>' +
+      '</div>';
       var ov = document.createElement('div');
       ov.id = 'mailComposeModal';
       ov.style.cssText = 'position:fixed;inset:0;z-index:99990;background:rgba(0,0,0,0.72);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:16px;';
       ov.innerHTML =
-        '<div style="background:#18181c;border:1px solid rgba(255,255,255,0.12);border-radius:16px;max-width:500px;width:100%;padding:20px;display:flex;flex-direction:column;gap:10px;">' +
+        '<div style="background:#18181c;border:1px solid rgba(255,255,255,0.12);border-radius:16px;max-width:520px;width:100%;padding:20px;display:flex;flex-direction:column;gap:10px;max-height:92vh;overflow-y:auto;">' +
           '<div style="display:flex;justify-content:space-between;align-items:center;"><strong style="color:#00d4ff;">Nouveau message</strong><button type="button" onclick="this.closest(\'#mailComposeModal\').remove()" style="background:none;border:none;color:#9a9aa8;font-size:18px;cursor:pointer;">✕</button></div>' +
+          providerSelHtml +
           fromSelectHtml +
+          astralOptsHtml +
           chipsHtml +
           '<input id="mcTo" type="text" list="mcContactsList" class="form-input" placeholder="Destinataire (e-mail ou nom du contact, ex : Michel)" value="' + _esc((prefill && prefill.to) || '') + '">' +
           datalistHtml +
@@ -3323,15 +3795,41 @@
       document.body.appendChild(ov);
     },
     sendCompose: async function() {
-      var fromEl = document.getElementById('mcFromAcc');
-      var tok = (fromEl && fromEl.value ? getGoogleToken(fromEl.value, 'gmail') : null) || getGoogleToken(null, 'gmail');
-      if (!tok) return;
+      var provEl = document.getElementById('mcProvider');
+      var useAstral = (provEl && provEl.value === 'astral') || (!provEl && _mailProvider === 'astral');
       var rawTo = ((document.getElementById('mcTo') || {}).value || '').trim();
       var subj = (document.getElementById('mcSubj') || {}).value || '';
       var body = (document.getElementById('mcBody') || {}).value || '';
       var resolved = resolveContactRecipient(rawTo);
       var toEmail = (resolved && resolved.email) || (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(rawTo) ? rawTo : '');
       if (!toEmail) { if (w.toast) w.toast('Destinataire invalide ou contact introuvable', 'warning'); return; }
+      if (useAstral && w.EVAAstralMail) {
+        try {
+          var idEl = document.getElementById('mcAstralIdentity');
+          var tpEl = document.getElementById('mcAstralTemplate');
+          var clEl = document.getElementById('mcAstralCtaLabel');
+          var cuEl = document.getElementById('mcAstralCtaUrl');
+          await w.EVAAstralMail.send({
+            to: toEmail,
+            subject: subj.trim() || 'Message Astral',
+            text: body,
+            template: (tpEl && tpEl.value) || 'custom',
+            identityId: (idEl && idEl.value) || undefined,
+            ctaLabel: (clEl && clEl.value.trim()) || undefined,
+            ctaUrl: (cuEl && cuEl.value.trim()) || undefined
+          });
+          var am = document.getElementById('mailComposeModal');
+          if (am) am.remove();
+          if (w.toast) w.toast('Message Astral Mail envoyé à ' + toEmail + ' ✓', 'success');
+          if (_mailProvider === 'astral') this.load();
+        } catch (e) {
+          if (w.toast) w.toast('Erreur Astral Mail : ' + (e.message || e), 'error');
+        }
+        return;
+      }
+      var fromEl = document.getElementById('mcFromAcc');
+      var tok = (fromEl && fromEl.value ? getGoogleToken(fromEl.value, 'gmail') : null) || getGoogleToken(null, 'gmail');
+      if (!tok) return;
       try {
         await callGmailBackend({
           op: 'send',

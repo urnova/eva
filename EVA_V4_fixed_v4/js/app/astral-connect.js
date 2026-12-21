@@ -264,9 +264,128 @@
     return lines.join('\n');
   }
 
+  var ASTRAL_BRAND_KIT = {
+    astralLogo: ASTRAL_HUB_ORIGIN + '/brand/astral-logo.svg',
+    astralLogoWhite: ASTRAL_HUB_ORIGIN + '/brand/astral-logo-white.png',
+    astralTechLogo: ASTRAL_HUB_ORIGIN + '/brand/astral-technologie.svg',
+    astralSecurityLogo: ASTRAL_HUB_ORIGIN + '/brand/astral-security.svg',
+    astralStudioLogo: ASTRAL_HUB_ORIGIN + '/brand/astral-studio.svg',
+    evaLogo: EVA_PUBLIC_ORIGIN + '/assets/images/eva-logo.png',
+    evaLogoSvg: EVA_PUBLIC_ORIGIN + '/assets/images/eva-logo.svg',
+    evaIcon: EVA_PUBLIC_ORIGIN + '/assets/images/eva-icon.png',
+    freeApis: {
+      meteo: 'https://api.open-meteo.com/v1/forecast',
+      geocoding: 'https://geocoding-api.open-meteo.com/v1/search',
+      nominatim: 'https://nominatim.openstreetmap.org/reverse',
+      ipWho: 'https://ipwho.is/',
+      wikimedia: 'https://fr.wikipedia.org/api/rest_v1/page/summary/',
+      nagerDate: 'https://date.nager.at/api/v3/PublicHolidays/'
+    }
+  };
+
+  async function _callAstralMailApi(payload, opts) {
+    var headers = { 'Content-Type': 'application/json' };
+    var u = (w.auth && w.auth.currentUser) || (w.S && w.S.user);
+    if (!u || typeof u.getIdToken !== 'function') {
+      var authErr = new Error('Connexion Firebase requise.');
+      authErr.status = 401;
+      authErr.code = 'AUTH_REQUIRED';
+      throw authErr;
+    }
+    headers['Authorization'] = 'Bearer ' + (await u.getIdToken());
+    var fetchOpts = {
+      method: 'POST',
+      headers: headers,
+      body: JSON.stringify(payload || {})
+    };
+    if (opts && opts.signal) fetchOpts.signal = opts.signal;
+    var resp = await fetch(_getApiBase() + '/api/astral/mail', fetchOpts);
+    var data = await resp.json().catch(function() { return {}; });
+    if (!resp.ok || data.ok === false) {
+      var err = new Error(data.message || data.error || ('Erreur Astral Mail HTTP ' + resp.status));
+      err.status = resp.status;
+      err.code = data.code || ('HTTP_' + resp.status);
+      err.needsAstralAuth = !!data.needsAstralAuth;
+      throw err;
+    }
+    return data;
+  }
+
+  var mailApi = {
+    BRAND_KIT: ASTRAL_BRAND_KIT,
+    TEMPLATES: [
+      { id: 'custom', label: 'Libre (design Astral)' },
+      { id: 'support_reply', label: 'Réponse support' },
+      { id: 'project_update', label: 'Mise à jour projet' },
+      { id: 'invitation', label: 'Invitation' },
+      { id: 'newsletter', label: 'Newsletter' },
+      { id: 'security_alert', label: 'Alerte sécurité' },
+      { id: 'maintenance', label: 'Maintenance' },
+      { id: 'welcome', label: 'Bienvenue' }
+    ],
+    call: _callAstralMailApi,
+    status: function() { return _callAstralMailApi({ action: 'status' }); },
+    getIdentities: function() { return _callAstralMailApi({ action: 'identities' }); },
+    upsertEvaIdentity: function(overrides) {
+      return _callAstralMailApi(Object.assign({
+        action: 'identity-upsert',
+        id: 'eva',
+        name: 'E.V.A — Assistante Astral',
+        email: 'eva@astraltechnologie.fr',
+        projectId: 'p-i3qhju-mxwibu6j',
+        signatureTagline: 'E.V.A — Assistante IA Officielle · Astral Technologie',
+        logoUrl: ASTRAL_BRAND_KIT.evaLogo,
+        avatarUrl: ASTRAL_BRAND_KIT.evaIcon
+      }, overrides || {}));
+    },
+    getInbox: function(folder, limit) {
+      return _callAstralMailApi({ action: 'inbox', folder: folder || 'inbox', limit: limit || 40 });
+    },
+    getOutbox: function(limit) {
+      return _callAstralMailApi({ action: 'outbox', limit: limit || 40 });
+    },
+    markRead: function(id, read) {
+      return _callAstralMailApi({ action: 'mark-read', id: id, read: read !== false });
+    },
+    toggleStar: function(id, starred) {
+      return _callAstralMailApi({ action: 'star', id: id, starred: !!starred });
+    },
+    move: function(id, folder) {
+      return _callAstralMailApi({ action: 'move', id: id, folder: folder || 'inbox' });
+    },
+    deleteInbox: function(id) {
+      return _callAstralMailApi({ action: 'delete-inbox', id: id });
+    },
+    deleteOutbox: function(id) {
+      return _callAstralMailApi({ action: 'delete-outbox', id: id });
+    },
+    getContacts: function() {
+      return _callAstralMailApi({ action: 'contacts' });
+    },
+    saveContact: function(ct) {
+      return _callAstralMailApi(Object.assign({ action: 'contact-save' }, ct || {}));
+    },
+    deleteContact: function(id) {
+      return _callAstralMailApi({ action: 'contact-delete', id: id });
+    },
+    send: function(payload) {
+      return _callAstralMailApi(Object.assign({ action: 'send', platform: 'E.V.A' }, payload || {}));
+    },
+    triggerWelcome: function(opts) {
+      return _callAstralMailApi({ action: 'welcome' }, opts);
+    },
+    sendSupportReply: function(payload) {
+      return _callAstralMailApi(Object.assign({ action: 'support-reply', platform: 'E.V.A', template: 'support_reply' }, payload || {}));
+    },
+    sendReportAlert: function(payload) {
+      return _callAstralMailApi(Object.assign({ action: 'report-alert' }, payload || {}));
+    }
+  };
+
   var api = {
     ASTRAL_HUB_ORIGIN: ASTRAL_HUB_ORIGIN,
     EVA_PUBLIC_ORIGIN: EVA_PUBLIC_ORIGIN,
+    BRAND_KIT: ASTRAL_BRAND_KIT,
     formatEmployeeIdInput: formatEmployeeIdInput,
     formatTotpCodeInput: formatTotpCodeInput,
     buildAstralConnectUrl: buildAstralConnectUrl,
@@ -279,6 +398,7 @@
   };
 
   w.EVAAstral = api;
+  w.EVAAstralMail = mailApi;
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = api;
   }

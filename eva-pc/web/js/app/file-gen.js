@@ -135,7 +135,7 @@ function parseEvaActions(content, opts) {
 
   /* ── Exécuter les actions détectées ── */
   var _fileActionTypes = ['pdf','excel','pptx','txt','csv','pdf_repair'];
-  var _connectorActionTypes = ['gws_calendar','gws_gmail','gdrive_query','gdrive_send','eva_contact','github_query','mcp_call','codemod_call','slack_query','generate_image','generate_audio','generate_video','generate_media','send_report'];
+  var _connectorActionTypes = ['gws_calendar','gws_gmail','astral_mail','gdrive_query','gdrive_send','eva_contact','github_query','mcp_call','codemod_call','slack_query','generate_image','generate_audio','generate_video','generate_media','send_report'];
   /* Actions CloudWorks nécessitant confirmation avant exécution */
   var _cwActionTypes = ['agentic_task','screenshot','sysinfo','run_script','lock','sleep','shutdown','open_ide_file'];
   var _collectedConnectors = [];
@@ -407,6 +407,7 @@ window.evaProcessConnectorActions = async function(userText, cleanContent) {
       if (typeof window.setThinkingPhase === 'function' && actItem) {
         var stepMap = {
           gws_gmail:    ['Consultation Gmail...', 'Récupération des e-mails...'],
+          astral_mail:  ['Astral Mail...', 'Connexion au service Astral Hub...'],
           gws_calendar: ['Consultation Agenda...', 'Lecture de vos événements...'],
           gdrive_query: ['Recherche Google Drive...', 'Exploration de vos fichiers...'],
           gdrive_send:  ['Partage Drive → Mail...', 'Recherche du fichier et préparation du mail...'],
@@ -661,6 +662,9 @@ async function executeEvaAction(action) {
 
     } else if (action.type === 'gws_gmail' && window.EVAConnectors) {
       await window.EVAConnectors.handleGmailAction(action);
+
+    } else if (action.type === 'astral_mail' && window.EVAConnectors && window.EVAConnectors.handleAstralMailAction) {
+      await window.EVAConnectors.handleAstralMailAction(action);
 
     } else if (action.type === 'github_query' && window.EVAConnectors) {
       await window.EVAConnectors.handleGithubQuery(action);

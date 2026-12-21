@@ -1,6 +1,24 @@
-﻿# STATE — E.V.A Multiplateforme
+# STATE — E.V.A Multiplateforme
 
-- **Phase actuelle** : **Astral Connect SSO, PC Launcher restauré & R-TOTP permanent / Desktop v5.6.63 publiée** (`eva-pc` **v5.6.63** compilée et publiée sur GitHub Releases `E.V.A-Setup-5.6.63.exe`, tag `v5.6.63`).
+- **Phase actuelle** : **Raccordement Astral Mail, Brand Kit commun (`br-logo-eva`) & Archives PDF v1.1** (`v5.6.64` Desktop publiée sur GitHub Releases).
+- **Astral Mail, Brand Kit & Hub (2026-12-21 — v5.6.64)** :
+  - **Proxy serverless Astral Mail (`EVA_V4_fixed_v4/api/astral/mail.js`, `lib/astral/astralMailCore.js`)** : `7` fonctions Vercel au total (≤ 12 Hobby). Proxifie `https://www.astraltechnologie.fr/api/mail/*` (`status`, `identities`, `identity-upsert`, `inbox`, `outbox`, `mark-read`, `star`, `move`, `delete-inbox`, `delete-outbox`, `contacts`, `contact-save`, `contact-delete`, `me-prefs`, `save-prefs`, `send`, `welcome`, `report-alert`, `support-reply`).
+  - **Isolation JWT Astral (`firestore.rules`, `lib/astral/astralCore.js`)** : `users/{uid}/astralPrivate/session` verrouillé `allow read, write: if false;` (stocke `ssoToken` / `employeeSessionToken` côté backend uniquement ; `sessionToken` retiré de la réponse publique `employee-verify`). Le badge employé R-TOTP permanent reste actif même si le JWT webmail expire (`ASTRAL_MAIL_REAUTH_REQUIRED`).
+  - **UI Web & PC (`astral-connect.js`, `connectors.js`, `file-gen.js`, `reports.js`, `settings-panel.js`, `onboarding.html`, `chat.html`)** : sélecteur `Gmail (Workspace)` / `Astral Mail (@astraltechnologie.fr)` dans `#viewMail`, dossiers/contacts Astral, bouton de configuration rapide `eva@astraltechnologie.fr` (L5+), sélecteur de templates officiels Astral + CTA dans le composeur, action IA `astral_mail` (avec confirmation humaine obligatoire), e-mail de bienvenue onboarding idempotent, alertes rapports haute/critique et bouton `Répondre (Astral Mail)` dans `#viewReports`.
+  - **Préservation Electron** : `eva-pc/web/chat.html` conserve intact `#chat-splash` (custom titlebar/splash PC) ; seul le sous-titre `#viewMail` a été mis à jour.
+  - **Astral Hub / Brand Kit / Archives B2** :
+    - Message Division LLM `amsg-mxwqc1ht-rija` marqué lu.
+    - Logo officiel **`br-logo-eva`** enregistré dans `brand_assets` (`projectId: "p-i3qhju-mxwibu6j"`).
+    - Fiche projet `p-i3qhju-mxwibu6j` mise à jour (suite officielle EVA V1 Stable 6 modèles GGUF & ONNX WebGPU sans mention `Qwen WebGPU` + Astral Mail), devlog interne `upd-mxxvo3ra-26g` (`targetMode: "official_only"`, `announce: false`).
+    - Dossiers PDF vivants **`v1.1`** téléversés en HTTP `201` (`storageKind: "b2"`, `isLatest: true`, `autoCensored: false`) : `eva-guide-officiel` (`arc-yyrbnp-mxxvpl6o`, `142409` octets, `L2+`) et `eva-architecture-securite` (`arc-2xf3qh-mxxvpmm8`, `143878` octets, `L4+`).
+  - **Variables Vercel optionnelles (e-mails transactionnels serveur E.V.A)** : `ASTRAL_MAIL_WEBHOOK_SECRET`, `ASTRAL_MAIL_EVA_IDENTITY_ID` (défaut `eva`), `EVA_SUPPORT_ALERT_EMAIL`.
+- **Vérifications exécutées (v5.6.64)** :
+  - `node --check` sur `13` fichiers JS modifiés/créés (Web + PC) : OK ;
+  - Suite VM comportementale (`verify_fixes.cjs`) : **`13/13`** passés (incluant Test 13 : Astral Mail proxy, isolation `astralPrivate`, welcome idempotent, `br-logo-eva` / `ASTRAL_BRAND_KIT`, conservation `#chat-splash` PC et parité Web ↔ PC) ;
+  - `npx tsc --noEmit` (`eva-pc/`) : exit `0`.
+- **Historique v5.6.63** (`e992fb4`) :
+  - **Supervision projet (`p-i3qhju-mxwibu6j`, statut `active`)** : fiche projet, fiche Sites & Apps (`s-1yror0x-mxdheyag`), `5` étapes créées (`step-mxwq4j3l-jpu`, `step-mxwq4jps-4mt`, `step-mxwq4kfw-qzc` à 100 % ; `step-mxwq4kzw-2te` Division LLM à 65 % → puis 100 % par sous-agent ; `step-mxwq4lk1-vc8` Sécurité E2EE à 25 %), devlog `upd-mxwq4z9c-xie` (`official_only`), note Division LLM `amsg-mxwq5dlh-pmml`.
+  - **Archives PDF v1.0** : `eva-guide-officiel` (`arc-stn6hm-mxwsbc9i`, remplacé par `v1.1`) et `eva-architecture-securite` (`arc-krljv1-mxwsbdgr`, remplacé par `v1.1`).
 - **Correctifs v5.6.63 (Restauration portail connexion PC, R-TOTP permanent, Ordre Cerveau, Badges & Thème SSO)** :
   - **Restauration connexion/déconnexion PC (`eva-pc/web/app-login.html`, `auth.js`, `ui-setup.js`, `settings-panel.js`)** : restauration du portail Desktop natif (« Se connecter » / « S'inscrire » redirigeant vers le navigateur en ligne `?redirect=eva-desktop` avec retour `onAuthCallback` + persistance `localStorage` et IndexedDB `firebaseLocalStorageDb`), et correction de `evaSignOut` / `signOutBtn` pour ne plus renvoyer Electron sur `/` (`splash.html` en boucle) mais directement sur `/app-login.html`.
   - **Certification Employé R-TOTP permanente (`lib/astral/astralCore.js`, `js/app/astral-connect.js`, `settings-panel.js`)** : suppression de l'expiration automatique après 1 h (`_isEmpSessionExpired` = `false`, `persistentSession: true`, retrait de `Vérifier session` et `ACTIF 1H`) — l'utilisateur reste certifié tant qu'il ne clique pas sur `Dissocier`.
