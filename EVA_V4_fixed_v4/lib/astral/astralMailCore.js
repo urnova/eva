@@ -1,4 +1,88 @@
+import crypto from 'node:crypto';
+
 const DEFAULT_HUB_ORIGIN = 'https://www.astraltechnologie.fr';
+const DELETE_OTP_TTL_MS = 10 * 60 * 1000;
+const DELETE_OTP_COOLDOWN_MS = 60 * 1000;
+const DELETE_OTP_MAX_ATTEMPTS = 5;
+const USER_SUBCOLLECTIONS = [
+  'conversations',
+  'notes',
+  'alarms',
+  'reminders',
+  'events',
+  'brain',
+  'memory',
+  'stats',
+  'sessions',
+  'googleAccounts',
+  'googlePrivate',
+  'astralPrivate',
+  'visionRepairSessions',
+  'visionAssistSessions'
+];
+
+function maskEmail(email) {
+  const s = String(email || '').trim();
+  const at = s.indexOf('@');
+  if (at <= 1) return s;
+  return s[0] + '***' + s.slice(at);
+}
+
+function hashDeleteOtp(salt, uid, code) {
+  return crypto.createHash('sha256').update(`${salt}:${uid}:${code}`).digest('hex');
+}
+
+function safeEqualHex(a, b) {
+  const ba = Buffer.from(String(a || ''), 'hex');
+  const bb = Buffer.from(String(b || ''), 'hex');
+  if (ba.length === 0 || ba.length !== bb.length) return false;
+  return crypto.timingSafeEqual(ba, bb);
+}
+
+async function deleteCollectionDocs(colRef) {
+  if (!colRef || typeof colRef.get !== 'function') return;
+  const snap = await colRef.get().catch(() => null);
+  if (!snap || snap.empty) return;
+  const docs = snap.docs || [];
+  for (const d of docs) {
+    if (d && d.ref && typeof d.ref.collection === 'function') {
+      // Handle nested messages under conversations
+      if (colRef.id === 'conversations' || (d.ref.path && d.ref.path.includes('/conversations/'))) {
+        await deleteCollectionDocs(d.ref.collection('messages'));
+      }
+    }
+    if (d && d.ref && typeof d.ref.delete === 'function') {
+      await d.ref.delete().catch(() => {});
+    }
+  }
+}
+
+async function deleteAllUserDataAdmin(dbApi, uid) {
+  const userRef = dbApi.collection('users').doc(uid);
+  if (typeof dbApi.recursiveDelete === 'function') {
+    await dbApi.recursiveDelete(userRef).catch(() => {});
+    const cwRef = dbApi.collection('cloudworks').doc(uid);
+    await dbApi.recursiveDelete(cwRef).catch(() => {});
+    return;
+  }
+  for (const sub of USER_SUBCOLLECTIONS) {
+    if (typeof userRef.collection === 'function') {
+      await deleteCollectionDocs(userRef.collection(sub));
+    }
+  }
+  await userRef.delete().catch(() => {});
+  const cwCol = dbApi.collection('cloudworks');
+  if (cwCol && typeof cwCol.doc === 'function') {
+    const cwRef = cwCol.doc(uid);
+    if (typeof cwRef.collection === 'function') {
+      await deleteCollectionDocs(cwRef.collection('devices'));
+      await deleteCollectionDocs(cwRef.collection('commands'));
+    }
+    if (typeof cwRef.delete === 'function') {
+      await cwRef.delete().catch(() => {});
+    }
+  }
+}
 const EVA_PUBLIC_ORIGIN = 'https://eva.astraltechnologie.fr';
 const EVA_PROJECT_ID = 'p-i3qhju-mxwibu6j';
 const EVA_BRAND_LOGO_URL = `${EVA_PUBLIC_ORIGIN}/assets/images/eva-logo.png`;
@@ -231,6 +315,7 @@ function buildEvaSendPayload(input, defaultIdentityId) {
 export async function handleAstralMailAction(req, _res, deps = {}) {
   const fetchFn = deps.fetchFn || globalThis.fetch;
   const dbApi = deps.db;
+  const authApi = deps.adminAuth;
   const verifyReq = deps.verifyFirebaseRequest;
   const hubOrigin = getHubOrigin(deps.hubOrigin);
   const secret = deps.mailSecret !== undefined ? String(deps.mailSecret || '') : getMailWebhookSecret();
@@ -436,6 +521,182 @@ export async function handleAstralMailAction(req, _res, deps = {}) {
     return { status: 200, body: Object.assign({ ok: true }, data) };
   }
 
+  if (action === 'request-delete-otp') {
+    const targetEmail = String(verified.email || userData.email || (conn && conn.email) || '').trim().toLowerCase();
+    if (!targetEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(targetEmail)) {
+      throw createAstralMailError(400, 'MISSING_EMAIL', 'Aucune adresse e-mail valide associée à ce compte.');
+    }
+    if (!secret) {
+      throw createAstralMailError(
+        503,
+        'MAIL_SERVICE_NOT_CONFIGURED',
+        'Service e-mail de validation temporairement indisponible (ASTRAL_MAIL_WEBHOOK_SECRET manquant).'
+      );
+    }
+
+    const otpRef = session.userRef.collection('astralPrivate').doc('deleteOtp');
+    const prevSnap = await otpRef.get().catch(() => ({ exists: false, data: () => ({}) }));
+    const prevData = prevSnap.exists ? (prevSnap.data() || {}) : {};
+    const nowMs = Date.now();
+    if (prevData.requestedAtMs && nowMs - Number(prevData.requestedAtMs) < DELETE_OTP_COOLDOWN_MS) {
+      const waitSec = Math.ceil((DELETE_OTP_COOLDOWN_MS - (nowMs - Number(prevData.requestedAtMs))) / 1000);
+      throw createAstralMailError(429, 'OTP_COOLDOWN', `Veuillez patienter ${waitSec} s avant de demander un nouveau code.`, { retryAfterSec: waitSec });
+    }
+
+    const code = String(crypto.randomInt(100000, 1000000));
+    const salt = crypto.randomBytes(16).toString('hex');
+    const codeHash = hashDeleteOtp(salt, uid, code);
+    await otpRef.set({
+      codeHash,
+      salt,
+      email: targetEmail,
+      attempts: 0,
+      requestedAtMs: nowMs,
+      expiresAtMs: nowMs + DELETE_OTP_TTL_MS
+    });
+
+    const displayName = String(userData.displayName || (conn && conn.displayName) || targetEmail.split('@')[0] || 'Utilisateur');
+    const payload = buildEvaSendPayload({
+      to: targetEmail,
+      subject: `Code de suppression de votre compte E.V.A : ${code}`,
+      template: 'security_alert',
+      priority: 'urgent',
+      platform: 'E.V.A',
+      useEvaIdentity: true,
+      text: `Bonjour ${displayName},\n\nVous avez demandé la suppression définitive de votre compte E.V.A.\n\nVoici votre code de validation à 6 chiffres (valable 10 minutes) :\n\n${code}\n\nSi vous n'êtes pas à l'origine de cette demande, ignorez cet e-mail : aucune donnée ne sera effacée.\n\n— E.V.A · Astral Technologie`
+    }, evaIdentityId);
+
+    let { resp, data } = await callHubMail(fetchFn, hubOrigin, 'send', {
+      method: 'POST',
+      secret,
+      body: payload
+    });
+    if (!resp.ok && payload.identityId) {
+      delete payload.identityId;
+      ({ resp, data } = await callHubMail(fetchFn, hubOrigin, 'send', {
+        method: 'POST',
+        secret,
+        body: payload
+      }));
+    }
+    if (!resp.ok || (data && data.ok === false)) {
+      await otpRef.delete().catch(() => {});
+      throw createAstralMailError(
+        502,
+        'OTP_MAIL_SEND_FAILED',
+        (data && (data.error || data.message)) || `Impossible d'envoyer le code par e-mail (HTTP ${resp.status}).`
+      );
+    }
+
+    return {
+      status: 200,
+      body: {
+        ok: true,
+        sent: true,
+        maskedEmail: maskEmail(targetEmail),
+        expiresInSec: Math.round(DELETE_OTP_TTL_MS / 1000)
+      }
+    };
+  }
+
+  if (action === 'confirm-delete-account') {
+    const code = String(body.code || '').replace(/\D/g, '');
+    if (!/^\d{6}$/.test(code)) {
+      throw createAstralMailError(400, 'INVALID_OTP_FORMAT', 'Veuillez saisir le code de validation à 6 chiffres.');
+    }
+    if (!authApi || typeof authApi.deleteUser !== 'function') {
+      throw createAstralMailError(500, 'ADMIN_AUTH_UNAVAILABLE', 'Service de suppression serveur indisponible.');
+    }
+
+    const otpRef = session.userRef.collection('astralPrivate').doc('deleteOtp');
+    const otpSnap = await otpRef.get().catch(() => ({ exists: false, data: () => ({}) }));
+    if (!otpSnap.exists) {
+      throw createAstralMailError(400, 'OTP_NOT_FOUND', 'Aucun code actif. Veuillez d\'abord demander un code par e-mail.');
+    }
+    const otpData = otpSnap.data() || {};
+    const nowMs = Date.now();
+    if (!otpData.expiresAtMs || nowMs > Number(otpData.expiresAtMs)) {
+      await otpRef.delete().catch(() => {});
+      throw createAstralMailError(401, 'OTP_EXPIRED', 'Code expiré (10 minutes). Demandez un nouveau code.');
+    }
+    const attempts = Number(otpData.attempts || 0);
+    if (attempts >= DELETE_OTP_MAX_ATTEMPTS) {
+      await otpRef.delete().catch(() => {});
+      throw createAstralMailError(429, 'OTP_MAX_ATTEMPTS', 'Trop de tentatives invalides. Demandez un nouveau code.');
+    }
+    const candidateHash = hashDeleteOtp(otpData.salt || '', uid, code);
+    if (!safeEqualHex(candidateHash, otpData.codeHash)) {
+      const nextAttempts = attempts + 1;
+      if (nextAttempts >= DELETE_OTP_MAX_ATTEMPTS) {
+        await otpRef.delete().catch(() => {});
+      } else {
+        await otpRef.set({ attempts: nextAttempts }, { merge: true });
+      }
+      throw createAstralMailError(
+        401,
+        'INVALID_OTP',
+        `Code de validation incorrect (${Math.max(0, DELETE_OTP_MAX_ATTEMPTS - nextAttempts)} essai(s) restant(s)).`,
+        { remainingAttempts: Math.max(0, DELETE_OTP_MAX_ATTEMPTS - nextAttempts) }
+      );
+    }
+
+    const deletedEmail = String(otpData.email || verified.email || userData.email || (conn && conn.email) || '').trim().toLowerCase();
+    const deletedName = String(userData.displayName || (conn && conn.displayName) || '').trim();
+
+    // 1. Effacer toutes les données Firestore (sous-collections, CloudWorks, jetons privés et profil)
+    await deleteAllUserDataAdmin(dbApi, uid);
+
+    // 2. Supprimer définitivement le compte Firebase Auth côté Admin (jamais de requires-recent-login)
+    try {
+      await authApi.deleteUser(uid);
+    } catch (err) {
+      if (err?.code !== 'auth/user-not-found') {
+        throw createAstralMailError(500, 'AUTH_DELETE_FAILED', err?.message || 'Impossible de supprimer le compte Firebase Auth.');
+      }
+    }
+
+    // 3. Envoyer l'e-mail de confirmation définitive via Astral Mail
+    let emailSent = false;
+    if (secret && deletedEmail && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(deletedEmail)) {
+      let deletedAtFr = new Date().toISOString();
+      try { deletedAtFr = new Date().toLocaleString('fr-FR', { timeZone: 'Europe/Paris' }); } catch {}
+      const confirmPayload = buildEvaSendPayload({
+        to: deletedEmail,
+        subject: 'Confirmation de suppression de votre compte E.V.A',
+        template: 'security_alert',
+        priority: 'normal',
+        platform: 'E.V.A',
+        useEvaIdentity: true,
+        text: `Bonjour${deletedName ? ' ' + deletedName : ''},\n\nNous vous confirmons que votre compte E.V.A (${deletedEmail}) a été définitivement supprimé le ${deletedAtFr}.\n\nToutes vos données associées (profil, conversations, mémoire évolutive, notes, rappels, événements, sessions et connexions liées) ont été intégralement effacées.\n\nSi vous n'êtes pas à l'origine de cette suppression, contactez immédiatement l'équipe Astral Technologie.\n\n— E.V.A · Astral Technologie`
+      }, evaIdentityId);
+
+      let { resp } = await callHubMail(fetchFn, hubOrigin, 'send', {
+        method: 'POST',
+        secret,
+        body: confirmPayload
+      });
+      if (!resp.ok && confirmPayload.identityId) {
+        delete confirmPayload.identityId;
+        ({ resp } = await callHubMail(fetchFn, hubOrigin, 'send', {
+          method: 'POST',
+          secret,
+          body: confirmPayload
+        }));
+      }
+      emailSent = !!resp.ok;
+    }
+
+    return {
+      status: 200,
+      body: {
+        ok: true,
+        deleted: true,
+        emailSent,
+        deletedEmail: maskEmail(deletedEmail)
+      }
+    };
+  }
+
   // Toutes les opérations de boîte @astraltechnologie.fr nécessitent un jeton Astral Connect / R-TOTP valide
   if (!session.token) {
     throw createAstralMailError(
@@ -569,6 +830,182 @@ export async function handleAstralMailAction(req, _res, deps = {}) {
     });
     if (!resp.ok) throw mapHubMailError(resp.status, data);
     return { status: 200, body: Object.assign({ ok: true }, data) };
+  }
+
+  if (action === 'request-delete-otp') {
+    const targetEmail = String(verified.email || userData.email || (conn && conn.email) || '').trim().toLowerCase();
+    if (!targetEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(targetEmail)) {
+      throw createAstralMailError(400, 'MISSING_EMAIL', 'Aucune adresse e-mail valide associée à ce compte.');
+    }
+    if (!secret) {
+      throw createAstralMailError(
+        503,
+        'MAIL_SERVICE_NOT_CONFIGURED',
+        'Service e-mail de validation temporairement indisponible (ASTRAL_MAIL_WEBHOOK_SECRET manquant).'
+      );
+    }
+
+    const otpRef = session.userRef.collection('astralPrivate').doc('deleteOtp');
+    const prevSnap = await otpRef.get().catch(() => ({ exists: false, data: () => ({}) }));
+    const prevData = prevSnap.exists ? (prevSnap.data() || {}) : {};
+    const nowMs = Date.now();
+    if (prevData.requestedAtMs && nowMs - Number(prevData.requestedAtMs) < DELETE_OTP_COOLDOWN_MS) {
+      const waitSec = Math.ceil((DELETE_OTP_COOLDOWN_MS - (nowMs - Number(prevData.requestedAtMs))) / 1000);
+      throw createAstralMailError(429, 'OTP_COOLDOWN', `Veuillez patienter ${waitSec} s avant de demander un nouveau code.`, { retryAfterSec: waitSec });
+    }
+
+    const code = String(crypto.randomInt(100000, 1000000));
+    const salt = crypto.randomBytes(16).toString('hex');
+    const codeHash = hashDeleteOtp(salt, uid, code);
+    await otpRef.set({
+      codeHash,
+      salt,
+      email: targetEmail,
+      attempts: 0,
+      requestedAtMs: nowMs,
+      expiresAtMs: nowMs + DELETE_OTP_TTL_MS
+    });
+
+    const displayName = String(userData.displayName || (conn && conn.displayName) || targetEmail.split('@')[0] || 'Utilisateur');
+    const payload = buildEvaSendPayload({
+      to: targetEmail,
+      subject: `Code de suppression de votre compte E.V.A : ${code}`,
+      template: 'security_alert',
+      priority: 'urgent',
+      platform: 'E.V.A',
+      useEvaIdentity: true,
+      text: `Bonjour ${displayName},\n\nVous avez demandé la suppression définitive de votre compte E.V.A.\n\nVoici votre code de validation à 6 chiffres (valable 10 minutes) :\n\n${code}\n\nSi vous n'êtes pas à l'origine de cette demande, ignorez cet e-mail : aucune donnée ne sera effacée.\n\n— E.V.A · Astral Technologie`
+    }, evaIdentityId);
+
+    let { resp, data } = await callHubMail(fetchFn, hubOrigin, 'send', {
+      method: 'POST',
+      secret,
+      body: payload
+    });
+    if (!resp.ok && payload.identityId) {
+      delete payload.identityId;
+      ({ resp, data } = await callHubMail(fetchFn, hubOrigin, 'send', {
+        method: 'POST',
+        secret,
+        body: payload
+      }));
+    }
+    if (!resp.ok || (data && data.ok === false)) {
+      await otpRef.delete().catch(() => {});
+      throw createAstralMailError(
+        502,
+        'OTP_MAIL_SEND_FAILED',
+        (data && (data.error || data.message)) || `Impossible d'envoyer le code par e-mail (HTTP ${resp.status}).`
+      );
+    }
+
+    return {
+      status: 200,
+      body: {
+        ok: true,
+        sent: true,
+        maskedEmail: maskEmail(targetEmail),
+        expiresInSec: Math.round(DELETE_OTP_TTL_MS / 1000)
+      }
+    };
+  }
+
+  if (action === 'confirm-delete-account') {
+    const code = String(body.code || '').replace(/\D/g, '');
+    if (!/^\d{6}$/.test(code)) {
+      throw createAstralMailError(400, 'INVALID_OTP_FORMAT', 'Veuillez saisir le code de validation à 6 chiffres.');
+    }
+    if (!authApi || typeof authApi.deleteUser !== 'function') {
+      throw createAstralMailError(500, 'ADMIN_AUTH_UNAVAILABLE', 'Service de suppression serveur indisponible.');
+    }
+
+    const otpRef = session.userRef.collection('astralPrivate').doc('deleteOtp');
+    const otpSnap = await otpRef.get().catch(() => ({ exists: false, data: () => ({}) }));
+    if (!otpSnap.exists) {
+      throw createAstralMailError(400, 'OTP_NOT_FOUND', 'Aucun code actif. Veuillez d\'abord demander un code par e-mail.');
+    }
+    const otpData = otpSnap.data() || {};
+    const nowMs = Date.now();
+    if (!otpData.expiresAtMs || nowMs > Number(otpData.expiresAtMs)) {
+      await otpRef.delete().catch(() => {});
+      throw createAstralMailError(401, 'OTP_EXPIRED', 'Code expiré (10 minutes). Demandez un nouveau code.');
+    }
+    const attempts = Number(otpData.attempts || 0);
+    if (attempts >= DELETE_OTP_MAX_ATTEMPTS) {
+      await otpRef.delete().catch(() => {});
+      throw createAstralMailError(429, 'OTP_MAX_ATTEMPTS', 'Trop de tentatives invalides. Demandez un nouveau code.');
+    }
+    const candidateHash = hashDeleteOtp(otpData.salt || '', uid, code);
+    if (!safeEqualHex(candidateHash, otpData.codeHash)) {
+      const nextAttempts = attempts + 1;
+      if (nextAttempts >= DELETE_OTP_MAX_ATTEMPTS) {
+        await otpRef.delete().catch(() => {});
+      } else {
+        await otpRef.set({ attempts: nextAttempts }, { merge: true });
+      }
+      throw createAstralMailError(
+        401,
+        'INVALID_OTP',
+        `Code de validation incorrect (${Math.max(0, DELETE_OTP_MAX_ATTEMPTS - nextAttempts)} essai(s) restant(s)).`,
+        { remainingAttempts: Math.max(0, DELETE_OTP_MAX_ATTEMPTS - nextAttempts) }
+      );
+    }
+
+    const deletedEmail = String(otpData.email || verified.email || userData.email || (conn && conn.email) || '').trim().toLowerCase();
+    const deletedName = String(userData.displayName || (conn && conn.displayName) || '').trim();
+
+    // 1. Effacer toutes les données Firestore (sous-collections, CloudWorks, jetons privés et profil)
+    await deleteAllUserDataAdmin(dbApi, uid);
+
+    // 2. Supprimer définitivement le compte Firebase Auth côté Admin (jamais de requires-recent-login)
+    try {
+      await authApi.deleteUser(uid);
+    } catch (err) {
+      if (err?.code !== 'auth/user-not-found') {
+        throw createAstralMailError(500, 'AUTH_DELETE_FAILED', err?.message || 'Impossible de supprimer le compte Firebase Auth.');
+      }
+    }
+
+    // 3. Envoyer l'e-mail de confirmation définitive via Astral Mail
+    let emailSent = false;
+    if (secret && deletedEmail && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(deletedEmail)) {
+      let deletedAtFr = new Date().toISOString();
+      try { deletedAtFr = new Date().toLocaleString('fr-FR', { timeZone: 'Europe/Paris' }); } catch {}
+      const confirmPayload = buildEvaSendPayload({
+        to: deletedEmail,
+        subject: 'Confirmation de suppression de votre compte E.V.A',
+        template: 'security_alert',
+        priority: 'normal',
+        platform: 'E.V.A',
+        useEvaIdentity: true,
+        text: `Bonjour${deletedName ? ' ' + deletedName : ''},\n\nNous vous confirmons que votre compte E.V.A (${deletedEmail}) a été définitivement supprimé le ${deletedAtFr}.\n\nToutes vos données associées (profil, conversations, mémoire évolutive, notes, rappels, événements, sessions et connexions liées) ont été intégralement effacées.\n\nSi vous n'êtes pas à l'origine de cette suppression, contactez immédiatement l'équipe Astral Technologie.\n\n— E.V.A · Astral Technologie`
+      }, evaIdentityId);
+
+      let { resp } = await callHubMail(fetchFn, hubOrigin, 'send', {
+        method: 'POST',
+        secret,
+        body: confirmPayload
+      });
+      if (!resp.ok && confirmPayload.identityId) {
+        delete confirmPayload.identityId;
+        ({ resp } = await callHubMail(fetchFn, hubOrigin, 'send', {
+          method: 'POST',
+          secret,
+          body: confirmPayload
+        }));
+      }
+      emailSent = !!resp.ok;
+    }
+
+    return {
+      status: 200,
+      body: {
+        ok: true,
+        deleted: true,
+        emailSent,
+        deletedEmail: maskEmail(deletedEmail)
+      }
+    };
   }
 
   if (action === 'send') {

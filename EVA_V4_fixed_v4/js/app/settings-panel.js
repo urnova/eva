@@ -180,46 +180,29 @@ function renderSettings(section) {
       '<input type="hidden" id="sProvider" value="'+cur+'">' +
 
       /* === EVA IA [LOCAL] & EVA IA UNCENSORED [LOCAL] — PROCHAINEMENT === */
-      '<div style="font-size:0.65em;color:#c084fc;letter-spacing:0.1em;text-transform:uppercase;margin-bottom:10px;font-weight:700;">⚡ EVA IA — Suite Locale Astral Technologie</div>' +
-      '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:14px;margin-bottom:18px;">' +
+      '<div style="font-size:0.65em;color:#c084fc;letter-spacing:0.1em;text-transform:uppercase;margin-bottom:10px;font-weight:700;">⚡ Officiel Astral · Local</div>' +
+      '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-bottom:20px;">' +
 
-        /* Section 1 : EVA IA [LOCAL] */
-        '<div id="aicard-eva" style="cursor:pointer;border-radius:16px;padding:18px 16px;border:2px solid '+(cur==='eva'?'#a855f7':'rgba(168,85,247,0.28)')+';background:'+(cur==='eva'?'rgba(168,85,247,0.12)':'rgba(168,85,247,0.04)')+';transition:all 0.2s;text-align:left;position:relative;" onclick="window._selectAIProv(\'eva\')">' +
-          (cur==='eva' ? '<div class="aicard-check" style="position:absolute;top:12px;left:12px;color:var(--cyan);font-size:0.95em;font-weight:800;">✓</div>' : '') +
-          '<div style="display:flex;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:wrap;margin-bottom:10px;">' +
-            '<span style="font-size:0.56em;font-weight:800;letter-spacing:0.06em;background:linear-gradient(135deg,#a855f7,#6366f1);color:#fff;border-radius:999px;padding:3px 8px;">LOCAL</span>' +
-            '<span style="font-size:0.56em;font-weight:800;letter-spacing:0.05em;background:rgba(245,158,11,0.16);border:1px solid rgba(245,158,11,0.42);color:#fbbf24;border-radius:999px;padding:2px 8px;">PROCHAINEMENT</span>' +
-          '</div>' +
-          '<div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;">' +
-            '<img src="/assets/images/eva-logo.png" alt="EVA IA" style="height:28px;width:auto;object-fit:contain;" onerror="this.style.display=\'none\'">' +
-            '<div style="font-weight:800;font-size:1.05em;color:#f3f4f8;">EVA IA</div>' +
-          '</div>' +
-          '<div style="font-size:0.72em;color:#cbd5e1;line-height:1.5;margin-bottom:10px;">Modèles officiels standards, 100 % locaux et privés (GGUF Q8_0 / Q6_K &amp; ONNX WebGPU q4f16).</div>' +
-          '<div style="display:flex;flex-wrap:wrap;gap:5px;font-size:0.65em;color:#d8b4fe;">' +
-            '<span style="padding:2px 8px;border-radius:6px;background:rgba(168,85,247,0.14);border:1px solid rgba(168,85,247,0.28);">EVA-Rapide · 0.8B</span>' +
-            '<span style="padding:2px 8px;border-radius:6px;background:rgba(168,85,247,0.14);border:1px solid rgba(168,85,247,0.28);">EVA-Equilibre · 2B</span>' +
-            '<span style="padding:2px 8px;border-radius:6px;background:rgba(168,85,247,0.14);border:1px solid rgba(168,85,247,0.28);">EVA-Expert · 4B</span>' +
-          '</div>' +
+        /* EVA IA [LOCAL] — même charte exacte que Google Gemini / Pollinations */
+        '<div id="aicard-eva" style="'+cardStyle('eva')+'" onclick="window._selectAIProv(\'eva\')">' +
+          (cur==='eva' ? '<div class="aicard-check" style="position:absolute;top:10px;left:10px;color:var(--cyan);font-size:0.9em;">✓</div>' : '') +
+          '<span style="font-size:0.52em;font-weight:800;letter-spacing:0.06em;background:linear-gradient(135deg,#a855f7,#6366f1);color:#fff;border-radius:4px;padding:2px 7px;position:absolute;top:10px;right:10px;">LOCAL</span>' +
+          '<div style="margin-bottom:6px;display:flex;align-items:center;justify-content:center;height:32px;"><img src="/assets/images/eva-icon.png" alt="EVA IA" style="height:28px;width:28px;border-radius:7px;object-fit:contain;" onerror="this.style.display=\'none\'"></div>' +
+          '<div style="font-weight:700;font-size:0.86em;margin-bottom:4px;color:var(--text);">EVA IA</div>' +
+          '<div style="font-size:0.65em;color:var(--text-muted);line-height:1.45;">0.8B · 2B · 4B (GGUF / WebGPU)<br><span style="color:#fbbf24;font-weight:600;">Prochainement</span></div>' +
         '</div>' +
 
-        /* Section 2 : EVA IA Uncensored [LOCAL] */
-        '<div id="aicard-eva-uncensored" style="cursor:pointer;border-radius:16px;padding:18px 16px;border:2px solid '+(cur==='eva-uncensored'?'#ef4444':'rgba(239,68,68,0.34)')+';background:'+(cur==='eva-uncensored'?'rgba(239,68,68,0.12)':'rgba(239,68,68,0.045)')+';transition:all 0.2s;text-align:left;position:relative;" onclick="window._selectAIProv(\'eva-uncensored\')">' +
-          (cur==='eva-uncensored' ? '<div class="aicard-check" style="position:absolute;top:12px;left:12px;color:#f87171;font-size:0.95em;font-weight:800;">✓</div>' : '') +
-          '<div style="display:flex;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:wrap;margin-bottom:10px;">' +
-            '<span style="font-size:0.56em;font-weight:800;letter-spacing:0.06em;background:rgba(239,68,68,0.22);border:1px solid rgba(239,68,68,0.55);color:#fca5a5;border-radius:999px;padding:2px 8px;">UNCENSORED</span>' +
-            '<span style="font-size:0.56em;font-weight:800;letter-spacing:0.06em;background:#dc2626;color:#fff;border-radius:999px;padding:3px 8px;">LOCAL</span>' +
-            '<span style="font-size:0.56em;font-weight:800;letter-spacing:0.05em;background:rgba(245,158,11,0.16);border:1px solid rgba(245,158,11,0.42);color:#fbbf24;border-radius:999px;padding:2px 8px;">PROCHAINEMENT</span>' +
+        /* EVA IA Uncensored [LOCAL] — même charte sobre & cohérente, accent rouge propre */
+        '<div id="aicard-eva-uncensored" style="cursor:pointer;border-radius:14px;padding:16px 14px;border:2px solid '+(cur==='eva-uncensored'?'#ef4444':'rgba(255,255,255,0.08)')+';background:'+(cur==='eva-uncensored'?'rgba(239,68,68,0.09)':'rgba(255,255,255,0.02)')+';transition:all 0.2s;text-align:center;position:relative;" onclick="window._selectAIProv(\'eva-uncensored\')">' +
+          (cur==='eva-uncensored' ? '<div class="aicard-check" style="position:absolute;top:10px;left:10px;color:#f87171;font-size:0.9em;">✓</div>' : '') +
+          '<span style="font-size:0.52em;font-weight:800;letter-spacing:0.06em;background:#dc2626;color:#fff;border-radius:4px;padding:2px 7px;position:absolute;top:10px;right:10px;">LOCAL</span>' +
+          '<div style="margin-bottom:6px;display:flex;align-items:center;justify-content:center;height:32px;">' +
+            '<span style="display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:8px;border:1px solid rgba(239,68,68,0.45);background:rgba(239,68,68,0.08);">' +
+              '<img src="/assets/images/eva-icon.png" alt="EVA IA Uncensored" style="height:22px;width:22px;border-radius:5px;object-fit:contain;" onerror="this.style.display=\'none\'">' +
+            '</span>' +
           '</div>' +
-          '<div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;">' +
-            '<img src="/assets/images/eva-logo.png" alt="EVA IA Uncensored" style="height:28px;width:auto;object-fit:contain;filter:hue-rotate(140deg) saturate(1.5);" onerror="this.style.display=\'none\'">' +
-            '<div style="font-weight:800;font-size:1.05em;color:#fecaca;">EVA IA <span style="color:#f87171;">Uncensored</span></div>' +
-          '</div>' +
-          '<div style="font-size:0.72em;color:#fecaca;line-height:1.5;margin-bottom:10px;"><strong>Modèles NON CENSURÉS (sans filtre)</strong>, 100 % locaux. Astral fournit uniquement un outil : <strong>seul l\'utilisateur est responsable</strong> du contenu généré.</div>' +
-          '<div style="display:flex;flex-wrap:wrap;gap:5px;font-size:0.65em;color:#fca5a5;">' +
-            '<span style="padding:2px 8px;border-radius:6px;background:rgba(239,68,68,0.14);border:1px solid rgba(239,68,68,0.3);">Rapide-Uncensored · 0.8B</span>' +
-            '<span style="padding:2px 8px;border-radius:6px;background:rgba(239,68,68,0.14);border:1px solid rgba(239,68,68,0.3);">Equilibre-Uncensored · 2B</span>' +
-            '<span style="padding:2px 8px;border-radius:6px;background:rgba(239,68,68,0.14);border:1px solid rgba(239,68,68,0.3);">Expert-Uncensored · 4B</span>' +
-          '</div>' +
+          '<div style="font-weight:700;font-size:0.86em;margin-bottom:4px;color:var(--text);">EVA IA <span style="color:#f87171;">Uncensored</span></div>' +
+          '<div style="font-size:0.65em;color:var(--text-muted);line-height:1.45;">Sans filtre · 0.8B / 2B / 4B<br><span style="color:#fca5a5;font-weight:600;">Non censuré</span> · <span style="color:#fbbf24;font-weight:600;">Prochainement</span></div>' +
         '</div>' +
 
       '</div>' +
@@ -491,11 +474,8 @@ function renderSettings(section) {
           if (!card) return;
           var active = k === v;
           if (k === 'eva-uncensored') {
-            card.style.border = '2px solid '+(active?'#ef4444':'rgba(239,68,68,0.34)');
-            card.style.background = active?'rgba(239,68,68,0.12)':'rgba(239,68,68,0.045)';
-          } else if (k === 'eva') {
-            card.style.border = '2px solid '+(active?'#a855f7':'rgba(168,85,247,0.28)');
-            card.style.background = active?'rgba(168,85,247,0.12)':'rgba(168,85,247,0.04)';
+            card.style.border = '2px solid '+(active?'#ef4444':'rgba(255,255,255,0.08)');
+            card.style.background = active?'rgba(239,68,68,0.09)':'rgba(255,255,255,0.02)';
           } else {
             card.style.border = '2px solid '+(active?'var(--cyan)':'rgba(255,255,255,0.08)');
             card.style.background = active?'rgba(0,220,220,0.07)':'rgba(255,255,255,0.02)';
@@ -505,7 +485,7 @@ function renderSettings(section) {
           if (active && !existing) {
             var chk = document.createElement('div');
             chk.className = 'aicard-check';
-            chk.style.cssText = 'position:absolute;top:12px;left:12px;color:'+(k==='eva-uncensored'?'#f87171':'var(--cyan)')+';font-size:0.9em;font-weight:800;';
+            chk.style.cssText = 'position:absolute;top:10px;left:10px;color:'+(k==='eva-uncensored'?'#f87171':'var(--cyan)')+';font-size:0.9em;';
             chk.textContent = '✓';
             card.appendChild(chk);
           } else if (!active && existing) {

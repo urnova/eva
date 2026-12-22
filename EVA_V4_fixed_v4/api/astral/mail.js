@@ -1,4 +1,5 @@
 import {
+  adminAuth,
   db,
   setCorsHeaders,
   verifyFirebaseRequest
@@ -17,6 +18,7 @@ export default async function handler(req, res) {
   try {
     const out = await handleAstralMailAction(req, res, {
       db,
+      adminAuth,
       verifyFirebaseRequest
     });
     return res.status(out.status || 200).json(out.body);

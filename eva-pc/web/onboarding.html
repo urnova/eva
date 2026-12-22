@@ -2,2105 +2,1002 @@
 <html lang="fr">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Configuration — E.V.A</title>
-<link rel="icon" type="image/png" href="assets/images/eva-logo.png">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Configuration — E.V.A V1.0</title>
+<link rel="icon" type="image/png" href="/assets/images/eva-icon.png">
 <link rel="manifest" href="/manifest.json">
-<meta name="theme-color" content="var(--cyan)">
+<meta name="theme-color" content="#00d4ff">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="E.V.A">
-<link rel="apple-touch-icon" href="/assets/images/icon-192.png">
+<link rel="apple-touch-icon" href="/assets/images/eva-icon.png">
 <link rel="stylesheet" href="/assets/styles/fonts.css">
 <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-messaging-compat.js"></script>
 <style>
 :root {
   --cyan: #00d4ff;
-  --cyan-dim: rgba(0,212,255,0.09);
-  --cyan-glow: rgba(0,212,255,0.45);
-  --green: #4ade80;
-  --purple: #b794f6;
-  --red: #ff4d6d;
-  --bg: #111113;
-  --surface: #18181b;
-  --surface2: #222228;
-  --surface3: #2a2a33;
-  --border: rgba(0,212,255,0.12);
-  --text: #e2e2f0;
-  --text-muted: #71717a;
+  --cyan-dim: rgba(0, 212, 255, 0.10);
+  --cyan-border: rgba(0, 212, 255, 0.32);
+  --purple: #a855f7;
+  --green: #34d399;
+  --amber: #fbbf24;
+  --red: #ef4444;
+  --bg: #0f0f12;
+  --surface: rgba(24, 24, 29, 0.96);
+  --surface2: rgba(255, 255, 255, 0.03);
+  --border: rgba(255, 255, 255, 0.08);
+  --text: #e8e8f2;
+  --text-muted: #8b8b9e;
+  --text-dim: #646476;
 }
-*{box-sizing:border-box;margin:0;padding:0}
-html,body{min-height:100%;font-family:'Inter', 'Segoe UI', system-ui, sans-serif;background:var(--bg);color:var(--text);}
-body::before{
-  content:'';position:fixed;inset:0;
-  background-image:linear-gradient(rgba(0,212,255,0.018) 1px,transparent 1px),linear-gradient(90deg,rgba(0,212,255,0.018) 1px,transparent 1px);
-  background-size:55px 55px;pointer-events:none;z-index:0;
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body {
+  min-height: 100%;
+  font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  overflow-x: hidden;
 }
-.bg-orb{position:fixed;border-radius:50%;pointer-events:none;filter:blur(120px);z-index:0;}
-.bg-orb-1{width:600px;height:600px;top:-200px;right:-200px;background:rgba(0,212,255,0.04);animation:orbDrift 16s ease-in-out infinite;}
-.bg-orb-2{width:500px;height:500px;bottom:-200px;left:-100px;background:rgba(183,148,246,0.03);animation:orbDrift 20s ease-in-out infinite reverse;}
-@keyframes orbDrift{0%,100%{transform:translate(0,0)}50%{transform:translate(25px,-25px)}}
-
-.page{
-  position:relative;z-index:1;min-height:100vh;
-  display:flex;align-items:center;justify-content:center;
-  padding:24px;
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(0, 212, 255, 0.015) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0, 212, 255, 0.015) 1px, transparent 1px);
+  background-size: 56px 56px;
+  pointer-events: none;
+  z-index: 0;
 }
-
-.ob-card{
-  background:var(--surface);border:1px solid var(--border);
-  border-radius:20px;padding:40px;max-width:520px;width:100%;
-  box-shadow:0 30px 80px rgba(0,0,0,0.6);
-  animation:cardIn 0.45s cubic-bezier(0.34,1.56,0.64,1);
+.orb {
+  position: fixed;
+  border-radius: 50%;
+  filter: blur(110px);
+  pointer-events: none;
+  z-index: 0;
 }
-@keyframes cardIn{from{opacity:0;transform:translateY(24px) scale(0.97)}to{opacity:1;transform:none}}
+.orb-1 { width: 460px; height: 460px; background: rgba(0, 212, 255, 0.07); top: -150px; right: -120px; }
+.orb-2 { width: 400px; height: 400px; background: rgba(168, 85, 247, 0.06); bottom: -140px; left: -120px; }
 
-.ob-header{text-align:center;margin-bottom:32px;}
-.ob-logo{display:flex;align-items:center;justify-content:center;margin:0 auto 18px;animation:logoFloat 3.5s ease-in-out infinite;}
-@keyframes logoFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
-.ob-logo img{width:120px;height:auto;}
-.ob-title{font-family:'Orbitron',monospace;font-size:1.5em;font-weight:900;letter-spacing:3px;color:var(--cyan);margin-bottom:6px;}
-.ob-sub{font-size:0.82em;color:var(--text-muted);line-height:1.6;}
-
-.ob-progress{display:flex;gap:6px;margin-bottom:28px;}
-.ob-step{flex:1;height:4px;background:var(--surface3);border-radius:10px;transition:all 0.35s;}
-.ob-step.active{background:var(--cyan);box-shadow:0 0 8px var(--cyan-glow);}
-
-.ob-view{display:none;}
-.ob-view.active{display:block;animation:fadeUp 0.3s ease;}
-@keyframes fadeUp{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
-
-.ava-wrap{display:flex;justify-content:center;margin-bottom:20px;}
-.ava-preview{
-  width:100px;height:100px;border-radius:50%;
-  background:var(--cyan-dim);border:2px solid var(--cyan);
-  display:flex;align-items:center;justify-content:center;
-  font-size:2.4em;font-weight:700;color:var(--cyan);
-  cursor:pointer;transition:all 0.2s;overflow:hidden;
-}
-.ava-preview:hover{transform:scale(1.06);box-shadow:0 0 20px var(--cyan-glow);}
-.ava-preview img{width:100%;height:100%;object-fit:cover;border-radius:50%;}
-.ava-hint{font-size:0.71em;color:var(--text-muted);text-align:center;margin-top:6px;}
-
-.field{margin-bottom:16px;}
-.field-label{display:block;font-size:0.76em;color:var(--text-muted);margin-bottom:6px;letter-spacing:0.5px;text-transform:uppercase;}
-.field-hint{font-size:0.72em;color:var(--text-muted);margin-top:4px;opacity:0.7;}
-.field-input{
-  width:100%;background:var(--surface2);border:1px solid var(--border);
-  border-radius:10px;padding:10px 13px;color:var(--text);
-  font-family:'Inter', 'Segoe UI', system-ui, sans-serif;font-size:0.85em;outline:none;
-  transition:border-color 0.2s,box-shadow 0.2s;
-}
-.field-input:focus{border-color:var(--cyan);box-shadow:0 0 0 2px rgba(0,212,255,0.08);}
-.field-input.error{border-color:var(--red);}
-
-.pass-strength{height:3px;border-radius:10px;margin-top:6px;transition:all 0.3s;background:var(--surface3);}
-.pass-strength.weak{background:var(--red);width:33%;}
-.pass-strength.medium{background:var(--orange,#ff9500);width:66%;}
-.pass-strength.strong{background:var(--green);width:100%;}
-.pass-strength-label{font-size:0.68em;color:var(--text-muted);margin-top:3px;}
-
-.pass-info-box{
-  background:rgba(0,212,255,0.05);border:1px solid rgba(0,212,255,0.12);
-  border-radius:10px;padding:12px 14px;margin-bottom:16px;
-  font-size:0.78em;color:var(--text-muted);line-height:1.6;
-}
-.pass-info-box strong{color:var(--cyan);}
-
-.voice-opt{
-  display:flex;align-items:center;justify-content:space-between;
-  padding:12px 14px;border-radius:10px;
-  background:var(--surface2);border:1px solid var(--border);
-  cursor:pointer;transition:all 0.2s;margin-bottom:10px;
-}
-.voice-opt:hover,.voice-opt.selected{border-color:var(--cyan);background:var(--cyan-dim);}
-.voice-opt-info .voice-name{font-size:0.85em;font-weight:700;color:var(--text);}
-.voice-opt-info .voice-desc{font-size:0.72em;color:var(--text-muted);margin-top:2px;}
-.voice-test-btn{
-  background:transparent;border:1px solid var(--cyan);color:var(--cyan);
-  padding:5px 12px;border-radius:7px;font-size:0.75em;cursor:pointer;
-  transition:all 0.2s;font-family:'Inter', 'Segoe UI', system-ui, sans-serif;
-}
-.voice-test-btn:hover{background:var(--cyan);color:#000;}
-
-.ob-actions{display:flex;gap:10px;margin-top:24px;}
-.btn-skip{
-  flex:1;background:transparent;color:var(--text-muted);
-  border:1px solid var(--border);padding:12px;border-radius:10px;
-  font-family:'Inter', 'Segoe UI', system-ui, sans-serif;font-size:0.82em;font-weight:700;
-  cursor:pointer;transition:all 0.2s;
-}
-.btn-skip:hover{background:var(--surface2);color:var(--text);}
-.btn-next{
-  flex:2;background:linear-gradient(135deg,var(--cyan),#0099cc);color:#000;
-  border:none;padding:12px;border-radius:10px;
-  font-family:'Orbitron',monospace;font-size:0.82em;font-weight:700;
-  letter-spacing:2px;cursor:pointer;transition:all 0.2s;
-  box-shadow:0 0 20px rgba(0,212,255,0.3);
-}
-.btn-next:hover{transform:translateY(-2px);box-shadow:0 6px 25px rgba(0,212,255,0.5);}
-.btn-next:active{transform:translateY(0);}
-.btn-next:disabled{opacity:0.5;cursor:not-allowed;transform:none;}
-
-.step-label{font-family:'Orbitron',monospace;font-size:0.72em;color:var(--text-muted);letter-spacing:2px;text-transform:uppercase;margin-bottom:12px;}
-
-.finish-icon{font-size:3.5em;text-align:center;margin-bottom:16px;}
-.finish-title{font-family:'Orbitron',monospace;color:var(--cyan);font-size:1.2em;text-align:center;margin-bottom:10px;}
-.finish-text{color:var(--text-muted);text-align:center;font-size:0.82em;line-height:1.7;margin-bottom:24px;}
-
-::-webkit-scrollbar{width:4px}
-::-webkit-scrollbar-track{background:transparent}
-::-webkit-scrollbar-thumb{background:var(--surface3);border-radius:10px}
-/* ── TV / Very large screens (≥1800px) ── */
-@media(min-width:1800px){
-  .ob-card{max-width:640px;padding:56px;}
-  .ob-title{font-size:1.8em;letter-spacing:5px;}
-  .ob-logo img{width:150px;}
-  .ob-sub{font-size:0.9em;}
-  .field-input{padding:13px 16px;font-size:0.9em;}
-  .btn-next,.btn-skip{padding:15px;font-size:0.88em;}
-  .voice-opt{padding:14px 18px;}
-  .ava-preview{width:120px;height:120px;font-size:2.8em;}
+.shell {
+  position: relative;
+  z-index: 1;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: clamp(16px, 3vw, 32px) 16px;
 }
 
-/* ── Tablet (640px – 1023px) ── */
-@media(min-width:560px) and (max-width:1023px){
-  .ob-card{max-width:480px;padding:36px 36px;}
-  .ob-title{font-size:1.4em;}
-  .ob-logo img{width:110px;}
+.ob-card {
+  width: 100%;
+  max-width: 680px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 22px;
+  padding: clamp(20px, 3.6vw, 34px);
+  box-shadow: 0 36px 96px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(0, 212, 255, 0.05);
+  backdrop-filter: blur(24px);
 }
 
-/* ── Mobile (≤559px) ── */
-@media(max-width:559px){
-  .page{padding:14px;align-items:flex-start;padding-top:clamp(16px,6vh,48px);}
-  .ob-card{padding:26px 18px;border-radius:18px;margin:0;}
-  .ob-title{font-size:1.2em;letter-spacing:2px;}
-  .ob-logo img{width:88px;}
-  .ob-sub{font-size:0.78em;}
-  .ob-progress{margin-bottom:22px;}
-  .field-input{padding:10px 12px;font-size:0.84em;}
-  .field-label{font-size:0.73em;}
-  .voice-opt{padding:10px 12px;}
-  .voice-name{font-size:0.82em;}
-  .voice-desc{font-size:0.69em;}
-  .voice-test-btn{padding:4px 10px;font-size:0.72em;}
-  .btn-next{padding:12px;font-size:0.8em;letter-spacing:1.5px;}
-  .btn-skip{padding:12px;font-size:0.8em;}
-  .ob-actions{margin-top:18px;gap:8px;}
-  .ava-preview{width:88px;height:88px;font-size:2em;}
-  .finish-icon{font-size:3em;}
-  .finish-title{font-size:1.1em;}
-  .finish-text{font-size:0.79em;}
-  .pass-info-box{padding:10px 12px;font-size:0.75em;}
+.ob-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 18px;
+  flex-wrap: wrap;
+}
+.ob-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.ob-brand img {
+  height: 28px;
+  width: auto;
+  object-fit: contain;
+}
+.ob-ver {
+  font-size: 0.64em;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: var(--cyan);
+  background: var(--cyan-dim);
+  border: 1px solid var(--cyan-border);
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+.ob-step-meta {
+  font-size: 0.74em;
+  color: var(--text-muted);
+  font-weight: 600;
 }
 
-/* ── Small mobile (≤380px) ── */
-@media(max-width:380px){
-  .ob-card{padding:22px 14px;}
-  .ob-title{font-size:1.05em;}
-  .ob-logo img{width:76px;}
-  .btn-next,.btn-skip{padding:11px;font-size:0.76em;}
+.ob-progress {
+  width: 100%;
+  height: 5px;
+  background: rgba(255, 255, 255, 0.07);
+  border-radius: 999px;
+  overflow: hidden;
+  margin-bottom: 24px;
+}
+.ob-progress-bar {
+  height: 100%;
+  width: 20%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--cyan), var(--purple));
+  transition: width 0.35s ease;
 }
 
-/* ── Toggle switch ── */
-.toggle-row{display:flex;align-items:center;justify-content:space-between;padding:12px 14px;border-radius:10px;background:var(--surface2);border:1px solid var(--border);margin-bottom:10px;gap:12px;}
-.toggle-row:hover{border-color:rgba(0,212,255,0.25);}
-.toggle-info .toggle-name{font-size:0.85em;font-weight:700;color:var(--text);}
-.toggle-info .toggle-desc{font-size:0.72em;color:var(--text-muted);margin-top:3px;line-height:1.4;}
-.toggle-switch{position:relative;width:44px;height:24px;flex-shrink:0;}
-.toggle-switch input{opacity:0;width:0;height:0;position:absolute;}
-.toggle-slider{position:absolute;cursor:pointer;inset:0;background:var(--surface3);border-radius:24px;transition:0.25s;}
-.toggle-slider:before{content:'';position:absolute;height:18px;width:18px;left:3px;bottom:3px;background:#fff;border-radius:50%;transition:0.25s;}
-.toggle-switch input:checked + .toggle-slider{background:var(--cyan);box-shadow:0 0 10px rgba(0,212,255,0.4);}
-.toggle-switch input:checked + .toggle-slider:before{transform:translateX(20px);}
+.ob-step { display: none; animation: fadeIn 0.25s ease; }
+.ob-step.active { display: block; }
+@keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 
-/* ── PC note ── */
-.pc-note{background:rgba(183,148,246,0.07);border:1px solid rgba(183,148,246,0.22);border-radius:10px;padding:13px 15px;margin:14px 0 0;}
-.pc-note-title{font-size:0.8em;font-weight:700;color:var(--purple);margin-bottom:5px;}
-.pc-note-body{font-size:0.76em;color:var(--text-muted);line-height:1.65;}
-.pc-note-body strong{color:var(--purple);}
+.ob-title {
+  font-family: 'Orbitron', monospace;
+  font-size: clamp(1rem, 2.2vw, 1.28rem);
+  letter-spacing: 0.06em;
+  color: var(--text);
+  margin-bottom: 6px;
+}
+.ob-sub {
+  font-size: 0.84em;
+  color: var(--text-muted);
+  line-height: 1.55;
+  margin-bottom: 20px;
+}
 
-/* ── Legal acceptance ── */
-.legal-section{background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:14px 16px;margin-top:4px;}
-.legal-check{display:flex;align-items:flex-start;gap:10px;margin-bottom:10px;font-size:0.8em;color:var(--text-muted);line-height:1.55;}
-.legal-check:last-child{margin-bottom:0;}
-.legal-check input[type="checkbox"]{width:16px;height:16px;accent-color:var(--cyan);flex-shrink:0;margin-top:2px;cursor:pointer;}
-.legal-check label{cursor:pointer;}
-.legal-check a{color:var(--cyan);text-decoration:none;}
-.legal-check a:hover{text-decoration:underline;}
-.legal-required{color:var(--red);font-size:0.75em;margin-top:10px;display:none;}
-.legal-required.visible{display:block;}
+.ob-field { margin-bottom: 14px; }
+.ob-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.76em;
+  font-weight: 600;
+  color: #cbd5e1;
+  margin-bottom: 6px;
+}
+.ob-input, .ob-select, .ob-textarea {
+  width: 100%;
+  padding: 11px 13px;
+  background: rgba(12, 12, 16, 0.82);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 11px;
+  color: var(--text);
+  font-size: 0.88em;
+  font-family: inherit;
+  outline: none;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+.ob-input:focus, .ob-select:focus, .ob-textarea:focus {
+  border-color: var(--cyan);
+  box-shadow: 0 0 0 3px rgba(0, 212, 255, 0.12);
+}
+.ob-input[readonly] { opacity: 0.8; cursor: not-allowed; }
+.ob-hint { font-size: 0.72em; color: var(--text-dim); margin-top: 5px; line-height: 1.45; }
+
+.ob-avatar-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 14px;
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  margin-bottom: 16px;
+}
+.ob-ava {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, rgba(0, 212, 255, 0.22), rgba(168, 85, 247, 0.22));
+  border: 1.5px solid var(--cyan-border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 800;
+  color: var(--cyan);
+  font-size: 1.05em;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+.ob-ava img { width: 100%; height: 100%; object-fit: cover; }
+
+.ob-prov-group-lbl {
+  font-size: 0.66em;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  margin: 4px 0 9px;
+}
+.ob-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
+  gap: 11px;
+  margin-bottom: 14px;
+}
+.ob-prov-card {
+  position: relative;
+  cursor: pointer;
+  border-radius: 14px;
+  padding: 16px 13px;
+  border: 2px solid var(--border);
+  background: rgba(255, 255, 255, 0.02);
+  text-align: center;
+  transition: border-color 0.2s, background 0.2s, transform 0.15s;
+}
+.ob-prov-card:hover { border-color: rgba(0, 212, 255, 0.35); transform: translateY(-1px); }
+.ob-prov-card.active {
+  border-color: var(--cyan);
+  background: rgba(0, 212, 255, 0.07);
+}
+.ob-prov-card.uncensored.active {
+  border-color: var(--red);
+  background: rgba(239, 68, 68, 0.09);
+}
+.ob-prov-check {
+  display: none;
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  font-size: 0.85em;
+  color: var(--cyan);
+  font-weight: 800;
+}
+.ob-prov-card.active .ob-prov-check { display: block; }
+.ob-prov-card.uncensored.active .ob-prov-check { color: #f87171; }
+.ob-prov-badge {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  font-size: 0.54em;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  padding: 2px 7px;
+  border-radius: 4px;
+  color: #fff;
+}
+.ob-prov-icon {
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 6px;
+}
+.ob-prov-name { font-weight: 700; font-size: 0.88em; margin-bottom: 4px; }
+.ob-prov-desc { font-size: 0.67em; color: var(--text-muted); line-height: 1.45; }
+
+.ob-callout {
+  padding: 12px 14px;
+  border-radius: 12px;
+  font-size: 0.76em;
+  line-height: 1.5;
+  margin-bottom: 14px;
+}
+.ob-callout.cyan { background: rgba(0, 212, 255, 0.07); border: 1px solid rgba(0, 212, 255, 0.28); color: #bae6fd; }
+.ob-callout.red { background: rgba(153, 27, 27, 0.18); border: 1px solid rgba(239, 68, 68, 0.48); color: #fecaca; }
+
+.ob-toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  margin-bottom: 9px;
+}
+.ob-toggle-title { font-size: 0.84em; font-weight: 600; }
+.ob-toggle-sub { font-size: 0.72em; color: var(--text-muted); margin-top: 2px; }
+.ob-switch { position: relative; display: inline-block; width: 42px; height: 24px; flex-shrink: 0; }
+.ob-switch input { opacity: 0; width: 0; height: 0; }
+.ob-slider {
+  position: absolute; cursor: pointer; inset: 0;
+  background: rgba(255, 255, 255, 0.14); border-radius: 999px; transition: 0.2s;
+}
+.ob-slider::before {
+  content: ''; position: absolute; height: 18px; width: 18px; left: 3px; top: 3px;
+  background: #fff; border-radius: 50%; transition: 0.2s;
+}
+.ob-switch input:checked + .ob-slider { background: var(--cyan); }
+.ob-switch input:checked + .ob-slider::before { transform: translateX(18px); }
+
+.ob-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.ob-chip {
+  padding: 7px 12px;
+  border-radius: 999px;
+  font-size: 0.76em;
+  font-weight: 600;
+  border: 1px solid var(--border);
+  background: var(--surface2);
+  color: #cbd5e1;
+  cursor: pointer;
+  transition: all 0.18s;
+}
+.ob-chip:hover { border-color: rgba(0, 212, 255, 0.4); }
+.ob-chip.selected {
+  background: rgba(0, 212, 255, 0.14);
+  border-color: var(--cyan);
+  color: var(--cyan);
+}
+
+.ob-legal-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 13px;
+  border-radius: 12px;
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  margin-bottom: 10px;
+  cursor: pointer;
+  font-size: 0.8em;
+  line-height: 1.5;
+  color: #cbd5e1;
+}
+.ob-legal-item input { margin-top: 3px; accent-color: var(--cyan); width: 16px; height: 16px; flex-shrink: 0; }
+.ob-legal-item a { color: var(--cyan); text-decoration: underline; }
+
+.ob-err {
+  display: none;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(239, 68, 68, 0.12);
+  border: 1px solid rgba(239, 68, 68, 0.42);
+  color: #fca5a5;
+  font-size: 0.78em;
+  margin-top: 10px;
+}
+.ob-err.visible { display: block; }
+
+.ob-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 22px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+  flex-wrap: wrap;
+}
+.ob-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 10px 18px;
+  border-radius: 11px;
+  font-size: 0.84em;
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+  border: none;
+  transition: all 0.2s;
+}
+.ob-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+.ob-btn-primary {
+  background: linear-gradient(135deg, var(--cyan), #0099cc);
+  color: #061018;
+  box-shadow: 0 0 20px rgba(0, 212, 255, 0.25);
+}
+.ob-btn-primary:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 8px 24px rgba(0, 212, 255, 0.36); }
+.ob-btn-secondary {
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--border);
+  color: var(--text);
+}
+.ob-btn-secondary:hover:not(:disabled) { background: rgba(255, 255, 255, 0.09); }
+
+.ob-loading {
+  text-align: center;
+  padding: 40px 12px;
+  color: var(--text-muted);
+  font-size: 0.86em;
+}
+.ob-spinner {
+  width: 34px; height: 34px; margin: 0 auto 14px;
+  border-radius: 50%;
+  border: 2.5px solid rgba(0, 212, 255, 0.16);
+  border-top-color: var(--cyan);
+  animation: spin 0.8s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+@media (max-width: 520px) {
+  .ob-card { padding: 18px 14px; border-radius: 16px; }
+  .ob-grid-2 { grid-template-columns: 1fr 1fr; gap: 8px; }
+  .ob-prov-card { padding: 14px 10px; }
+}
+@media (max-width: 360px) {
+  .ob-grid-2 { grid-template-columns: 1fr; }
+}
 </style>
 </head>
 <body>
-<div class="bg-orb bg-orb-1"></div>
-<div class="bg-orb bg-orb-2"></div>
+<div class="orb orb-1"></div>
+<div class="orb orb-2"></div>
 
-<div class="page">
+<main class="shell">
   <div class="ob-card">
-
-    <div class="ob-header">
-      <div class="ob-logo">
-        <img src="/assets/images/eva-logo.png" alt="EVA">
+    <div class="ob-head">
+      <div class="ob-brand">
+        <img src="/assets/images/eva-logo.png" alt="E.V.A">
+        <span class="ob-ver">V1.0 STABLE</span>
       </div>
-      <div class="ob-title">CONFIGURATION</div>
-      <div class="ob-sub">Personnalisez votre expérience EVA</div>
+      <div class="ob-step-meta" id="obStepCounter">Chargement…</div>
     </div>
 
-    <div class="ob-progress">
-      <div class="ob-step active" id="step-bar-1"></div>
-      <div class="ob-step" id="step-bar-2"></div>
-      <div class="ob-step" id="step-bar-3"></div>
-      <div class="ob-step" id="step-bar-4"></div>
-      <div class="ob-step" id="step-bar-5"></div>
-      <div class="ob-step" id="step-bar-6"></div>
-      <div class="ob-step" id="step-bar-7"></div>
-      <div class="ob-step" id="step-bar-8"></div>
-      <div class="ob-step" id="step-bar-9"></div>
+    <div class="ob-progress"><div class="ob-progress-bar" id="obProgressBar"></div></div>
+
+    <div id="obLoading" class="ob-loading">
+      <div class="ob-spinner"></div>
+      Vérification de votre compte E.V.A…
     </div>
 
-    <!-- Step 1: Profil -->
-    <div class="ob-view active" id="ob1">
-      <div class="step-label">Étape 1 — Profil</div>
-      <div class="ava-wrap">
+    <!-- ÉTAPE 1 : PROFIL -->
+    <section class="ob-step" id="obStep1" data-step="1">
+      <h1 class="ob-title">BIENVENUE SUR E.V.A</h1>
+      <p class="ob-sub">Configurons votre espace personnel en moins d'une minute. Vous pourrez tout modifier à tout moment dans les Paramètres.</p>
+
+      <div class="ob-avatar-row">
+        <div class="ob-ava" id="obAva">?</div>
+        <div style="min-width:0;flex:1;">
+          <div style="font-weight:700;font-size:0.92em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" id="obUserEmail">—</div>
+          <div style="font-size:0.74em;color:var(--text-muted);" id="obCertifiedHint">Compte personnel isolé dans Cloud Firestore</div>
+        </div>
+      </div>
+
+      <div class="ob-field">
+        <label class="ob-label" for="obDisplayName">
+          <span>Comment E.V.A doit-elle vous appeler ?</span>
+          <span id="obCertifiedBadge" style="display:none;color:var(--green);font-size:0.9em;">✓ Certifié Astral</span>
+        </label>
+        <input id="obDisplayName" type="text" class="ob-input" maxlength="60" placeholder="Votre prénom ou pseudo" oninput="updateAvatarPreview()">
+      </div>
+
+      <div class="ob-field">
+        <label class="ob-label" for="obCity">Ville (optionnel — pour la météo locale)</label>
+        <input id="obCity" type="text" class="ob-input" maxlength="80" placeholder="Ex : Lyon, Paris, Montréal…">
+        <div class="ob-hint">Laissez vide si vous ne souhaitez pas renseigner votre ville.</div>
+      </div>
+    </section>
+
+    <!-- ÉTAPE 2 : MOTEUR IA -->
+    <section class="ob-step" id="obStep2" data-step="2">
+      <h2 class="ob-title">CHOISISSEZ VOTRE MOTEUR IA</h2>
+      <p class="ob-sub">Commencez gratuitement dans le cloud ou préparez vos modèles locaux E.V.A.</p>
+
+      <div class="ob-prov-group-lbl">Recommandés (actifs immédiatement)</div>
+      <div class="ob-grid-2">
+        <div class="ob-prov-card active" data-prov="gemini" onclick="selectProvider('gemini')">
+          <div class="ob-prov-check">✓</div>
+          <span class="ob-prov-badge" style="background:linear-gradient(135deg,#38bdf8,#6366f1);">RECOMMANDÉ</span>
+          <div class="ob-prov-icon">
+            <svg viewBox="0 0 24 24" width="26" height="26" fill="#60a5fa"><path d="M12 2c.6 5.2 4.8 9.4 10 10-5.2.6-9.4 4.8-10 10-.6-5.2-4.8-9.4-10-10 5.2-.6 9.4-4.8 10-10z"/></svg>
+          </div>
+          <div class="ob-prov-name">Google Gemini</div>
+          <div class="ob-prov-desc">Live Audio &amp; Caméra<br>Clé gratuite AI Studio</div>
+        </div>
+
+        <div class="ob-prov-card" data-prov="pollinations" onclick="selectProvider('pollinations')">
+          <div class="ob-prov-check">✓</div>
+          <span class="ob-prov-badge" style="background:linear-gradient(135deg,#22c55e,#16a34a);">SANS CLÉ</span>
+          <div class="ob-prov-icon">
+            <svg viewBox="0 0 24 24" width="26" height="26" fill="#f472b6"><circle cx="12" cy="7" r="3.2"/><circle cx="17" cy="12" r="3.2"/><circle cx="12" cy="17" r="3.2"/><circle cx="7" cy="12" r="3.2"/><circle cx="12" cy="12" r="2.2" fill="#fff"/></svg>
+          </div>
+          <div class="ob-prov-name">Pollinations</div>
+          <div class="ob-prov-desc">Zéro compte requis<br>Gratuit · Démarrage direct</div>
+        </div>
+      </div>
+
+      <div class="ob-prov-group-lbl" style="color:#c084fc;">Officiel Astral · Local</div>
+      <div class="ob-grid-2">
+        <div class="ob-prov-card" data-prov="eva" onclick="selectProvider('eva')">
+          <div class="ob-prov-check">✓</div>
+          <span class="ob-prov-badge" style="background:linear-gradient(135deg,#a855f7,#6366f1);">LOCAL</span>
+          <div class="ob-prov-icon">
+            <img src="/assets/images/eva-icon.png" alt="EVA IA" width="28" height="28" style="border-radius:7px;object-fit:contain;">
+          </div>
+          <div class="ob-prov-name">EVA IA</div>
+          <div class="ob-prov-desc">0.8B · 2B · 4B (GGUF / WebGPU)<br><span style="color:var(--amber);font-weight:600;">Prochainement</span></div>
+        </div>
+
+        <div class="ob-prov-card uncensored" data-prov="eva-uncensored" onclick="selectProvider('eva-uncensored')">
+          <div class="ob-prov-check">✓</div>
+          <span class="ob-prov-badge" style="background:#dc2626;">LOCAL</span>
+          <div class="ob-prov-icon">
+            <span style="display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:8px;border:1px solid rgba(239,68,68,0.45);background:rgba(239,68,68,0.08);">
+              <img src="/assets/images/eva-icon.png" alt="EVA IA Uncensored" width="22" height="22" style="border-radius:5px;object-fit:contain;">
+            </span>
+          </div>
+          <div class="ob-prov-name">EVA IA <span style="color:#f87171;">Uncensored</span></div>
+          <div class="ob-prov-desc">Sans filtre · 0.8B / 2B / 4B<br><span style="color:#fca5a5;font-weight:600;">Non censuré</span> · <span style="color:var(--amber);font-weight:600;">Prochainement</span></div>
+        </div>
+      </div>
+
+      <div id="obGeminiBox" class="ob-callout cyan">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+          <strong>Clé API Google Gemini (gratuite — optionnelle maintenant)</strong>
+          <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" style="color:var(--cyan);font-weight:700;text-decoration:underline;">Obtenir une clé →</a>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <input id="obGeminiKey" type="password" class="ob-input" placeholder="AIza... (vous pouvez aussi l'ajouter plus tard)" style="flex:1;min-width:190px;" autocomplete="new-password">
+          <button type="button" class="ob-btn ob-btn-secondary" id="obTestGemBtn" onclick="testGeminiKey()">Tester</button>
+        </div>
+        <div id="obGemTestMsg" class="ob-hint" style="margin-top:6px;"></div>
+      </div>
+
+      <div id="obEvaBox" class="ob-callout cyan" style="display:none;border-color:rgba(168,85,247,0.4);background:rgba(168,85,247,0.08);color:#e9d5ff;">
+        <strong>EVA IA [LOCAL] — Prochainement :</strong> les bases d'installation (<code>EVA-Rapide 0.8B</code>, <code>EVA-Equilibre 2B</code>, <code>EVA-Expert 4B</code>) sont prêtes. En attendant la publication des binaires finaux, nous vous recommandons de garder <strong>Pollinations</strong> ou <strong>Google Gemini</strong>.
+      </div>
+
+      <div id="obUncBox" class="ob-callout red" style="display:none;">
+        <strong>⚠ Modèle NON CENSURÉ (Prochainement) :</strong> Astral Technologie met uniquement à disposition un outil local et <strong>n'est pas responsable des réponses générées</strong>. Seul l'utilisateur est responsable du contenu qu'il génère.
+      </div>
+    </section>
+
+    <!-- ÉTAPE 3 : VOIX & PRÉFÉRENCES -->
+    <section class="ob-step" id="obStep3" data-step="3">
+      <h2 class="ob-title">VOIX &amp; PRÉFÉRENCES</h2>
+      <p class="ob-sub">Personnalisez la voix d'E.V.A et les options actives au démarrage.</p>
+
+      <div class="ob-field">
+        <label class="ob-label" for="obVoiceProvider">Moteur de synthèse vocale (TTS)</label>
+        <select id="obVoiceProvider" class="ob-select">
+          <option value="edge-neural" selected>Edge Neural HD — Gratuit &amp; Naturel (Recommandé)</option>
+          <option value="pollinations-audio">Pollinations Audio — Gratuit sans clé</option>
+          <option value="native">Voix système du navigateur / Windows</option>
+          <option value="gemini-tts">Google Gemini TTS (avec clé Gemini)</option>
+          <option value="elevenlabs">ElevenLabs Studio (clé API requise)</option>
+          <option value="openai">OpenAI Audio TTS (clé API requise)</option>
+        </select>
+      </div>
+
+      <div class="ob-toggle-row">
         <div>
-          <div class="ava-preview" id="avaPreview" onclick="document.getElementById('avaFile').click()">
-            <span id="avaInitials">?</span>
-          </div>
-          <div class="ava-hint">Cliquer pour changer</div>
+          <div class="ob-toggle-title">Apprentissage adaptatif (Cerveau)</div>
+          <div class="ob-toggle-sub">E.V.A mémorise vos préférences, proches et projets au fil des échanges.</div>
         </div>
+        <label class="ob-switch"><input type="checkbox" id="obAdaptation" checked><span class="ob-slider"></span></label>
       </div>
-      <input type="file" id="avaFile" accept="image/*" style="display:none" onchange="handleAvaFile(event)">
-      <div class="field">
-        <label class="field-label">Nom complet *</label>
-        <input type="text" class="field-input" id="displayName" placeholder="Jean Dupont">
-        <div class="field-hint">Votre identité dans E.V.A</div>
+
+      <div class="ob-toggle-row">
+        <div>
+          <div class="ob-toggle-title">Localisation météo (opt-in)</div>
+          <div class="ob-toggle-sub">Autoriser la position approximative pour la météo locale.</div>
+        </div>
+        <label class="ob-switch"><input type="checkbox" id="obGeo"><span class="ob-slider"></span></label>
       </div>
-      <div class="field">
-        <label class="field-label">Surnom</label>
-        <input type="text" class="field-input" id="nickname" placeholder="Jean">
-        <div class="field-hint">Comment E.V.A va vous appeler</div>
+
+      <div class="ob-toggle-row" id="obWakeRow">
+        <div>
+          <div class="ob-toggle-title">Réveil vocal « Hey Eva »</div>
+          <div class="ob-toggle-sub">Active la détection vocale hors-ligne sur E.V.A Desktop (PC).</div>
+        </div>
+        <label class="ob-switch"><input type="checkbox" id="obWakeWord"><span class="ob-slider"></span></label>
       </div>
-      <div class="ob-actions">
-        <button class="btn-skip" onclick="skipAll()">Passer tout</button>
-        <button class="btn-next" onclick="goStep(2)">SUIVANT →</button>
+
+      <div class="ob-toggle-row" id="obAutoLaunchRow">
+        <div>
+          <div class="ob-toggle-title">Lancement au démarrage (PC)</div>
+          <div class="ob-toggle-sub">Démarre E.V.A Desktop en arrière-plan à l'ouverture de Windows.</div>
+        </div>
+        <label class="ob-switch"><input type="checkbox" id="obAutoLaunch" checked><span class="ob-slider"></span></label>
+      </div>
+    </section>
+
+    <!-- ÉTAPE 4 : MÉMOIRE INITIALE -->
+    <section class="ob-step" id="obStep4" data-step="4">
+      <h2 class="ob-title">MÉMOIRE INITIALE</h2>
+      <p class="ob-sub">Sélectionnez quelques repères (optionnel) pour qu'E.V.A s'adapte à vous dès le premier message.</p>
+
+      <div class="ob-prov-group-lbl">Domaines / centres d'intérêt</div>
+      <div class="ob-chips" id="obInterestChips">
+        <button type="button" class="ob-chip" data-tag="Développement & Code">Développement &amp; Code</button>
+        <button type="button" class="ob-chip" data-tag="Productivité & Organisation">Productivité</button>
+        <button type="button" class="ob-chip" data-tag="Gaming & Hardware PC">Gaming &amp; Hardware</button>
+        <button type="button" class="ob-chip" data-tag="Création & Design">Création &amp; Design</button>
+        <button type="button" class="ob-chip" data-tag="Études & Recherche">Études &amp; Recherche</button>
+        <button type="button" class="ob-chip" data-tag="Vie quotidienne">Vie quotidienne</button>
+      </div>
+
+      <div class="ob-field">
+        <label class="ob-label" for="obStyle">Style de réponse préféré</label>
+        <select id="obStyle" class="ob-select">
+          <option value="equilibre" selected>Équilibré — clair, naturel et utile</option>
+          <option value="concis">Concis — droit au but</option>
+          <option value="detaille">Détaillé — explications approfondies</option>
+          <option value="technique">Technique — précis et orienté expert</option>
+        </select>
+      </div>
+
+      <div class="ob-field">
+        <label class="ob-label" for="obAboutMe">Quelques mots sur vous (optionnel)</label>
+        <textarea id="obAboutMe" class="ob-textarea" rows="3" maxlength="500" placeholder="Ex : Je travaille sur des projets web, j'aime les réponses structurées…"></textarea>
+      </div>
+    </section>
+
+    <!-- ÉTAPE 5 : LÉGAL & VALIDATION -->
+    <section class="ob-step" id="obStep5" data-step="5">
+      <h2 class="ob-title">PRESQUE PRÊT</h2>
+      <p class="ob-sub">Validez les conditions d'utilisation pour ouvrir votre espace E.V.A V1.0.</p>
+
+      <label class="ob-legal-item">
+        <input type="checkbox" id="obAcceptTerms">
+        <span>J'accepte les <a href="/conditions" target="_blank" rel="noopener noreferrer">Conditions d'utilisation</a> d'E.V.A V1.0 (incluant l'exclusion de responsabilité pour les modèles locaux <em>Uncensored</em>).</span>
+      </label>
+
+      <label class="ob-legal-item">
+        <input type="checkbox" id="obAcceptPrivacy">
+        <span>J'ai pris connaissance de la <a href="/privacy" target="_blank" rel="noopener noreferrer">Politique de confidentialité</a> et du cloisonnement de mes données par compte Firebase.</span>
+      </label>
+
+      <label class="ob-legal-item">
+        <input type="checkbox" id="obAcceptCookies" checked>
+        <span>Autoriser les cookies techniques essentiels et préférences locales (<a href="/cookies" target="_blank" rel="noopener noreferrer">En savoir plus</a> — aucun traceur publicitaire).</span>
+      </label>
+
+      <div class="ob-callout cyan" style="margin-top:14px;margin-bottom:0;" id="obSummaryBox"></div>
+    </section>
+
+    <div class="ob-err" id="obError"></div>
+
+    <div class="ob-foot" id="obFooter" style="display:none;">
+      <button type="button" class="ob-btn ob-btn-secondary" id="obPrevBtn" onclick="prevStep()">← Retour</button>
+      <div style="display:flex;gap:8px;align-items:center;">
+        <button type="button" class="ob-btn ob-btn-primary" id="obNextBtn" onclick="nextStep()">Continuer →</button>
       </div>
     </div>
-
-    <!-- Step 2: Mot de passe (Google uniquement) -->
-    <div class="ob-view" id="ob2">
-      <div class="step-label">Étape 2 — Sécurité</div>
-      <div class="pass-info-box" id="passInfoBox">
-        Vous êtes connecté via <strong>Google</strong>.<br>
-        Créez un mot de passe optionnel pour pouvoir aussi vous connecter directement avec votre email.
-      </div>
-      <div class="field">
-        <label class="field-label">Nouveau mot de passe</label>
-        <input type="password" class="field-input" id="obNewPass" placeholder="Minimum 6 caractères" oninput="checkPassStrength()">
-        <div class="pass-strength" id="passStrength"></div>
-        <div class="pass-strength-label" id="passStrengthLabel"></div>
-      </div>
-      <div class="field">
-        <label class="field-label">Confirmer le mot de passe</label>
-        <input type="password" class="field-input" id="obConfPass" placeholder="Idem ci-dessus">
-      </div>
-      <div class="ob-actions">
-        <button class="btn-skip" onclick="goStep(1)">← Retour</button>
-        <button class="btn-skip" onclick="goStep(3)" style="border-color:rgba(0,212,255,0.2);color:var(--text-muted)">Passer</button>
-        <button class="btn-next" onclick="savePasswordAndContinue()" id="obPassBtn">CRÉER →</button>
-      </div>
-    </div>
-
-    <!-- Step 3: Voix -->
-    <div class="ob-view" id="ob3">
-      <div class="step-label">Étape 3 — Synthèse vocale</div>
-      <div class="field">
-        <label class="field-label" style="margin-bottom:8px;display:block;">Service de voix</label>
-        <div class="field-hint" style="margin-bottom:14px;">Choisissez comment EVA vous parlera. Vous pourrez changer ce réglage à tout moment dans les paramètres.</div>
-
-        <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:14px;">
-          <div id="obttsc-native" onclick="obSelectTTS('native')" style="cursor:pointer;border-radius:12px;padding:14px 10px;border:2px solid rgba(255,255,255,0.08);background:rgba(255,255,255,0.02);text-align:center;position:relative;transition:all 0.2s;">
-            <div style="position:absolute;top:5px;right:5px;display:flex;flex-direction:column;gap:2px;align-items:flex-end;">
-              <span style="font-size:0.44em;font-weight:800;background:#4ade80;color:#fff;border-radius:4px;padding:1px 5px;">LOCAL</span>
-              <span style="font-size:0.44em;font-weight:800;background:#06b6d4;color:#000;border-radius:4px;padding:1px 5px;">GRATUIT</span>
-            </div>
-            <div id="obc-native" style="display:none;position:absolute;top:7px;left:7px;color:var(--cyan);font-size:0.8em;">✓</div>
-            <div style="font-size:1.4em;margin-bottom:5px;">🎙️</div>
-            <div style="font-weight:700;font-size:0.8em;margin-bottom:2px;">Navigateur</div>
-            <div style="font-size:0.63em;color:var(--text-muted);">Web Speech<br>Sans config</div>
-          </div>
-          <div id="obttsc-piper" onclick="obSelectTTS('piper')" style="cursor:pointer;border-radius:12px;padding:14px 10px;border:2px solid var(--cyan);background:rgba(0,212,255,0.07);text-align:center;position:relative;transition:all 0.2s;">
-            <div style="position:absolute;top:5px;right:5px;display:flex;flex-direction:column;gap:2px;align-items:flex-end;">
-              <span style="font-size:0.44em;font-weight:800;background:#4ade80;color:#000;border-radius:4px;padding:1px 5px;">LOCAL</span>
-              <span style="font-size:0.44em;font-weight:800;background:#06b6d4;color:#000;border-radius:4px;padding:1px 5px;">GRATUIT</span>
-            </div>
-            <div id="obc-piper" style="position:absolute;top:7px;left:7px;color:var(--cyan);font-size:0.8em;">✓</div>
-            <div style="font-size:1.4em;margin-bottom:5px;">🇫🇷</div>
-            <div style="font-weight:700;font-size:0.8em;margin-bottom:2px;">Piper TTS</div>
-            <div style="font-size:0.63em;color:var(--text-muted);">Voix française féminine<br>100% local · sans clé</div>
-          </div>
-          <div id="obttsc-eva" onclick="obSelectTTS('eva')" style="cursor:pointer;border-radius:12px;padding:14px 10px;border:2px solid rgba(255,255,255,0.08);background:rgba(255,255,255,0.02);text-align:center;position:relative;transition:all 0.2s;">
-            <div style="position:absolute;top:5px;right:5px;display:flex;flex-direction:column;gap:2px;align-items:flex-end;">
-              <span style="font-size:0.44em;font-weight:800;background:#8b5cf6;color:#fff;border-radius:4px;padding:1px 5px;">LOCAL</span>
-              <span style="font-size:0.44em;font-weight:800;background:#06b6d4;color:#000;border-radius:4px;padding:1px 5px;">GRATUIT</span>
-            </div>
-            <div id="obc-eva" style="display:none;position:absolute;top:7px;left:7px;color:var(--cyan);font-size:0.8em;">✓</div>
-            <div style="font-size:1.4em;margin-bottom:5px;">🧠</div>
-            <div style="font-weight:700;font-size:0.8em;margin-bottom:2px;">Kokoro Neural</div>
-            <div style="font-size:0.63em;color:var(--text-muted);">TTS Neuronal<br>100% local</div>
-          </div>
-          <div id="obttsc-elevenlabs" onclick="obSelectTTS('elevenlabs')" style="cursor:pointer;border-radius:12px;padding:14px 10px;border:2px solid rgba(255,255,255,0.08);background:rgba(255,255,255,0.02);text-align:center;position:relative;transition:all 0.2s;">
-            <span style="font-size:0.44em;font-weight:800;background:#10b981;color:#000;border-radius:4px;padding:2px 5px;position:absolute;top:7px;right:7px;">PAYANT</span>
-            <div id="obc-elevenlabs" style="display:none;position:absolute;top:7px;left:7px;color:var(--cyan);font-size:0.8em;">✓</div>
-            <div style="font-size:1.4em;margin-bottom:5px;">⚡</div>
-            <div style="font-weight:700;font-size:0.8em;margin-bottom:2px;">ElevenLabs</div>
-            <div style="font-size:0.63em;color:var(--text-muted);">Ultra-réaliste<br>Clé API</div>
-          </div>
-          <div id="obttsc-openai" onclick="obSelectTTS('openai')" style="cursor:pointer;border-radius:12px;padding:14px 10px;border:2px solid rgba(255,255,255,0.08);background:rgba(255,255,255,0.02);text-align:center;position:relative;transition:all 0.2s;">
-            <span style="font-size:0.44em;font-weight:800;background:#10b981;color:#000;border-radius:4px;padding:2px 5px;position:absolute;top:7px;right:7px;">PAYANT</span>
-            <div id="obc-openai" style="display:none;position:absolute;top:7px;left:7px;color:var(--cyan);font-size:0.8em;">✓</div>
-            <div style="font-size:1.4em;margin-bottom:5px;">🤖</div>
-            <div style="font-weight:700;font-size:0.8em;margin-bottom:2px;">OpenAI TTS</div>
-            <div style="font-size:0.63em;color:var(--text-muted);">Voix GPT<br>Clé API</div>
-          </div>
-        </div>
-
-        <div id="obTTSDetail" style="background:rgba(0,212,255,0.04);border:1px solid rgba(0,212,255,0.15);border-radius:12px;padding:14px 16px;"></div>
-      </div>
-      <div class="ob-actions">
-        <button class="btn-skip" onclick="goStep(isGoogleOnlyUser ? 2 : 1)">← Retour</button>
-        <button class="btn-next" onclick="goStep(4)">SUIVANT →</button>
-      </div>
-    </div>
-
-    <!-- Step 4: IA & Puter -->
-    <div class="ob-view" id="ob4">
-      <div class="step-label">Étape 4 — Intelligence artificielle</div>
-      <div class="field">
-        <div class="field-hint" style="margin-bottom:12px">Comment E.V.A va traiter vos conversations.</div>
-
-        <!-- RECOMMANDÉS -->
-        <div style="font-size:0.62em;color:var(--text-muted);letter-spacing:0.1em;text-transform:uppercase;margin-bottom:8px;">⭐ Recommandés</div>
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:10px;margin-bottom:14px;">
-
-          <!-- Google Gemini (RECOMMANDÉ : Live Audio & Caméra, Vision, Docs, Gratuit AI Studio) -->
-          <div id="obcard-gemini" onclick="obSelectProvider('gemini')" style="cursor:pointer;border-radius:12px;padding:14px 12px;border:2px solid var(--cyan);background:rgba(0,212,255,0.07);text-align:center;position:relative;transition:all 0.2s;">
-            <span style="font-size:0.52em;font-weight:800;letter-spacing:0.05em;background:linear-gradient(135deg,#38bdf8,#6366f1);color:#fff;border-radius:4px;padding:2px 6px;position:absolute;top:8px;right:8px;">RECOMMANDÉ</span>
-            <div id="obcheck-gemini" style="position:absolute;top:8px;left:8px;color:var(--cyan);font-size:0.85em;">✓</div>
-            <div style="font-size:1.4em;margin-bottom:5px;">💎</div>
-            <div style="font-weight:700;font-size:0.8em;margin-bottom:3px;">Google Gemini</div>
-            <div style="font-size:0.65em;color:var(--text-muted);line-height:1.4;">Live Audio &amp; Caméra<br>Photos · PDF · Gratuit</div>
-          </div>
-
-          <!-- Pollinations -->
-          <div id="obcard-pollinations" onclick="obSelectProvider('pollinations')" style="cursor:pointer;border-radius:12px;padding:14px 12px;border:2px solid rgba(255,255,255,0.08);background:rgba(255,255,255,0.02);text-align:center;position:relative;transition:all 0.2s;">
-            <span style="font-size:0.55em;font-weight:700;letter-spacing:0.06em;background:#22c55e;color:#fff;border-radius:4px;padding:2px 5px;position:absolute;top:8px;right:8px;">SANS CLÉ</span>
-            <div id="obcheck-pollinations" style="display:none;position:absolute;top:8px;left:8px;color:var(--cyan);font-size:0.85em;">✓</div>
-            <div style="font-size:1.4em;margin-bottom:5px;">🌸</div>
-            <div style="font-weight:700;font-size:0.8em;margin-bottom:3px;">Pollinations</div>
-            <div style="font-size:0.65em;color:var(--text-muted);line-height:1.4;">Sans compte · Sans clé<br>Texte &amp; Documents</div>
-          </div>
-
-          <!-- Local -->
-          <div id="obcard-qwen" onclick="obSelectProvider('qwen')" style="cursor:pointer;border-radius:12px;padding:14px 12px;border:2px solid rgba(255,255,255,0.08);background:rgba(255,255,255,0.02);text-align:center;position:relative;transition:all 0.2s;">
-            <span style="font-size:0.55em;font-weight:700;letter-spacing:0.06em;background:#f59e0b;color:#000;border-radius:4px;padding:2px 5px;position:absolute;top:8px;right:8px;">LOCAL</span>
-            <div id="obcheck-qwen" style="display:none;position:absolute;top:8px;left:8px;color:var(--cyan);font-size:0.85em;">✓</div>
-            <div style="font-size:1.4em;margin-bottom:5px;">🖥️</div>
-            <div style="font-weight:700;font-size:0.8em;margin-bottom:3px;">Local Privé</div>
-            <div style="font-size:0.65em;color:var(--text-muted);line-height:1.4;">100% privé<br>Texte &amp; Documents</div>
-          </div>
-        </div>
-
-        <!-- AUTRES -->
-        <div style="font-size:0.62em;color:var(--text-muted);letter-spacing:0.1em;text-transform:uppercase;margin-bottom:8px;">Autres fournisseurs</div>
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin-bottom:14px;">
-
-          <!-- Puter Cloud -->
-          <div id="obcard-puter" onclick="obSelectProvider('puter')" style="cursor:pointer;border-radius:12px;padding:12px 10px;border:2px solid rgba(255,255,255,0.08);background:rgba(255,255,255,0.02);text-align:center;position:relative;transition:all 0.2s;">
-            <span style="font-size:0.52em;font-weight:700;letter-spacing:0.06em;background:#06b6d4;color:#000;border-radius:4px;padding:2px 5px;position:absolute;top:7px;right:7px;">QUOTA</span>
-            <div id="obcheck-puter" style="display:none;position:absolute;top:7px;left:7px;color:var(--cyan);font-size:0.85em;">✓</div>
-            <div style="font-size:1.2em;margin-bottom:4px;">☁️</div>
-            <div style="font-weight:700;font-size:0.76em;margin-bottom:2px;">Puter Cloud</div>
-            <div style="font-size:0.62em;color:var(--text-muted);">GPT-4o · Compte Puter</div>
-          </div>
-
-          <!-- OpenAI -->
-          <div id="obcard-openai" onclick="obSelectProvider('openai')" style="cursor:pointer;border-radius:12px;padding:12px 10px;border:2px solid rgba(255,255,255,0.08);background:rgba(255,255,255,0.02);text-align:center;position:relative;transition:all 0.2s;">
-            <span style="font-size:0.52em;font-weight:700;letter-spacing:0.06em;background:#10b981;color:#000;border-radius:4px;padding:2px 5px;position:absolute;top:7px;right:7px;">PAYANT</span>
-            <div id="obcheck-openai" style="display:none;position:absolute;top:7px;left:7px;color:var(--cyan);font-size:0.85em;">✓</div>
-            <div style="font-size:1.2em;margin-bottom:4px;">🤖</div>
-            <div style="font-weight:700;font-size:0.76em;margin-bottom:2px;">OpenAI</div>
-            <div style="font-size:0.62em;color:var(--text-muted);">GPT-4o · Clé API</div>
-          </div>
-
-          <!-- Claude -->
-          <div id="obcard-claude" onclick="obSelectProvider('claude')" style="cursor:pointer;border-radius:12px;padding:12px 10px;border:2px solid rgba(255,255,255,0.08);background:rgba(255,255,255,0.02);text-align:center;position:relative;transition:all 0.2s;">
-            <span style="font-size:0.52em;font-weight:700;letter-spacing:0.06em;background:#10b981;color:#000;border-radius:4px;padding:2px 5px;position:absolute;top:7px;right:7px;">PAYANT</span>
-            <div id="obcheck-claude" style="display:none;position:absolute;top:7px;left:7px;color:var(--cyan);font-size:0.85em;">✓</div>
-            <div style="font-size:1.2em;margin-bottom:4px;">🧠</div>
-            <div style="font-weight:700;font-size:0.76em;margin-bottom:2px;">Claude</div>
-            <div style="font-size:0.62em;color:var(--text-muted);">Anthropic · Clé API</div>
-          </div>
-
-        </div>
-
-        <!-- Google Gemini 1-click key helper (visible si Gemini sélectionné) -->
-        <div id="obGeminiSection" style="background:rgba(56,189,248,0.07);border:1px solid rgba(56,189,248,0.28);border-radius:10px;padding:12px 14px;margin-bottom:10px;">
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
-            <div style="font-size:0.75em;font-weight:700;color:#7dd3fc;">💎 Clé Gemini gratuite (1 clic)</div>
-            <button type="button" class="voice-test-btn" onclick="var u='https://aistudio.google.com/apikey';if(window.eva&&window.eva.shell&&window.eva.shell.openExternal){window.eva.shell.openExternal(u);}else{window.open(u,'_blank','noopener');}">🔑 Obtenir ma clé</button>
-          </div>
-          <div style="font-size:0.68em;color:var(--text-muted);line-height:1.5;margin-bottom:8px;">1. Cliquez sur <em>Obtenir ma clé</em> · 2. Cliquez sur <strong>Create API key</strong> · 3. Collez-la ici (vous pouvez aussi l'ajouter plus tard dans Paramètres → IA).</div>
-          <div style="display:flex;gap:8px;align-items:center;">
-            <input type="password" id="obGeminiKey" autocomplete="new-password" placeholder="AIza... (clé Google AI Studio)" style="flex:1;padding:8px 10px;border-radius:8px;border:1px solid rgba(255,255,255,0.14);background:rgba(0,0,0,0.25);color:var(--text);font-size:0.78em;">
-            <button type="button" class="voice-test-btn" onclick="obTestGeminiKey()">✓ Tester</button>
-          </div>
-          <div id="obGeminiTestMsg" style="font-size:0.68em;margin-top:6px;display:none;"></div>
-        </div>
-
-        <!-- Puter connect (visible si Puter sélectionné) -->
-        <div id="obPuterSection" style="display:none;background:rgba(0,212,255,0.05);border:1px solid rgba(0,212,255,0.15);border-radius:10px;padding:12px 14px;">
-          <div id="obPuterStatus" style="font-size:0.74em;color:rgba(0,212,255,0.6);margin-bottom:8px;">Vérification du statut Puter...</div>
-          <button id="obPuterBtn" class="voice-test-btn" onclick="obConnectPuter(event)">🔗 Connexion Puter</button>
-        </div>
-      </div>
-      <div class="ob-actions">
-        <button class="btn-skip" onclick="goStep(3)">← Retour</button>
-        <button class="btn-next" onclick="goStep(5)">SUIVANT →</button>
-      </div>
-    </div>
-
-    <!-- Step 5: Préférences -->
-    <div class="ob-view" id="ob5">
-      <div class="step-label">Étape 5 — Préférences</div>
-
-      <div class="toggle-row">
-        <div class="toggle-info">
-          <div class="toggle-name">🎙️ Wake Word "Hey EVA"</div>
-          <div class="toggle-desc">E.V.A s'active automatiquement quand vous dites "Hey EVA"</div>
-        </div>
-        <label class="toggle-switch">
-          <input type="checkbox" id="prefWakeWord">
-          <span class="toggle-slider"></span>
-        </label>
-      </div>
-
-      <div class="toggle-row">
-        <div class="toggle-info">
-          <div class="toggle-name">⚡ Lancer E.V.A directement</div>
-          <div class="toggle-desc">Accéder automatiquement au chat après la connexion</div>
-        </div>
-        <label class="toggle-switch">
-          <input type="checkbox" id="prefAutoLaunch" checked>
-          <span class="toggle-slider"></span>
-        </label>
-      </div>
-
-      <div class="toggle-row">
-        <div class="toggle-info">
-          <div class="toggle-name">🧠 Cerveau Neuronal (Mémoire)</div>
-          <div class="toggle-desc">EVA construit un véritable graphe de connaissances dynamique (nœuds et connexions) sur vous au fil des conversations.</div>
-        </div>
-        <label class="toggle-switch">
-          <input type="checkbox" id="prefAdaptation" checked>
-          <span class="toggle-slider"></span>
-        </label>
-      </div>
-
-      <div style="height:1px;background:rgba(0,212,255,0.1);margin:10px 0 16px;"></div>
-      <div style="font-size:0.62em;letter-spacing:2px;color:rgba(0,212,255,0.5);text-transform:uppercase;margin-bottom:10px;font-family:'Orbitron',monospace;">⚗️ Expérimental</div>
-      <div class="toggle-row" style="border:1px solid rgba(0,212,255,0.14);border-radius:12px;padding:12px 14px;background:rgba(0,212,255,0.03);">
-        <div class="toggle-info">
-          <div class="toggle-name" style="color:var(--cyan);">☁️ Fonctions expérimentales</div>
-          <div class="toggle-desc">Active CloudWorks et d'autres modules en cours de développement. Modifiable à tout moment dans Paramètres → Expérimental.</div>
-        </div>
-        <label class="toggle-switch">
-          <input type="checkbox" id="prefExperimental">
-          <span class="toggle-slider"></span>
-        </label>
-      </div>
-
-      <div class="ob-actions">
-        <button class="btn-skip" onclick="goStep(4)">← Retour</button>
-        <button class="btn-next" onclick="goStep(6)">SUIVANT →</button>
-      </div>
-    </div>
-
-    <!-- Step 6: Cerveau Neuronal (Optionnel) -->
-    <div class="ob-view" id="ob6">
-      <div class="step-label">Étape 6 — Cerveau Initial</div>
-      
-      <div style="text-align:center;margin-bottom:15px">
-        <div style="font-size:2.8em;margin-bottom:10px">🧠</div>
-        <div style="font-family:'Orbitron',monospace;font-size:1.05em;font-weight:700;color:var(--cyan);letter-spacing:1px;margin-bottom:8px">BASE DE CONNAISSANCES</div>
-        <div style="font-size:0.75em;color:var(--text-muted);line-height:1.6;max-width:380px;margin:0 auto">
-          La configuration du cerveau d'E.V.A <strong>n'est pas obligatoire</strong>, elle le construira seule au fil de vos conversations. Mais si vous voulez lui donner beaucoup d'informations d'un coup, il vaut mieux le faire manuellement ici car la création automatique consomme énormément de tokens.
-        </div>
-      </div>
-
-      <div class="pass-info-box" style="border-color:rgba(56,189,248,0.28);background:rgba(56,189,248,0.06);color:#bae6fd;padding:10px 12px;font-size:0.74em;margin-bottom:12px;border-radius:10px;">
-        <strong>Conseil (3ème personne) :</strong> Écrivez à la 3ème personne (ex : <i>« Luna est la meilleure amie de l'utilisateur »</i>) plutôt que <i>« ma meilleure amie »</i>.
-      </div>
-
-      <div id="brainMapContainer" style="width:100%;height:330px;background:radial-gradient(circle at 50% 45%,rgba(22,27,42,0.95),rgba(11,13,20,0.98));border:1px solid rgba(56,189,248,0.28);border-radius:14px;position:relative;overflow:hidden;margin-bottom:15px;box-shadow:inset 0 0 24px rgba(0,0,0,0.55);">
-         <canvas id="brainCanvas" style="position:absolute;top:0;left:0;width:100%;height:100%;"></canvas>
-      </div>
-
-      <div class="ob-actions">
-        <button class="btn-skip" onclick="goStep(5)">← Retour</button>
-        <button class="btn-next" onclick="goStep(7)">SUIVANT →</button>
-      </div>
-    </div>
-
-    <!-- Step 7: Notifications push -->
-    <div class="ob-view" id="ob7">
-      <div class="step-label">Étape 7 — Notifications</div>
-
-      <div style="text-align:center;margin-bottom:20px">
-        <div style="font-size:2.8em;margin-bottom:10px">🔔</div>
-        <div style="font-family:'Orbitron',monospace;font-size:1.05em;font-weight:700;color:var(--cyan);letter-spacing:1px;margin-bottom:8px">NOTIFICATIONS PUSH</div>
-        <div style="font-size:0.82em;color:var(--text-muted);line-height:1.6;max-width:340px;margin:0 auto">
-          Recevez vos événements Agenda, rappels Live et retours CloudWorks <strong style="color:var(--cyan)">directement sur votre appareil</strong>.<br>Compatible Windows PC, Web et mobile.
-        </div>
-      </div>
-
-      <div id="obNotifGranted" style="display:none;background:rgba(0,220,100,0.08);border:1px solid rgba(0,220,100,0.3);border-radius:14px;padding:16px;margin-bottom:16px;text-align:center">
-        <div style="font-size:1.5em;margin-bottom:6px">✅</div>
-        <div style="font-size:0.85em;color:#4ade80;font-weight:600">Push activé avec succès</div>
-        <div style="font-size:0.74em;color:var(--text-muted);margin-top:4px" id="obNotifTokenStatus">Enregistrement en cours…</div>
-      </div>
-
-      <div id="obNotifDenied" style="display:none;background:rgba(255,77,109,0.08);border:1px solid rgba(255,77,109,0.3);border-radius:14px;padding:16px;margin-bottom:16px;text-align:center">
-        <div style="font-size:1.5em;margin-bottom:6px">⚠️</div>
-        <div style="font-size:0.83em;color:#ff4d6d;font-weight:600">Notifications bloquées par le navigateur</div>
-        <div style="font-size:0.73em;color:var(--text-muted);margin-top:4px">Cliquez sur 🔒 dans la barre d'adresse → autoriser les notifications pour E.V.A</div>
-      </div>
-
-      <div id="obNotifDefault">
-        <button onclick="requestObNotifPermission()" style="
-          width:100%;padding:16px;border-radius:14px;
-          border:2px solid var(--cyan);background:rgba(0,212,255,0.07);
-          color:var(--cyan);font-family:'Orbitron',monospace;font-size:0.82em;
-          font-weight:700;letter-spacing:2px;cursor:pointer;
-          transition:all 0.25s;margin-bottom:12px;
-        ">🔔 ACTIVER LES NOTIFICATIONS PUSH</button>
-        <div style="font-size:0.72em;color:var(--text-dim);text-align:center;line-height:1.6">
-          Une fenêtre du navigateur va s'ouvrir pour demander votre permission.<br>
-          Vous pouvez désactiver à tout moment dans Paramètres → Notifications.
-        </div>
-      </div>
-
-      <div style="margin-top:18px;padding:14px;background:rgba(255,255,255,0.03);border-radius:12px;border:1px solid rgba(255,255,255,0.06)">
-        <div style="font-size:0.72em;color:var(--text-muted);line-height:1.75">
-          <div style="font-weight:600;color:var(--text-base);margin-bottom:6px">Compatibilité</div>
-          ✅ Chrome, Edge, Firefox, Opera — PC &amp; Android<br>
-          ✅ Safari iOS 16.4+ (iPhone &amp; iPad)<br>
-          ❌ Safari macOS — non supporté (limitation Apple)
-        </div>
-      </div>
-
-      <div class="ob-actions" style="margin-top:20px">
-        <button class="btn-skip" onclick="goStep(6)">← Retour</button>
-        <button class="btn-next" id="obNotifNextBtn" onclick="goStep(8)">SUIVANT →</button>
-      </div>
-    </div>
-
-    <!-- Step 8: Connecteurs Google Workspace (Agenda & Gmail) -->
-    <div class="ob-view" id="ob8">
-      <div class="step-label">Étape 8 — Google Workspace</div>
-
-      <div style="text-align:center;margin-bottom:18px">
-        <div style="font-size:2.5em;margin-bottom:8px">🔗</div>
-        <div style="font-family:'Orbitron',monospace;font-size:1.02em;font-weight:700;color:var(--cyan);letter-spacing:1px;margin-bottom:8px">AGENDA &amp; GMAIL EN 1 CLIC</div>
-        <div style="font-size:0.81em;color:var(--text-muted);line-height:1.6;max-width:360px;margin:0 auto">
-          Connectez votre compte Google pour synchroniser <strong style="color:var(--cyan)">Google Agenda</strong>, consulter vos <strong style="color:var(--cyan)">Mails</strong> et laisser E.V.A préparer vos brouillons (avec validation manuelle avant chaque envoi).
-        </div>
-      </div>
-
-      <div style="background:rgba(24,24,28,0.92);border:1px solid rgba(255,255,255,0.1);border-radius:14px;padding:16px;margin-bottom:14px;display:flex;flex-direction:column;gap:12px;">
-        <button type="button" id="obGwsConnectBtn" onclick="obConnectGoogleWorkspace()" class="btn-next" style="width:100%;font-size:0.86em;">
-          📅✉️ Connecter Google Workspace
-        </button>
-        <div id="obGwsStatus" style="font-size:0.76em;color:var(--text-muted);text-align:center;">
-          Facultatif — vous pouvez aussi activer cela plus tard dans <strong>Paramètres → Connecteurs</strong>.
-        </div>
-      </div>
-
-      <div style="background:rgba(251,191,36,0.08);border:1px solid rgba(251,191,36,0.28);border-radius:12px;padding:11px 13px;font-size:0.74em;color:#fde68a;line-height:1.55;margin-bottom:16px;">
-        <strong>💡 Astuce écran Google :</strong> Si Google affiche <em>« Google n'a pas pu vérifier cette application »</em> lors de la connexion OAuth, cliquez simplement sur <strong>« Paramètres avancés »</strong> puis sur <strong>« Accéder à eva... »</strong> pour autoriser votre compte.
-      </div>
-
-      <div class="ob-actions" style="margin-top:16px">
-        <button class="btn-skip" onclick="goStep(7)">← Retour</button>
-        <button class="btn-next" onclick="goStep(9)">CONTINUER →</button>
-      </div>
-    </div>
-
-    <!-- Step 9: Terminé -->
-    <div class="ob-view" id="ob9">
-      <div class="finish-icon">🎉</div>
-      <div class="finish-title">Tout est prêt !</div>
-      <div class="finish-text">
-        Votre profil E.V.A a été configuré avec succès.<br>
-        Dernière étape avant d'entrer dans votre monde intelligent.
-      </div>
-
-      <div class="legal-section">
-        <div class="legal-check">
-          <input type="checkbox" id="acceptTerms">
-          <label for="acceptTerms">J'accepte les <a href="/conditions" target="_blank">Conditions d'utilisation</a> *</label>
-        </div>
-        <div class="legal-check">
-          <input type="checkbox" id="acceptPrivacy">
-          <label for="acceptPrivacy">J'ai lu et j'accepte la <a href="/privacy" target="_blank">Politique de confidentialité</a> *</label>
-        </div>
-        <div class="legal-check">
-          <input type="checkbox" id="acceptCookies">
-          <label for="acceptCookies">J'accepte l'utilisation des <a href="/cookies" target="_blank">Cookies</a> pour améliorer mon expérience</label>
-        </div>
-        <div class="legal-required" id="legalError">⚠ Veuillez accepter les conditions et la politique de confidentialité pour continuer.</div>
-      </div>
-
-      <button class="btn-next" style="width:100%;font-size:0.9em;margin-top:16px" onclick="finish()">
-        ⚡ ACCÉDER À E.V.A
-      </button>
-      <button class="btn-skip" style="width:100%;margin-top:8px" onclick="goStep(8)">← Retour</button>
-    </div>
-
   </div>
-</div>
+</main>
 
-<script src="https://js.puter.com/v2/"></script>
 <script src="/js/core/firebase-config.js"></script>
 <script>
-var currentStep = 1;
-var selectedVoice       = 'auto';
-var selectedProvider    = 'gemini';
-var selectedTTSProvider = 'piper';
-var currentUser = null;
-var isGoogleOnlyUser = false;
+(function() {
+  'use strict';
 
-/* Initialisation Cerveau */
-var obBrainTab = 'nodes';
-var obBrainNodes = [];
-var obBrainLinks = [];
+  var TOTAL_STEPS = 5;
+  var currentStep = 1;
+  var currentUser = null;
+  var existingProfile = {};
+  var selectedProvider = 'gemini';
+  var selectedInterests = [];
+  var isDesktop = !!(window.eva && typeof window.eva.openExternal === 'function') ||
+                  (window.location && window.location.protocol === 'file:');
 
-function _obInitBrainUI() {
-  if (obBrainNodes.length === 0) {
-    var uname = document.getElementById('displayName').value.trim() || 'Utilisateur';
-    obBrainNodes.push({ id: 'utilisateur', label: uname, type: 'user', group: 1, details: 'L\'utilisateur principal du système E.V.A.' });
-    obBrainNodes.push({ id: 'eva', label: 'E.V.A', type: 'concept', group: 1, details: 'L\'assistante virtuelle de l\'utilisateur.' });
-    obBrainLinks.push({ source: 'utilisateur', target: 'eva', label: 'possède' });
+  function showErr(msg) {
+    var el = document.getElementById('obError');
+    if (!el) return;
+    if (!msg) { el.textContent = ''; el.classList.remove('visible'); return; }
+    el.textContent = msg;
+    el.classList.add('visible');
   }
-  obRenderBrainList();
-}
 
-// ==========================
-// MOTEUR PHYSIQUE ONBOARDING
-// ==========================
-function renderOnboardingBrainMap() {
-  var canvas = document.getElementById('brainCanvas');
-  var container = document.getElementById('brainMapContainer');
-  if (!canvas || !container) return;
-  var ctx = canvas.getContext('2d');
-  var w = canvas.width = container.offsetWidth;
-  var h = canvas.height = container.offsetHeight;
+  function updateAvatarPreview() {
+    var ava = document.getElementById('obAva');
+    if (!ava) return;
+    if (existingProfile.photoURL || (currentUser && currentUser.photoURL)) {
+      var img = document.createElement('img');
+      img.src = existingProfile.photoURL || currentUser.photoURL;
+      img.alt = 'Avatar';
+      ava.innerHTML = '';
+      ava.appendChild(img);
+      return;
+    }
+    var name = ((document.getElementById('obDisplayName') || {}).value || (currentUser && currentUser.email) || '?').trim();
+    var initials = name.split(/\s+/).map(function(p) { return p[0] || ''; }).join('').toUpperCase().slice(0, 2) || '?';
+    ava.textContent = initials;
+  }
+  window.updateAvatarPreview = updateAvatarPreview;
 
-  // L'onboarding est TOUJOURS en mode édition complète
-  var _editMode = true;
-
-  // UI Toolbar
-  var oldToolbar = document.getElementById('brainToolbar');
-  if (oldToolbar) oldToolbar.remove();
-  var toolbar = document.createElement('div');
-  toolbar.id = 'brainToolbar';
-  toolbar.style.cssText = 'position:absolute;bottom:10px;left:50%;transform:translateX(-50%);display:flex;gap:8px;z-index:5;user-select:none;';
-  
-  var btnAddNode = document.createElement('button');
-  btnAddNode.innerHTML = '➕ Nœud';
-  btnAddNode.style.cssText = 'background:rgba(10,15,30,0.9);color:var(--text);border:1px solid var(--border);padding:6px 12px;border-radius:20px;cursor:pointer;font-size:0.8em;font-family:\'Inter\';backdrop-filter:blur(5px);transition:0.2s;';
-  
-  var btnAddLink = document.createElement('button');
-  btnAddLink.innerHTML = '🔗 Lien';
-  btnAddLink.style.cssText = 'background:rgba(10,15,30,0.9);color:var(--text);border:1px solid var(--border);padding:6px 12px;border-radius:20px;cursor:pointer;font-size:0.8em;font-family:\'Inter\';backdrop-filter:blur(5px);transition:0.2s;';
-  
-  toolbar.appendChild(btnAddNode);
-  toolbar.appendChild(btnAddLink);
-  container.appendChild(toolbar);
-
-  // Popup edition contextuelle
-  var oldPopup = document.getElementById('brainPopup');
-  if(oldPopup) oldPopup.remove();
-  var popup = document.createElement('div');
-  popup.id = 'brainPopup';
-  popup.style.cssText = 'position:absolute;top:10px;left:10px;right:10px;background:rgba(10,15,30,0.95);border:1px solid var(--cyan);border-radius:10px;padding:15px;display:none;flex-direction:column;backdrop-filter:blur(5px);z-index:10;animation:fadeUp 0.3s;box-shadow:0 10px 30px rgba(0,0,0,0.8);';
-  
-  popup.innerHTML = 
-    '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;border-bottom:1px solid rgba(0,212,255,0.2);padding-bottom:5px;">' +
-      '<strong style="color:var(--cyan);font-family:\'Orbitron\',monospace;font-size:1.1em;" id="bpTitle">Titre</strong>' +
-      '<button id="bpClose" style="background:none;border:none;color:var(--text-muted);font-size:1.2em;cursor:pointer;">✕</button>' +
-    '</div>' +
-    '<div id="bpDesc" style="font-size:0.82em;color:var(--text);line-height:1.6;margin-bottom:15px;max-height:80px;overflow-y:auto;"></div>' +
-    '<div style="display:flex;gap:10px;margin-top:auto;" id="bpActions">' +
-      '<button id="bpEdit" style="flex:1;background:rgba(255,255,255,0.1);border:1px solid var(--border);color:var(--text);padding:6px;border-radius:6px;cursor:pointer;">✏️ Éditer</button>' +
-      '<button id="bpDel" style="flex:1;background:rgba(255,77,109,0.1);border:1px solid #ff4d6d;color:#ff4d6d;padding:6px;border-radius:6px;cursor:pointer;">🗑️ Suppr</button>' +
-    '</div>';
-  container.appendChild(popup);
-
-  var oldBanner = document.getElementById('linkModeBanner');
-  if(oldBanner) oldBanner.remove();
-  var linkModeBanner = document.createElement('div');
-  linkModeBanner.id = 'linkModeBanner';
-  linkModeBanner.style.cssText = 'position:absolute;top:10px;left:10px;right:10px;background:var(--cyan);color:#000;padding:10px;border-radius:8px;text-align:center;font-weight:bold;display:none;z-index:20;cursor:pointer;animation:fadeDown 0.3s;font-size:0.8em;';
-  linkModeBanner.innerHTML = 'Cliquez sur le premier nœud... (Cliquez ici pour annuler)';
-  container.appendChild(linkModeBanner);
-
-  // Custom Prompt Modal
-  var oldCModal = document.getElementById('brainCustomModal');
-  if(oldCModal) oldCModal.remove();
-  var customModal = document.createElement('div');
-  customModal.id = 'brainCustomModal';
-  customModal.style.cssText = 'position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.8);backdrop-filter:blur(5px);z-index:9999;display:none;align-items:center;justify-content:center;padding:20px;';
-  customModal.innerHTML = 
-    '<div style="background:var(--surface);border:1px solid var(--border);border-radius:15px;padding:20px;width:100%;max-width:400px;box-shadow:0 10px 40px rgba(0,0,0,0.8);">' +
-      '<div id="bcmTitle" style="color:var(--cyan);font-family:\'Orbitron\',monospace;font-size:1.1em;margin-bottom:15px;font-weight:bold;">Titre</div>' +
-      '<div id="bcmFields"></div>' +
-      '<div style="display:flex;gap:10px;margin-top:20px;">' +
-        '<button id="bcmCancel" style="flex:1;padding:10px;border-radius:8px;background:transparent;border:1px solid var(--border);color:var(--text-muted);cursor:pointer;">Annuler</button>' +
-        '<button id="bcmConfirm" style="flex:1;padding:10px;border-radius:8px;background:var(--cyan);border:none;color:#000;font-weight:bold;cursor:pointer;">Valider</button>' +
-      '</div>' +
-    '</div>';
-  document.body.appendChild(customModal);
-
-  function openModal(title, fields, onConfirm) {
-    document.getElementById('bcmTitle').innerText = title;
-    var fieldsContainer = document.getElementById('bcmFields');
-    fieldsContainer.innerHTML = '';
-    
-    var inputs = [];
-    fields.forEach(function(f, i) {
-      var wrapper = document.createElement('div');
-      wrapper.style.marginBottom = '10px';
-      var label = document.createElement('div');
-      label.innerText = f.label;
-      label.style.cssText = 'font-size:0.8em;color:var(--text-muted);margin-bottom:5px;';
-      wrapper.appendChild(label);
-      
-      var input = document.createElement(f.type === 'textarea' ? 'textarea' : 'input');
-      if (f.type !== 'textarea') input.type = 'text';
-      input.value = f.value || '';
-      input.placeholder = f.placeholder || '';
-      input.style.cssText = 'width:100%;padding:10px;background:var(--surface2);border:1px solid var(--border);border-radius:8px;color:var(--text);font-family:inherit;outline:none;';
-      if (f.type === 'textarea') {
-          input.style.resize = 'vertical';
-          input.style.minHeight = '80px';
-      }
-      inputs.push(input);
-      wrapper.appendChild(input);
-      fieldsContainer.appendChild(wrapper);
+  function selectProvider(prov) {
+    selectedProvider = prov || 'gemini';
+    document.querySelectorAll('.ob-prov-card').forEach(function(card) {
+      card.classList.toggle('active', card.getAttribute('data-prov') === selectedProvider);
     });
-
-    customModal.style.display = 'flex';
-    if(inputs[0]) inputs[0].focus();
-
-    document.getElementById('bcmCancel').onclick = function() {
-      customModal.style.display = 'none';
-    };
-    document.getElementById('bcmConfirm').onclick = function() {
-      customModal.style.display = 'none';
-      var results = inputs.map(function(inp) { return inp.value.trim(); });
-      onConfirm(results);
-    };
+    var gemBox = document.getElementById('obGeminiBox');
+    var evaBox = document.getElementById('obEvaBox');
+    var uncBox = document.getElementById('obUncBox');
+    if (gemBox) gemBox.style.display = selectedProvider === 'gemini' ? '' : 'none';
+    if (evaBox) evaBox.style.display = selectedProvider === 'eva' ? '' : 'none';
+    if (uncBox) uncBox.style.display = selectedProvider === 'eva-uncensored' ? '' : 'none';
+    updateSummary();
   }
+  window.selectProvider = selectProvider;
 
-  var simNodes = [];
-  var nodeMap = {};
-  
-  function initSimulation() {
-    simNodes = [];
-    nodeMap = {};
-    
-    // Forcer le noeud central "utilisateur"
-    if (!obBrainNodes.some(function(n) { return n.id === 'utilisateur' || n.id === 'user'; })) {
-        var uName = document.getElementById('nickname').value || document.getElementById('displayName').value || 'Utilisateur';
-        obBrainNodes.push({id: 'utilisateur', label: uName, details: 'L\'utilisateur du compte.', x: w/2, y: h/2, group: 1, type: 'user'});
-    }
-
-    obBrainNodes.forEach(function(n) {
-      var sn = {
-        data: n,
-        id: n.id,
-        label: n.label,
-        x: n.x !== undefined ? n.x : Math.random() * w,
-        y: n.y !== undefined ? n.y : Math.random() * h,
-        vx: 0, vy: 0,
-        r: (n.id && (n.id.toLowerCase()==='utilisateur' || n.id.toLowerCase()==='user')) ? 16 : 10,
-        phase: Math.random() * Math.PI * 2,
-        fixed: false
-      };
-      simNodes.push(sn);
-      nodeMap[n.id] = sn;
-    });
-  }
-  initSimulation();
-
-  function saveChanges() {
-    simNodes.forEach(function(sn) {
-      sn.data.x = sn.x;
-      sn.data.y = sn.y;
-    });
-  }
-  
-  var draggedNode = null;
-  var selectedNode = null;
-  var selectedLink = null;
-  
-  var interactionMode = 'default';
-  var linkModeStep = 0;
-  var linkModeSource = null;
-  
-  var offsetX = 0, offsetY = 0;
-  var scale = 1;
-  var isPanning = false, hasMoved = false;
-  var lastX = 0, lastY = 0;
-  var mouseX = 0, mouseY = 0;
-  var initialPinchDistance = null;
-  var initialScale = 1;
-
-  function resetMode() {
-    interactionMode = 'default';
-    linkModeStep = 0;
-    linkModeSource = null;
-    linkModeBanner.style.display = 'none';
-    btnAddNode.style.background = 'rgba(10,15,30,0.9)';
-    btnAddNode.style.color = 'var(--text)';
-    btnAddLink.style.background = 'rgba(10,15,30,0.9)';
-    btnAddLink.style.color = 'var(--text)';
-  }
-
-  function showPopupForNode(node) {
-      selectedNode = node;
-      selectedLink = null;
-      document.getElementById('bpTitle').innerText = node.label || node.id;
-      document.getElementById('bpDesc').innerText = node.data.details || 'Aucune information.';
-      popup.style.display = 'flex';
-  }
-
-  function showPopupForLink(linkData) {
-      selectedNode = null;
-      selectedLink = linkData;
-      var src = nodeMap[linkData.source];
-      var tgt = nodeMap[linkData.target];
-      if(!src || !tgt) return;
-      document.getElementById('bpTitle').innerText = 'Connexion : ' + src.label + ' ➔ ' + tgt.label;
-      document.getElementById('bpDesc').innerText = 'Label actuel : ' + linkData.label;
-      popup.style.display = 'flex';
-  }
-
-  btnAddNode.onclick = function() {
-    if(interactionMode === 'add_node') return resetMode();
-    resetMode();
-    interactionMode = 'add_node';
-    btnAddNode.style.background = 'var(--cyan)';
-    btnAddNode.style.color = '#000';
-    linkModeBanner.innerHTML = '📍 Cliquez n\'importe où pour placer le nœud (ou annuler)';
-    linkModeBanner.style.display = 'block';
-    popup.style.display = 'none';
-  };
-
-  btnAddLink.onclick = function() {
-    if(interactionMode === 'add_link') return resetMode();
-    resetMode();
-    interactionMode = 'add_link';
-    btnAddLink.style.background = 'var(--cyan)';
-    btnAddLink.style.color = '#000';
-    linkModeBanner.innerHTML = '🔗 Cliquez sur le 1er nœud à relier (ou annuler)';
-    linkModeBanner.style.display = 'block';
-    popup.style.display = 'none';
-  };
-
-  linkModeBanner.onclick = resetMode;
-  document.getElementById('bpClose').onclick = function() { popup.style.display = 'none'; selectedNode = null; selectedLink = null; };
-  
-  document.getElementById('bpDel').onclick = function() {
-    if (selectedNode) {
-        if (selectedNode.id.toLowerCase() === 'utilisateur' || selectedNode.id.toLowerCase() === 'user') {
-            return alert("Vous ne pouvez pas supprimer le nœud central utilisateur.");
-        }
-        if(confirm('Supprimer ce nœud et ses connexions ?')) {
-          obBrainNodes = obBrainNodes.filter(function(n) { return n.id !== selectedNode.id; });
-          obBrainLinks = obBrainLinks.filter(function(l) { return l.source !== selectedNode.id && l.target !== selectedNode.id; });
-          saveChanges();
-          popup.style.display = 'none';
-          selectedNode = null;
-          initSimulation();
-        }
-    } else if (selectedLink) {
-        if(confirm('Supprimer ce lien ?')) {
-            obBrainLinks = obBrainLinks.filter(function(l) { return l !== selectedLink; });
-            saveChanges();
-            popup.style.display = 'none';
-            selectedLink = null;
-        }
-    }
-  };
-
-  document.getElementById('bpEdit').onclick = function() {
-    popup.style.display = 'none';
-    if (selectedNode) {
-        openModal("Éditer le nœud", [
-          {label: "Nom du nœud", value: selectedNode.data.label, placeholder: "Ex: Maison de vacances"},
-          {label: "Description (3ème personne)", type: "textarea", value: selectedNode.data.details, placeholder: "Ex: L'utilisateur possède une..."}
-        ], function(res) {
-          if(!res[0]) return alert('Le titre est requis');
-          selectedNode.data.label = res[0];
-          selectedNode.label = res[0];
-          selectedNode.data.details = res[1] || '';
-          saveChanges();
-          showPopupForNode(selectedNode);
-        });
-    } else if (selectedLink) {
-        openModal("Éditer la connexion", [
-          {label: "Nouveau label du lien", value: selectedLink.label, placeholder: "Ex: possède, ami avec"}
-        ], function(res) {
-          if(!res[0]) return alert('Le label est requis');
-          selectedLink.label = res[0];
-          saveChanges();
-          showPopupForLink(selectedLink);
-        });
-    }
-  };
-
-  function getPos(e) {
-    var rect = canvas.getBoundingClientRect();
-    var cx = e.touches ? e.touches[0].clientX : e.clientX;
-    var cy = e.touches ? e.touches[0].clientY : e.clientY;
-    return { x: cx - rect.left, y: cy - rect.top };
-  }
-
-  function handleDown(e) {
-    if(e.touches && e.touches.length === 2) {
-      var t1 = e.touches[0], t2 = e.touches[1];
-      initialPinchDistance = Math.hypot(t1.clientX - t2.clientX, t1.clientY - t2.clientY);
-      initialScale = scale;
+  async function testGeminiKey() {
+    var key = ((document.getElementById('obGeminiKey') || {}).value || '').trim();
+    var msg = document.getElementById('obGemTestMsg');
+    var btn = document.getElementById('obTestGemBtn');
+    if (!key) {
+      if (msg) { msg.textContent = 'Collez d\'abord une clé AIza… pour tester.'; msg.style.color = '#fbbf24'; }
       return;
     }
-    if(e.touches && e.touches.length > 1) return;
-    var p = getPos(e);
-    lastX = p.x;
-    lastY = p.y;
-    var p = getPos(e);
-    lastX = p.x;
-    lastY = p.y;
-    var mx = p.x - offsetX;
-    var my = p.y - offsetY;
-    
-    if (interactionMode === 'add_node') {
-        resetMode();
-        openModal("Nouveau Nœud", [
-            {label: "Nom du nœud", placeholder: "Ex: Ma Voiture"},
-            {label: "Description (3ème personne)", type: "textarea", placeholder: "Ex: L'utilisateur possède une Tesla..."}
-        ], function(res) {
-            if(!res[0]) return;
-            var id = 'node_' + Date.now();
-            obBrainNodes.push({id: id, label: res[0], details: res[1]||'', x: mx / scale, y: my / scale, group:2, type:'concept'});
-            saveChanges();
-            initSimulation();
-        });
-        return;
-    }
-
-    var hitNode = null;
-    for(var i=simNodes.length-1; i>=0; i--) {
-      var n = simNodes[i];
-      if(Math.hypot(n.x * scale - mx, n.y * scale - my) <= n.r + 20) {
-        hitNode = n; break;
-      }
-    }
-
-    var hitLink = null;
-    if(!hitNode && interactionMode === 'default') {
-        for(var j=0; j<obBrainLinks.length; j++) {
-            var l = obBrainLinks[j];
-            if (l._lx && l._ly) {
-                var distSq = Math.pow(mx - l._lx, 2) + Math.pow(my - l._ly, 2);
-                if (distSq < 250) { // Rayon de tolérance pour le clic (label)
-                    hitLink = l;
-                    break;
-                }
-            } else {
-                var s = nodeMap[l.source], t = nodeMap[l.target];
-                if(s && t) {
-                    var sx = s.x * scale, sy = s.y * scale;
-                    var tx = t.x * scale, ty = t.y * scale;
-                    var l2 = Math.pow(tx - sx, 2) + Math.pow(ty - sy, 2);
-                    var tt = l2 === 0 ? 0 : ((mx - sx) * (tx - sx) + (my - sy) * (ty - sy)) / l2;
-                    tt = Math.max(0, Math.min(1, tt));
-                    var projX = sx + tt * (tx - sx);
-                    var projY = sy + tt * (ty - sy);
-                    var dSq = Math.pow(mx - projX, 2) + Math.pow(my - projY, 2);
-                    if (dSq < 100) { hitLink = l; break; }
-                }
-            }
-        }
-    }
-
-    if (interactionMode === 'add_link') {
-        if(hitNode) {
-            if(linkModeStep === 0) {
-                linkModeSource = hitNode;
-                linkModeStep = 1;
-                linkModeBanner.innerHTML = '🔗 Cliquez sur le 2ème nœud pour finaliser la connexion';
-            } else if (linkModeStep === 1) {
-                if(hitNode.id !== linkModeSource.id) {
-                    var srcNode = linkModeSource;
-                    resetMode();
-                    openModal("Nouvelle connexion", [
-                        {label: "Lien entre '" + srcNode.label + "' et '" + hitNode.label + "'", placeholder: "Ex: possède, est ami avec..."}
-                    ], function(res) {
-                        if(res[0]) {
-                            obBrainLinks.push({source: srcNode.id, target: hitNode.id, label: res[0]});
-                            saveChanges();
-                            initSimulation();
-                        }
-                    });
-                } else {
-                    resetMode();
-                }
-            }
-        }
-        return;
-    }
-    
-    if(hitNode) {
-        draggedNode = hitNode;
-        hitNode.fixed = true;
-        hasMoved = false;
-        return;
-    }
-    
-    if(hitLink) {
-        showPopupForLink(hitLink);
-        return;
-    }
-
-    isPanning = true;
-    hasMoved = false;
-  }
-
-  function handleMove(e) {
-    if(e.touches && e.touches.length === 2 && initialPinchDistance) {
-      e.preventDefault();
-      var t1 = e.touches[0], t2 = e.touches[1];
-      var currentDist = Math.hypot(t1.clientX - t2.clientX, t1.clientY - t2.clientY);
-      var rect = canvas.getBoundingClientRect();
-      var pX = (t1.clientX + t2.clientX)/2 - rect.left;
-      var pY = (t1.clientY + t2.clientY)/2 - rect.top;
-      
-      var worldX = (pX - offsetX) / scale;
-      var worldY = (pY - offsetY) / scale;
-      
-      scale = initialScale * (currentDist / initialPinchDistance);
-      scale = Math.min(Math.max(0.1, scale), 4);
-      
-      offsetX = pX - worldX * scale;
-      offsetY = pY - worldY * scale;
-      return;
-    }
-    if(e.touches && e.touches.length > 1) return;
-    if(isPanning || draggedNode) e.preventDefault();
-    var p = getPos(e);
-    mouseX = p.x;
-    mouseY = p.y;
-
-    if(draggedNode) {
-      draggedNode.x = (mouseX - offsetX) / scale;
-      draggedNode.y = (mouseY - offsetY) / scale;
-      hasMoved = true;
-      canvas.style.cursor = 'grabbing';
-      return;
-    }
-    
-    if(isPanning) {
-      var dx = mouseX - lastX;
-      var dy = mouseY - lastY;
-      if(Math.abs(dx)>2 || Math.abs(dy)>2) hasMoved = true;
-      offsetX += dx;
-      offsetY += dy;
-      lastX = mouseX;
-      lastY = mouseY;
-      canvas.style.cursor = 'grabbing';
-      return;
-    }
-
-    if(!e.touches) {
-        var hovering = false;
-        var smx = mouseX - offsetX;
-        var smy = mouseY - offsetY;
-        for(var i=0; i<simNodes.length; i++) {
-          if(Math.hypot(simNodes[i].x * scale - smx, simNodes[i].y * scale - smy) <= simNodes[i].r + 15) {
-            hovering = true; break;
-          }
-        }
-        if (interactionMode === 'add_link') canvas.style.cursor = hovering ? 'crosshair' : 'default';
-        else if (interactionMode === 'add_node') canvas.style.cursor = 'crosshair';
-        else canvas.style.cursor = hovering ? 'pointer' : 'grab';
-    }
-  }
-
-  function handleUp(e) {
-    if(draggedNode) {
-      draggedNode.fixed = false;
-      if(!hasMoved) {
-        showPopupForNode(draggedNode);
+    if (btn) { btn.disabled = true; btn.textContent = 'Test…'; }
+    if (msg) { msg.textContent = 'Vérification auprès de Google Gemini…'; msg.style.color = '#94a3b8'; }
+    try {
+      var r = await fetch('https://generativelanguage.googleapis.com/v1beta/models?key=' + encodeURIComponent(key));
+      if (r.ok) {
+        if (msg) { msg.textContent = 'Clé valide ✓ — Google Gemini & Mode Live sont prêts.'; msg.style.color = '#34d399'; }
       } else {
-        saveChanges();
+        if (msg) { msg.textContent = 'Clé refusée (HTTP ' + r.status + '). Vérifiez votre clé AI Studio.'; msg.style.color = '#f87171'; }
       }
-      draggedNode = null;
+    } catch (_) {
+      if (msg) { msg.textContent = 'Impossible de joindre Google Gemini pour l\'instant.'; msg.style.color = '#f87171'; }
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = 'Tester'; }
     }
-    isPanning = false;
-    initialPinchDistance = null;
-    if(interactionMode === 'default') canvas.style.cursor = 'grab';
   }
+  window.testGeminiKey = testGeminiKey;
 
-  canvas.addEventListener('mousedown', handleDown, {passive: false});
-  canvas.addEventListener('mousemove', handleMove, {passive: false});
-  canvas.addEventListener('mouseup', handleUp);
-  canvas.addEventListener('mouseleave', function() {
-    if(draggedNode) { draggedNode.fixed = false; draggedNode = null; }
-    isPanning = false;
-    initialPinchDistance = null;
-    if(interactionMode === 'default') canvas.style.cursor = 'grab';
-  });
-
-  canvas.addEventListener('wheel', function(e) {
-    e.preventDefault();
-    var p = getPos(e);
-    var zoomIntensity = 0.001;
-    var delta = e.deltaY;
-    var worldX = (p.x - offsetX) / scale;
-    var worldY = (p.y - offsetY) / scale;
-    scale += delta * -zoomIntensity;
-    scale = Math.min(Math.max(0.1, scale), 4);
-    offsetX = p.x - worldX * scale;
-    offsetY = p.y - worldY * scale;
-  }, {passive: false});
-
-  canvas.addEventListener('touchstart', handleDown, {passive: false});
-  canvas.addEventListener('touchmove', handleMove, {passive: false});
-  canvas.addEventListener('touchend', handleUp, {passive: false});
-  canvas.addEventListener('touchcancel', function() {
-    if(draggedNode) { draggedNode.fixed = false; draggedNode = null; }
-    isPanning = false;
-    initialPinchDistance = null;
-  }, {passive: false});
-
-  var kSpring = 0.01, kRepel = 1200, damping = 0.85, time = 0, animId;
-
-  function draw() {
-    if (!document.getElementById('brainCanvas')) {
-      if(animId) cancelAnimationFrame(animId);
-      return;
-    }
-    time += 0.05;
-
-    for(var i=0; i<simNodes.length; i++) {
-      for(var j=i+1; j<simNodes.length; j++) {
-        var ni = simNodes[i], nj = simNodes[j];
-        var dx = nj.x - ni.x;
-        var dy = nj.y - ni.y;
-        var dist = Math.sqrt(dx*dx + dy*dy) || 1;
-        if(dist < 300) {
-           var force = kRepel / (dist * dist);
-           var fx = (dx / dist) * force;
-           var fy = (dy / dist) * force;
-           if(!ni.fixed) { ni.vx -= fx; ni.vy -= fy; }
-           if(!nj.fixed) { nj.vx += fx; nj.vy += fy; }
-        }
-      }
-    }
-    
-    obBrainLinks.forEach(function(l) {
-      var s = nodeMap[l.source], t = nodeMap[l.target];
-      if(s && t) {
-        var dx = t.x - s.x;
-        var dy = t.y - s.y;
-        var dist = Math.sqrt(dx*dx + dy*dy) || 1;
-        var diff = dist - 120;
-        var force = diff * kSpring;
-        var fx = (dx / dist) * force;
-        var fy = (dy / dist) * force;
-        if(!s.fixed) { s.vx += fx; s.vy += fy; }
-        if(!t.fixed) { t.vx -= fx; t.vy -= fy; }
-      }
-    });
-    
-    simNodes.forEach(function(n) {
-      if(!n.fixed) {
-        n.vx += (w/2 - n.x) * 0.0002;
-        n.vy += (h/2 - n.y) * 0.0002;
-        n.vx *= damping;
-        n.vy *= damping;
-        n.x += n.vx;
-        n.y += n.vy;
-      }
-    });
-
-    ctx.clearRect(0, 0, w, h);
-    ctx.save();
-    ctx.translate(offsetX, offsetY);
-    
-    ctx.lineWidth = 2;
-
-    // Groupement des liens pour Bézier
-    var linkGroups = {};
-    obBrainLinks.forEach(function(l) {
-      var s = l.source, t = l.target;
-      var isCanonical = s < t;
-      var key = isCanonical ? (s + '_' + t) : (t + '_' + s);
-      if(!linkGroups[key]) linkGroups[key] = [];
-      l._groupIndex = linkGroups[key].length;
-      l._isCanonical = isCanonical;
-      linkGroups[key].push(l);
-    });
-    obBrainLinks.forEach(function(l) {
-      var key = l._isCanonical ? (l.source + '_' + l.target) : (l.target + '_' + l.source);
-      l._groupTotal = linkGroups[key].length;
-    });
-
-    obBrainLinks.forEach(function(l) {
-      var s = nodeMap[l.source], t = nodeMap[l.target];
-      if(s && t) {
-        var sx = s.x * scale, sy = s.y * scale;
-        var tx = t.x * scale, ty = t.y * scale;
-        
-        // Calcul du vecteur normal orthogonal
-        var cx_s = l._isCanonical ? s : t;
-        var cx_t = l._isCanonical ? t : s;
-        var cdx = (cx_t.x - cx_s.x) * scale;
-        var cdy = (cx_t.y - cx_s.y) * scale;
-        var cdist = Math.sqrt(cdx*cdx + cdy*cdy) || 1;
-        var nx = -cdy / cdist;
-        var ny = cdx / cdist;
-        
-        var step = 40;
-        var offset = (l._groupIndex - (l._groupTotal - 1) / 2) * step;
-        
-        var midX = (sx + tx) / 2;
-        var midY = (sy + ty) / 2;
-        
-        var cpX = midX + nx * offset;
-        var cpY = midY + ny * offset;
-
-        ctx.beginPath();
-        ctx.moveTo(sx, sy);
-        ctx.quadraticCurveTo(cpX, cpY, tx, ty);
-        var pulse = (Math.sin(time + s.phase) + 1) / 2;
-        ctx.strokeStyle = 'rgba(0, 212, 255, ' + (0.3 + pulse * 0.4) + ')';
-        ctx.stroke();
-
-        var tanX = tx - cpX;
-        var tanY = ty - cpY;
-        var tanDist = Math.sqrt(tanX*tanX + tanY*tanY) || 1;
-        var angle = Math.atan2(tanY, tanX);
-        var targetR = t.r * scale + 6;
-        var arrowX = tx - (tanX / tanDist) * targetR;
-        var arrowY = ty - (tanY / tanDist) * targetR;
-        
-        ctx.beginPath();
-        ctx.moveTo(arrowX, arrowY);
-        ctx.lineTo(arrowX - 8 * Math.cos(angle - Math.PI/7), arrowY - 8 * Math.sin(angle - Math.PI/7));
-        ctx.lineTo(arrowX - 8 * Math.cos(angle + Math.PI/7), arrowY - 8 * Math.sin(angle + Math.PI/7));
-        ctx.fillStyle = ctx.strokeStyle;
-        ctx.fill();
-
-        // Label au centre de la courbe (t=0.5)
-        var lx = (midX + cpX) / 2;
-        var ly = (midY + cpY) / 2;
-        l._lx = lx; // Sauvegarde pour le hit detection
-        l._ly = ly;
-
-        if (l.label) {
-          ctx.font = '10px sans-serif';
-          var textW = ctx.measureText(l.label).width;
-          ctx.fillStyle = 'rgba(10, 15, 30, 0.85)';
-          ctx.beginPath();
-          if(ctx.roundRect) ctx.roundRect(lx - textW/2 - 6, ly - 8, textW + 12, 16, 8);
-          else ctx.fillRect(lx - textW/2 - 6, ly - 8, textW + 12, 16);
-          ctx.fill();
-          ctx.strokeStyle = 'rgba(0, 212, 255, 0.4)';
-          ctx.lineWidth = 1; ctx.stroke();
-          ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
-          ctx.textAlign = 'center';
-          ctx.fillText(l.label, lx, ly + 3);
-        }
-      }
-    });
-
-    if(linkModeSource) {
-      ctx.beginPath();
-      ctx.moveTo(linkModeSource.x * scale, linkModeSource.y * scale);
-      ctx.lineTo(mouseX - offsetX, mouseY - offsetY);
-      ctx.strokeStyle = 'rgba(6, 182, 212, 0.8)';
-      ctx.setLineDash([5, 5]);
-      ctx.stroke();
-      ctx.setLineDash([]);
-    }
-
-    simNodes.forEach(function(n) {
-      ctx.beginPath();
-      var nx = n.x * scale, ny = n.y * scale;
-      var rPulse = n.r + Math.sin(time * 2 + n.phase) * 1.5;
-      ctx.arc(nx, ny, Math.max(1, rPulse), 0, Math.PI * 2);
-      ctx.fillStyle = (n === selectedNode || n === linkModeSource) ? '#fff' : (n.r > 12 ? '#06b6d4' : '#00d4ff');
-      ctx.shadowBlur = (n === selectedNode) ? 20 : (12 + Math.sin(time * 3 + n.phase) * 8);
-      ctx.shadowColor = ctx.fillStyle;
-      ctx.fill();
-      ctx.shadowBlur = 0;
-
-      if (n.label) {
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.95)';
-        ctx.font = (n === selectedNode) ? 'bold 12px sans-serif' : 'bold 11px sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText(n.label, nx, ny - rPulse - 6);
-      }
-    });
-
-    ctx.restore();
-    animId = requestAnimationFrame(draw);
-  }
-  
-  if(window._brainAnimId) cancelAnimationFrame(window._brainAnimId);
-  draw();
-  window._brainAnimId = animId;
-}
-
-auth.onAuthStateChanged(function(user) {
-  if (!user) { window.location.href = '/login'; return; }
-  currentUser = user;
-
-  // Detect Google-only account (no password linked)
-  isGoogleOnlyUser = user.providerData &&
-    user.providerData.some(function(p){ return p.providerId === 'google.com'; }) &&
-    !user.providerData.some(function(p){ return p.providerId === 'password'; });
-
-  // Pre-fill from Google data
-  if (user.displayName) {
-    document.getElementById('displayName').value = user.displayName;
-    var parts = user.displayName.split(' ');
-    document.getElementById('nickname').value = parts[0] || '';
-  }
-  if (user.photoURL) {
-    document.getElementById('avaPreview').innerHTML = '<img src="'+user.photoURL+'" alt="Avatar">';
-  } else {
-    updateAvaPreview();
-  }
-
-  // If not Google-only, hide step 2 from progress (collapse into 4 steps visually)
-  if (!isGoogleOnlyUser) {
-    document.getElementById('step-bar-2').style.display = 'none';
-  }
-
-  // Load extra data from Firestore
-  loadUserData(user.uid);
-});
-
-async function loadUserData(uid) {
-  try {
-    var doc = await db.collection('users').doc(uid).get();
-    if (doc.exists) {
-      var d = doc.data();
-      if (d.displayName && !document.getElementById('displayName').value) {
-        document.getElementById('displayName').value = d.displayName;
-      }
-      if (d.nickname && !document.getElementById('nickname').value) {
-        document.getElementById('nickname').value = d.nickname;
-      }
-      updateAvaPreview();
-    }
-  } catch(e) {}
-}
-
-document.getElementById('displayName').addEventListener('input', updateAvaPreview);
-
-function updateAvaPreview() {
-  var preview = document.getElementById('avaPreview');
-  if (preview.querySelector('img')) return;
-  var name = document.getElementById('displayName').value;
-  var initials = name.split(' ').map(function(n){ return n[0]||''; }).join('').toUpperCase().slice(0,2) || '?';
-  var el = document.getElementById('avaInitials');
-  if (el) el.textContent = initials;
-}
-
-var _obPhotoDataURL = null;
-
-function _obCompressImage(file, maxSize, quality, callback) {
-  var reader = new FileReader();
-  reader.onload = function(e) {
-    var img = new Image();
-    img.onload = function() {
-      var w = img.width, h = img.height;
-      if (w > maxSize || h > maxSize) {
-        if (w > h) { h = Math.round(h * maxSize / w); w = maxSize; }
-        else       { w = Math.round(w * maxSize / h); h = maxSize; }
-      }
-      var canvas = document.createElement('canvas');
-      canvas.width = w; canvas.height = h;
-      canvas.getContext('2d').drawImage(img, 0, 0, w, h);
-      callback(canvas.toDataURL('image/jpeg', quality));
+  function updateSummary() {
+    var box = document.getElementById('obSummaryBox');
+    if (!box) return;
+    var name = ((document.getElementById('obDisplayName') || {}).value || 'Utilisateur').trim();
+    var provLabels = {
+      gemini: 'Google Gemini (Cloud)',
+      pollinations: 'Pollinations (Gratuit sans clé)',
+      eva: 'EVA IA [LOCAL — Prochainement]',
+      'eva-uncensored': 'EVA IA Uncensored [LOCAL — Prochainement]'
     };
-    img.src = e.target.result;
-  };
-  reader.readAsDataURL(file);
-}
-
-function handleAvaFile(event) {
-  var file = event.target.files[0];
-  if (!file) return;
-  _obCompressImage(file, 260, 0.80, function(dataURL) {
-    _obPhotoDataURL = dataURL;
-    document.getElementById('avaPreview').innerHTML = '<img src="'+dataURL+'" alt="Avatar">';
-  });
-}
-
-function checkPassStrength() {
-  var pass = document.getElementById('obNewPass').value;
-  var bar = document.getElementById('passStrength');
-  var label = document.getElementById('passStrengthLabel');
-  if (!pass) { bar.className = 'pass-strength'; label.textContent = ''; return; }
-  var score = 0;
-  if (pass.length >= 6) score++;
-  if (pass.length >= 10) score++;
-  if (/[A-Z]/.test(pass) && /[0-9]/.test(pass)) score++;
-  if (score === 1) { bar.className = 'pass-strength weak'; label.textContent = 'Faible'; }
-  else if (score === 2) { bar.className = 'pass-strength medium'; label.textContent = 'Moyen'; }
-  else { bar.className = 'pass-strength strong'; label.textContent = 'Fort'; }
-}
-
-async function savePasswordAndContinue() {
-  var newPass = document.getElementById('obNewPass').value;
-  var confPass = document.getElementById('obConfPass').value;
-  if (!newPass && !confPass) { goStep(3); return; }
-  if (!newPass) { showFieldError('obNewPass', 'Entrez un mot de passe'); return; }
-  if (newPass.length < 6) { showFieldError('obNewPass', 'Minimum 6 caractères'); return; }
-  if (newPass !== confPass) { showFieldError('obConfPass', 'Les mots de passe ne correspondent pas'); return; }
-
-  var btn = document.getElementById('obPassBtn');
-  btn.disabled = true;
-  btn.textContent = '...';
-
-  try {
-    var cred = firebase.auth.EmailAuthProvider.credential(currentUser.email, newPass);
-    await currentUser.linkWithCredential(cred);
-    goStep(3);
-  } catch(e) {
-    btn.disabled = false;
-    btn.textContent = 'CRÉER →';
-    if (e.code === 'auth/provider-already-linked') {
-      goStep(3);
-    } else if (e.code === 'auth/weak-password') {
-      showFieldError('obNewPass', 'Mot de passe trop faible');
-    } else {
-      showFieldError('obConfPass', 'Erreur : ' + e.message);
-    }
+    var tts = ((document.getElementById('obVoiceProvider') || {}).value) || 'edge-neural';
+    box.innerHTML =
+      '<strong>Récapitulatif :</strong> ' + name.replace(/[<>&]/g, '') +
+      ' · Moteur : <strong>' + (provLabels[selectedProvider] || selectedProvider) + '</strong>' +
+      ' · Voix : <strong>' + tts + '</strong>' +
+      (selectedInterests.length ? ' · ' + selectedInterests.length + ' intérêt(s) mémorisé(s)' : '');
   }
-}
 
-function showFieldError(id, msg) {
-  var el = document.getElementById(id);
-  if (!el) return;
-  el.classList.add('error');
-  el.placeholder = msg;
-  el.value = '';
-  setTimeout(function(){ el.classList.remove('error'); el.placeholder = id === 'obNewPass' ? 'Minimum 6 caractères' : 'Idem ci-dessus'; }, 2500);
-}
-
-var obAvatarEnabled = true;
-var _obIsMobile = (('ontouchstart' in window) || navigator.maxTouchPoints > 0) && window.innerWidth < 900;
-
-/* Sur mobile : masquer l'indicateur de l'étape Avatar (étape 8) */
-if (_obIsMobile) {
-  var _sb8 = document.getElementById('step-bar-8');
-  if (_sb8) _sb8.style.display = 'none';
-}
-
-async function requestObNotifPermission() {
-  if (!('Notification' in window)) {
-    _obNotifShowState('unavailable');
-    return;
-  }
-  if (Notification.permission === 'granted') {
-    _obNotifShowState('granted');
-    _obRegisterFCMToken();
-    return;
-  }
-  var perm = await Notification.requestPermission();
-  if (perm === 'granted') {
-    _obNotifShowState('granted');
-    _obRegisterFCMToken();
-  } else {
-    _obNotifShowState('denied');
-  }
-}
-window.requestObNotifPermission = requestObNotifPermission;
-
-async function _obRegisterFCMToken() {
-  var statusEl = document.getElementById('obNotifTokenStatus');
-  try {
-    if (!('serviceWorker' in navigator)) return;
-    var _VAPID_KEY = 'BJvMsuUPHrTyTy6hXtZwEQLdD6Mjuolw_4x9ycVwoPTnNVx5Kp7XEV1eZPH8dspmv8PlqU2lsOqAVzPItpdZm7w';
-    var firebase = window.firebase;
-    if (!firebase) return;
-    var swReg = await navigator.serviceWorker.register('/firebase-messaging-sw.js');
-    var messaging = firebase.messaging();
-    var token = await messaging.getToken({ vapidKey: _VAPID_KEY, serviceWorkerRegistration: swReg });
-    if (token && currentUser && window.db) {
-      var clientIp = 'inconnue';
-      var ua = navigator.userAgent;
-      var browser = 'Navigateur';
-      if (/Edg\//.test(ua)) browser = 'Edge';
-      else if (/OPR\//.test(ua)) browser = 'Opera';
-      else if (/Chrome\//.test(ua) && !/Chromium/.test(ua)) browser = 'Chrome';
-      else if (/Firefox\//.test(ua)) browser = 'Firefox';
-      else if (/Safari\//.test(ua) && !/Chrome/.test(ua)) browser = 'Safari';
-      var os = '';
-      if (/Android/.test(ua)) os = 'Android';
-      else if (/iPhone/.test(ua)) os = 'iPhone';
-      else if (/iPad/.test(ua)) os = 'iPad';
-      else if (/Windows/.test(ua)) os = 'Windows';
-      else if (/Mac/.test(ua)) os = 'macOS';
-      else if (/Linux/.test(ua)) os = 'Linux';
-      var deviceName = browser + (os ? ' sur ' + os : '');
-      var deviceObj = { token: token, name: deviceName, ip: clientIp, registeredAt: new Date().toISOString(), userAgent: ua.substring(0, 200) };
-      var userSnap2 = await window.db.collection('users').doc(currentUser.uid).get();
-      var existDev = (userSnap2.exists && Array.isArray(userSnap2.data().fcmDevices)) ? userSnap2.data().fcmDevices.filter(function(d){ return d.token !== token; }) : [];
-      existDev.push(deviceObj);
-      await window.db.collection('users').doc(currentUser.uid).set({
-        fcmDevices:      existDev,
-        fcmTokens:       firebase.firestore.FieldValue.arrayUnion(token),
-        fcmTokenUpdated: new Date().toISOString(),
-        timezoneOffset:  new Date().getTimezoneOffset()
-      }, { merge: true });
-      if (statusEl) statusEl.textContent = '✅ Notifications enregistrées — actives quand le site est ouvert';
-    } else {
-      if (statusEl) statusEl.textContent = '⚠ Token non obtenu — vérifiez le navigateur';
-    }
-  } catch(e) {
-    console.warn('[FCM onboarding]', e);
-    if (statusEl) statusEl.textContent = '⚠ Erreur d\'enregistrement FCM';
-  }
-}
-
-function _obNotifShowState(state) {
-  var granted  = document.getElementById('obNotifGranted');
-  var denied   = document.getElementById('obNotifDenied');
-  var dflt     = document.getElementById('obNotifDefault');
-  if (!granted) return;
-  if (state === 'granted') {
-    granted.style.display = ''; denied.style.display = 'none'; dflt.style.display = 'none';
-  } else if (state === 'denied' || state === 'unavailable') {
-    granted.style.display = 'none'; denied.style.display = ''; dflt.style.display = 'none';
-    if (state === 'unavailable') {
-      var d = document.getElementById('obNotifDenied');
-      if (d) d.querySelector('div:nth-child(2)').textContent = '⚠ Votre navigateur ne supporte pas les notifications push';
-    }
-  } else {
-    granted.style.display = 'none'; denied.style.display = 'none'; dflt.style.display = '';
-  }
-}
-
-function updateObNotifState() {
-  if (!('Notification' in window)) { _obNotifShowState('unavailable'); return; }
-  var perm = Notification.permission;
-  if (perm === 'granted') { _obNotifShowState('granted'); _obRegisterFCMToken(); }
-  else if (perm === 'denied') { _obNotifShowState('denied'); }
-  else { _obNotifShowState('default'); }
-}
-
-function obSelectAvatar(enabled) {
-  obAvatarEnabled = enabled;
-  var onCard  = document.getElementById('obAvatarOn');
-  var offCard = document.getElementById('obAvatarOff');
-  var onChk   = document.getElementById('obAvatarOnChk');
-  var offChk  = document.getElementById('obAvatarOffChk');
-  if (!onCard) return;
-  if (enabled) {
-    onCard.style.border  = '2px solid var(--cyan)';
-    onCard.style.background = 'rgba(0,212,255,0.07)';
-    offCard.style.border = '2px solid rgba(255,255,255,0.08)';
-    offCard.style.background = 'rgba(255,255,255,0.02)';
-    onChk.style.display  = '';
-    offChk.style.display = 'none';
-  } else {
-    onCard.style.border  = '2px solid rgba(255,255,255,0.08)';
-    onCard.style.background = 'rgba(255,255,255,0.02)';
-    offCard.style.border = '2px solid var(--cyan)';
-    offCard.style.background = 'rgba(0,212,255,0.07)';
-    onChk.style.display  = 'none';
-    offChk.style.display = '';
-  }
-}
-window.obSelectAvatar = obSelectAvatar;
-
-window.obConnectGoogleWorkspace = async function() {
-  var btn = document.getElementById('obGwsConnectBtn');
-  var stEl = document.getElementById('obGwsStatus');
-  if (!window.firebase || !window.auth || !auth.currentUser) {
-    if (stEl) stEl.textContent = 'Auth Google disponible après entrée dans le chat.';
-    return;
-  }
-  try {
-    if (btn) { btn.disabled = true; btn.textContent = 'Connexion Google...'; }
-    var u = auth.currentUser;
-    var apiBase = window.__EVA_GWS_API_BASE__ || ((window.eva || (location && location.protocol === 'file:')) ? 'https://eva.astraltechnologie.fr' : '');
-    var idToken = await u.getIdToken();
-    var resp = await fetch(apiBase + '/api/gws/auth', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + idToken },
-      body: JSON.stringify({
-        action: 'auth-url',
-        platform: (window.eva && typeof window.eva.openExternal === 'function') ? 'desktop' : 'web',
-        isPrimary: true,
-        forceConsent: true,
-        returnPath: location.pathname || '/onboarding',
-        originUrl: location.origin || ''
-      })
+  function renderStep(step) {
+    currentStep = Math.max(1, Math.min(TOTAL_STEPS, step));
+    showErr('');
+    document.querySelectorAll('.ob-step').forEach(function(el) {
+      el.classList.toggle('active', Number(el.getAttribute('data-step')) === currentStep);
     });
-    var j = await resp.json().catch(function() { return {}; });
-    if (!resp.ok || j.error) throw new Error((j.error && j.error.message) || ('HTTP ' + resp.status));
-    var resData = j.result || j.data || j;
-    if (!resData || !resData.authUrl) throw new Error('URL OAuth introuvable');
+    var bar = document.getElementById('obProgressBar');
+    if (bar) bar.style.width = ((currentStep / TOTAL_STEPS) * 100) + '%';
+    var counter = document.getElementById('obStepCounter');
+    if (counter) counter.textContent = 'Étape ' + currentStep + ' / ' + TOTAL_STEPS;
 
-    var linkedOk = await new Promise(function(resolve) {
-      var done = false;
-      var unsub = null;
-      var finish = function(ok) {
-        if (done) return;
-        done = true;
-        if (unsub) try { unsub(); } catch(_) {}
-        clearTimeout(timer);
-        resolve(ok);
-      };
-      var timer = setTimeout(function() { finish(false); }, 180000);
-      if (typeof db !== 'undefined') {
-        unsub = db.collection('users').doc(u.uid).collection('googleAccounts')
-          .where('status', '==', 'active')
-          .onSnapshot(function(snap) {
-            if (!snap.empty) finish(true);
-          }, function(){});
+    var prevBtn = document.getElementById('obPrevBtn');
+    var nextBtn = document.getElementById('obNextBtn');
+    if (prevBtn) prevBtn.style.visibility = currentStep === 1 ? 'hidden' : 'visible';
+    if (nextBtn) {
+      nextBtn.disabled = false;
+      nextBtn.textContent = currentStep === TOTAL_STEPS ? 'Commencer avec E.V.A ✓' : 'Continuer →';
+    }
+    if (currentStep === TOTAL_STEPS) updateSummary();
+  }
+
+  function prevStep() {
+    if (currentStep > 1) renderStep(currentStep - 1);
+  }
+  window.prevStep = prevStep;
+
+  function nextStep() {
+    if (currentStep === 1) {
+      var nameEl = document.getElementById('obDisplayName');
+      if (nameEl && !nameEl.value.trim()) {
+        nameEl.focus();
+        return showErr('Indiquez comment E.V.A doit vous appeler.');
       }
-      window.addEventListener('message', function onMsg(ev) {
-        if (ev && ev.data && ev.data.type === 'eva-gws-oauth-result') {
-          window.removeEventListener('message', onMsg);
-          finish(!!ev.data.ok);
-        }
-      });
-      if (window.eva && typeof window.eva.openExternal === 'function') {
-        window.eva.openExternal(resData.authUrl);
-        if (stEl) stEl.textContent = 'Autorisez Google dans votre navigateur puis revenez ici...';
+    }
+    if (currentStep < TOTAL_STEPS) {
+      renderStep(currentStep + 1);
+    } else {
+      finishOnboarding();
+    }
+  }
+  window.nextStep = nextStep;
+
+  function buildInitialMemory(displayName, city, interests, style, aboutMe) {
+    var nowIso = new Date().toISOString();
+    var nodes = [
+      { id: 'utilisateur', label: displayName, type: 'user', group: 1, details: 'Utilisateur du compte E.V.A.', x: 260, y: 140, updatedAt: nowIso }
+    ];
+    var links = [];
+    if (city) {
+      nodes.push({ id: 'ville_utilisateur', label: city, type: 'place', group: 2, details: 'Ville renseignée lors de la configuration.', updatedAt: nowIso });
+      links.push({ source: 'utilisateur', target: 'ville_utilisateur', label: 'habite à' });
+    }
+    var styleDesc = {
+      equilibre: 'Préfère des réponses équilibrées, claires et naturelles.',
+      concis: 'Préfère des réponses courtes et directes.',
+      detaille: 'Préfère des explications détaillées et structurées.',
+      technique: 'Préfère un ton technique et précis.'
+    }[style] || '';
+    if (styleDesc) {
+      nodes.push({ id: 'pref_style', label: 'Style de réponse', type: 'preference', group: 3, details: styleDesc, updatedAt: nowIso });
+      links.push({ source: 'utilisateur', target: 'pref_style', label: 'préfère' });
+    }
+    interests.forEach(function(tag, idx) {
+      var nid = 'interet_' + idx;
+      nodes.push({ id: nid, label: tag, type: 'interest', group: 4, details: 'Centre d\'intérêt choisi à l\'onboarding.', updatedAt: nowIso });
+      links.push({ source: 'utilisateur', target: nid, label: 's\'intéresse à' });
+    });
+    if (aboutMe) {
+      nodes.push({ id: 'presentation_init', label: 'Présentation', type: 'note', group: 3, details: aboutMe, updatedAt: nowIso });
+      links.push({ source: 'utilisateur', target: 'presentation_init', label: 'contexte' });
+    }
+    return { nodes: nodes, links: links, lastUpdated: nowIso, version: 1 };
+  }
+
+  async function finishOnboarding() {
+    var termsOk = !!(document.getElementById('obAcceptTerms') && document.getElementById('obAcceptTerms').checked);
+    var privacyOk = !!(document.getElementById('obAcceptPrivacy') && document.getElementById('obAcceptPrivacy').checked);
+    if (!termsOk || !privacyOk) {
+      return showErr('Veuillez accepter les Conditions d\'utilisation et la Politique de confidentialité.');
+    }
+    if (!currentUser) {
+      return showErr('Session expirée. Veuillez vous reconnecter.');
+    }
+    var nextBtn = document.getElementById('obNextBtn');
+    if (nextBtn) { nextBtn.disabled = true; nextBtn.textContent = 'Enregistrement…'; }
+    showErr('');
+
+    try {
+      var displayName = ((document.getElementById('obDisplayName') || {}).value || existingProfile.displayName || 'Utilisateur').trim();
+      var city = ((document.getElementById('obCity') || {}).value || '').trim();
+      var gemKey = ((document.getElementById('obGeminiKey') || {}).value || '').trim();
+      var voiceProvider = ((document.getElementById('obVoiceProvider') || {}).value) || 'edge-neural';
+      var adaptation = !!(document.getElementById('obAdaptation') && document.getElementById('obAdaptation').checked);
+      var geoEnabled = !!(document.getElementById('obGeo') && document.getElementById('obGeo').checked);
+      var wakeWord = !!(document.getElementById('obWakeWord') && document.getElementById('obWakeWord').checked);
+      var autoLaunch = !!(document.getElementById('obAutoLaunch') && document.getElementById('obAutoLaunch').checked);
+      var cookiesOk = !!(document.getElementById('obAcceptCookies') && document.getElementById('obAcceptCookies').checked);
+      var style = ((document.getElementById('obStyle') || {}).value) || 'equilibre';
+      var aboutMe = ((document.getElementById('obAboutMe') || {}).value || '').trim();
+
+      var effectiveProvider = selectedProvider;
+      var nowIso = new Date().toISOString();
+      var profilePatch = {
+        onboardingCompleted: true,
+        onboardingCompletedAt: nowIso,
+        displayName: existingProfile.certifiedDisplayName || displayName,
+        adaptationEnabled: adaptation,
+        legalAccepted: {
+          terms: true,
+          privacy: true,
+          cookies: cookiesOk,
+          uncensoredAcknowledged: effectiveProvider === 'eva-uncensored',
+          date: nowIso
+        },
+        preferences: Object.assign({}, existingProfile.preferences || {}, {
+          aiProvider: effectiveProvider,
+          voiceProvider: voiceProvider,
+          voiceLang: 'fr-FR',
+          speechRate: 1.0,
+          geolocationEnabled: geoEnabled,
+          wakeWordEnabled: wakeWord,
+          autoLaunch: isDesktop ? autoLaunch : false,
+          manualCity: city || ''
+        }, gemKey ? { geminiApiKey: gemKey } : {})
+      };
+      if (gemKey) profilePatch.geminiApiKey = gemKey;
+      if (city) profilePatch.city = city;
+
+      await db.collection('users').doc(currentUser.uid).set(profilePatch, { merge: true });
+
+      if (adaptation) {
+        var initMem = buildInitialMemory(profilePatch.displayName, city, selectedInterests, style, aboutMe);
+        await db.collection('users').doc(currentUser.uid).set({ evaMemory: initMem }, { merge: true });
+        await db.collection('users').doc(currentUser.uid).collection('brain').doc('map').set({
+          nodes: initMem.nodes,
+          links: initMem.links,
+          last_update: firebase.firestore.FieldValue.serverTimestamp()
+        }, { merge: true }).catch(function() {});
+      }
+
+      // E-mail de bienvenue STRICTEMENT unique (jamais renvoyé en boucle)
+      var alreadyWelcomed = !!(existingProfile.evaWelcomeMailSentAt || existingProfile.onboardingCompleted === true);
+      if (!alreadyWelcomed) {
+        try {
+          var idTok = await currentUser.getIdToken();
+          var ac = typeof AbortController !== 'undefined' ? new AbortController() : null;
+          var tm = ac ? setTimeout(function() { ac.abort(); }, 2500) : null;
+          await fetch('/api/astral/mail', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + idTok },
+            body: JSON.stringify({ action: 'welcome' }),
+            signal: ac ? ac.signal : undefined
+          }).catch(function() {});
+          if (tm) clearTimeout(tm);
+        } catch (_) {}
+      }
+
+      window.location.href = '/chat';
+    } catch (e) {
+      if (nextBtn) { nextBtn.disabled = false; nextBtn.textContent = 'Commencer avec E.V.A ✓'; }
+      showErr('Impossible d\'enregistrer votre configuration : ' + ((e && e.message) || 'erreur réseau.'));
+    }
+  }
+
+  document.querySelectorAll('#obInterestChips .ob-chip').forEach(function(chip) {
+    chip.addEventListener('click', function() {
+      var tag = chip.getAttribute('data-tag');
+      if (!tag) return;
+      var idx = selectedInterests.indexOf(tag);
+      if (idx === -1) {
+        selectedInterests.push(tag);
+        chip.classList.add('selected');
       } else {
-        var pop = window.open(resData.authUrl, 'eva_google_oauth_popup', 'width=520,height=660,menubar=no,toolbar=no');
-        if (!pop) { window.location.href = resData.authUrl; }
+        selectedInterests.splice(idx, 1);
+        chip.classList.remove('selected');
       }
     });
-
-    if (linkedOk) {
-      if (btn) btn.textContent = '✓ Google Workspace connecté !';
-      if (stEl) stEl.innerHTML = '<span style="color:#4ade80;font-weight:600;">Google Agenda connecté (renouvellement automatique actif) ✓</span>';
-    } else {
-      throw new Error('Délai dépassé ou annulé');
-    }
-  } catch(e) {
-    if (btn) { btn.disabled = false; btn.textContent = '📅✉️ Connecter Google Workspace'; }
-    if (stEl) stEl.textContent = 'Connexion annulée ou reportée — configurable plus tard dans Paramètres → Connecteurs.';
-  }
-};
-
-function goStep(n) {
-  /* Sauter étape 2 pour comptes Google-only sans mot de passe */
-  if (!isGoogleOnlyUser && n === 2) { n = 3; }
-
-  /* Sauter étape 6 (Cerveau) si apprentissage désactivé */
-  if (n === 6 && !document.getElementById('prefAdaptation').checked) {
-    n = (currentStep === 5) ? 7 : 5;
-  }
-  if (n === 6 && currentStep === 5) {
-    setTimeout(renderOnboardingBrainMap, 100);
-  }
-
-  /* Hooks sur certaines étapes */
-  if (n === 3) { setTimeout(function(){ obSelectTTS(selectedTTSProvider); }, 50); }
-  if (n === 4) { setTimeout(checkObPuterStatus, 200); }
-  if (n === 7) { setTimeout(updateObNotifState, 100); }
-
-  /* Validation étape 1 avant d'avancer */
-  if (currentStep === 1 && n > 1) {
-    var name = document.getElementById('displayName').value.trim();
-    if (!name) {
-      var el = document.getElementById('displayName');
-      el.classList.add('error');
-      el.placeholder = 'Veuillez entrer votre nom';
-      setTimeout(function(){ el.classList.remove('error'); el.placeholder = 'Jean Dupont'; }, 2000);
-      return;
-    }
-    var nick = document.getElementById('nickname').value.trim() || name.split(' ')[0];
-    var profileData = { displayName: name, nickname: nick };
-    if (_obPhotoDataURL) {
-      profileData.photoURL = _obPhotoDataURL;
-    }
-    saveProfile(profileData);
-  }
-
-  /* Ajuster le bouton Retour de l'étape 9 si mobile (pas d'étape 8) */
-  if (n === 9) {
-    var backBtn = document.querySelector('#ob9 .btn-skip');
-    if (backBtn) backBtn.onclick = function(){ goStep(_obIsMobile ? 7 : 8); };
-  }
-
-  document.getElementById('ob'+currentStep).classList.remove('active');
-  document.getElementById('step-bar-'+currentStep).classList.remove('active');
-  currentStep = n;
-  document.getElementById('ob'+currentStep).classList.add('active');
-  document.getElementById('step-bar-'+currentStep).classList.add('active');
-}
-
-function obSelectProvider(prov) {
-  selectedProvider = prov;
-  var allCards = ['gemini','puter','pollinations','qwen','openai','claude'];
-  allCards.forEach(function(k) {
-    var card = document.getElementById('obcard-'+k);
-    var chk  = document.getElementById('obcheck-'+k);
-    if (!card) return;
-    var active = k === prov;
-    card.style.border  = '2px solid ' + (active ? 'var(--cyan)' : 'rgba(255,255,255,0.08)');
-    card.style.background = active ? 'rgba(0,212,255,0.07)' : 'rgba(255,255,255,0.02)';
-    if (chk) chk.style.display = active ? '' : 'none';
   });
-  var gemSec = document.getElementById('obGeminiSection');
-  if (gemSec) gemSec.style.display = prov === 'gemini' ? '' : 'none';
-  /* Bloc connexion Puter — visible seulement si Puter sélectionné */
-  var puterSec = document.getElementById('obPuterSection');
-  if (puterSec) puterSec.style.display = prov === 'puter' ? '' : 'none';
-}
 
-async function obTestGeminiKey() {
-  var inp = document.getElementById('obGeminiKey');
-  var msgEl = document.getElementById('obGeminiTestMsg');
-  var key = (inp && inp.value || '').trim();
-  if (!key) {
-    if (msgEl) { msgEl.style.display = ''; msgEl.style.color = '#f87171'; msgEl.textContent = 'Collez votre clé Gemini (AIza...)'; }
-    return;
+  if (!isDesktop) {
+    var wakeRow = document.getElementById('obWakeRow');
+    var autoRow = document.getElementById('obAutoLaunchRow');
+    if (wakeRow) wakeRow.style.display = 'none';
+    if (autoRow) autoRow.style.display = 'none';
   }
-  if (msgEl) { msgEl.style.display = ''; msgEl.style.color = 'var(--text-muted)'; msgEl.textContent = '⏳ Test de la clé Gemini...'; }
-  try {
-    var r = await fetch('https://generativelanguage.googleapis.com/v1beta/models?key=' + encodeURIComponent(key));
-    var d = await r.json().catch(function(){ return {}; });
-    if (!r.ok || d.error) throw new Error((d.error && d.error.message) || ('Erreur HTTP ' + r.status));
-    if (msgEl) { msgEl.style.color = '#4ade80'; msgEl.textContent = '✓ Clé Gemini valide ! Live Audio, Caméra & Vision prêts.'; }
-  } catch(e) {
-    if (msgEl) { msgEl.style.color = '#f87171'; msgEl.textContent = '✕ Clé invalide : ' + (e.message || e); }
-  }
-}
-/* Alias pour compatibilité ancienne fonction */
-function selectProvider(prov, el) { obSelectProvider(prov); }
 
-async function checkObPuterStatus() {
-  var statusEl = document.getElementById('obPuterStatus');
-  var btnEl = document.getElementById('obPuterBtn');
-  if (!statusEl) return;
-  if (!window.puter) { statusEl.textContent = '⚠️ SDK Puter non chargé'; return; }
-  try {
-    var user = await puter.auth.getUser();
-    if (user && user.username) {
-      statusEl.style.color = 'var(--green)';
-      statusEl.textContent = '✓ Connecté : ' + user.username;
-      if (btnEl) { btnEl.textContent = '🔌 Déconnecter'; btnEl.onclick = function(e){e.stopPropagation();obDisconnectPuter();}; }
-    } else {
-      statusEl.style.color = 'rgba(0,212,255,0.6)';
-      statusEl.textContent = 'Non connecté à Puter';
-      if (btnEl) btnEl.textContent = '🔗 Connexion Puter';
+  auth.onAuthStateChanged(async function(user) {
+    if (!user) {
+      window.location.href = isDesktop ? '/app-login.html' : '/login';
+      return;
     }
-  } catch(e) { statusEl.textContent = 'Non connecté à Puter'; }
-}
-
-async function obConnectPuter(e) {
-  e.stopPropagation();
-  if (!window.puter) return;
-  try {
-    await window.evaSafePuterSignIn();
-    var user = await puter.auth.getUser();
-    if (user && user.username) {
-      if (currentUser) await db.collection('users').doc(currentUser.uid).set({puterUsername: user.username}, {merge:true});
-      checkObPuterStatus();
+    currentUser = user;
+    try {
+      var snap = await db.collection('users').doc(user.uid).get();
+      existingProfile = snap.exists ? (snap.data() || {}) : {};
+    } catch (_) {
+      existingProfile = {};
     }
-  } catch(err) { console.error('Puter connect:', err); }
-}
 
-async function obDisconnectPuter() {
-  if (!window.puter) return;
-  try { await puter.auth.signOut(); } catch(e) {}
-  checkObPuterStatus();
-}
+    if (existingProfile.onboardingCompleted === true) {
+      window.location.href = '/chat';
+      return;
+    }
 
-function obSelectTTS(v) {
-  selectedTTSProvider = v;
-  var keys = ['native','eva','elevenlabs','openai','piper'];
-  keys.forEach(function(k) {
-    var card = document.getElementById('obttsc-'+k);
-    var chk  = document.getElementById('obc-'+k);
-    if (!card) return;
-    var active = k === v;
-    card.style.border     = '2px solid '+(active ? 'var(--cyan)' : 'rgba(255,255,255,0.08)');
-    card.style.background = active ? 'rgba(0,212,255,0.07)' : 'rgba(255,255,255,0.02)';
-    if (chk) chk.style.display = active ? '' : 'none';
+    var emailEl = document.getElementById('obUserEmail');
+    if (emailEl) emailEl.textContent = user.email || existingProfile.email || 'Compte connecté';
+
+    var nameInput = document.getElementById('obDisplayName');
+    var certName = existingProfile.certifiedDisplayName ||
+      (existingProfile.astralEmployee && existingProfile.astralEmployee.certified && existingProfile.astralEmployee.displayName) || '';
+    if (nameInput) {
+      nameInput.value = certName || existingProfile.displayName || user.displayName || (user.email ? user.email.split('@')[0] : '');
+      if (certName) {
+        nameInput.readOnly = true;
+        var cb = document.getElementById('obCertifiedBadge');
+        var ch = document.getElementById('obCertifiedHint');
+        if (cb) cb.style.display = 'inline';
+        if (ch) ch.textContent = 'Pseudo verrouillé par votre certification Astral Hub';
+      }
+    }
+
+    var cityInput = document.getElementById('obCity');
+    if (cityInput && (existingProfile.city || (existingProfile.preferences && existingProfile.preferences.manualCity))) {
+      cityInput.value = existingProfile.city || existingProfile.preferences.manualCity;
+    }
+
+    var initProv = (existingProfile.preferences && existingProfile.preferences.aiProvider) || 'gemini';
+    if (['gemini', 'pollinations', 'eva', 'eva-uncensored'].indexOf(initProv) === -1) initProv = 'gemini';
+    selectProvider(initProv);
+    updateAvatarPreview();
+
+    var loading = document.getElementById('obLoading');
+    var footer = document.getElementById('obFooter');
+    if (loading) loading.style.display = 'none';
+    if (footer) footer.style.display = 'flex';
+    renderStep(1);
   });
-  var detail = document.getElementById('obTTSDetail');
-  if (!detail) return;
-  var panels = {
-    native:
-      '<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:space-between;">'
-      +'<div><div style="font-weight:600;font-size:0.85em;color:var(--text);">Voix native du navigateur</div>'
-      +'<div style="font-size:0.72em;color:var(--text-muted);margin-top:4px;">Synthèse vocale intégrée — aucune configuration requise.</div></div>'
-      +'<button onclick="obTestTTS(\'native\')" class="voice-test-btn" style="flex-shrink:0;">▶ Tester</button>'
-      +'</div>',
-    eva:
-      '<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:space-between;">'
-      +'<div><div style="font-weight:600;font-size:0.85em;color:var(--text);">Kokoro Neural — TTS neuronal local</div>'
-      +'<div style="font-size:0.72em;color:var(--text-muted);margin-top:4px;">Moteur neuronal MMS-TTS (Meta) — 100% local, ~30 Mo, mis en cache au premier lancement. Voix clairement différente du navigateur.</div></div>'
-      +'<button onclick="obTestTTS(\'eva\')" class="voice-test-btn" style="flex-shrink:0;">▶ Tester</button>'
-      +'</div>'
-      +'<div id="obEvaTestMsg" style="font-size:0.72em;margin-top:8px;display:none;"></div>',
-    elevenlabs:
-      '<div>'
-      +'<div style="font-weight:600;font-size:0.85em;color:var(--text);margin-bottom:10px;">Clé API ElevenLabs</div>'
-      +'<input id="obElKey" type="password" autocomplete="off" placeholder="sk-..." class="field-input" style="width:100%;box-sizing:border-box;margin-bottom:10px;">'
-      +'<div style="font-weight:600;font-size:0.78em;color:var(--text-muted);margin-bottom:6px;">Voice ID <span style="font-weight:400;opacity:0.7;">(optionnel — laissez vide pour la voix par défaut)</span></div>'
-      +'<input id="obElVoiceId" type="text" autocomplete="off" placeholder="21m00Tcm4TlvDq8ikWAM" class="field-input" style="width:100%;box-sizing:border-box;margin-bottom:10px;">'
-      +'<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">'
-      +'<button onclick="obTestTTS(\'elevenlabs\')" class="voice-test-btn">▶ Tester</button>'
-      +'<span id="obElTestMsg" style="font-size:0.72em;color:var(--text-muted);"></span></div></div>',
-    openai:
-      '<div>'
-      +'<div style="font-weight:600;font-size:0.85em;color:var(--text);margin-bottom:10px;">Clé API OpenAI</div>'
-      +'<input id="obOAIKey" type="password" autocomplete="off" placeholder="sk-..." class="field-input" style="width:100%;box-sizing:border-box;margin-bottom:10px;">'
-      +'<div style="font-weight:600;font-size:0.78em;color:var(--text-muted);margin-bottom:6px;">Voix</div>'
-      +'<select id="obOAIVoice" class="field-input" style="width:100%;box-sizing:border-box;background:#0d1117;color:var(--text);margin-bottom:10px;">'
-      +'<option value="nova">Nova (féminine — recommandée)</option>'
-      +'<option value="alloy">Alloy</option><option value="echo">Echo</option>'
-      +'<option value="fable">Fable</option><option value="onyx">Onyx</option>'
-      +'<option value="shimmer">Shimmer</option>'
-      +'</select>'
-      +'<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">'
-      +'<button onclick="obTestTTS(\'openai\')" class="voice-test-btn">▶ Tester</button>'
-      +'<span id="obOAITestMsg" style="font-size:0.72em;color:var(--text-muted);"></span></div></div>',
-    piper:
-      '<div>'
-      +'<div style="font-weight:600;font-size:0.85em;color:var(--text);margin-bottom:6px;">Piper TTS — Voix française neuronale 🇫🇷</div>'
-      +'<div style="font-size:0.72em;color:var(--text-muted);margin-bottom:10px;">Synthèse vocale neuronale 100 % locale (WebAssembly). Voix française féminine claire et naturelle. Aucune clé requise. Au premier usage, ~63 Mo se téléchargent et sont mis en cache, puis tout fonctionne hors-ligne.</div>'
-      +'<div style="font-weight:600;font-size:0.78em;color:var(--text-muted);margin-bottom:6px;">Voix française</div>'
-      +'<select id="obPiperVoice" class="field-input" style="width:100%;box-sizing:border-box;background:#0d1117;color:var(--text);margin-bottom:10px;">'
-      +'<option value="fr_FR-siwis-medium">Siwis (féminine, classique) ⭐</option>'
-      +'<option value="fr_FR-upmc-medium">UPMC (féminine, autre timbre)</option>'
-      +'</select>'
-      +'<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">'
-      +'<button onclick="obTestTTS(\'piper\')" class="voice-test-btn">▶ Tester</button>'
-      +'<span id="obPiperTestMsg" style="font-size:0.72em;color:var(--text-muted);"></span></div></div>'
-  };
-  detail.innerHTML = panels[v] || '';
-}
-
-async function obTestTTS(provider) {
-  var phrase = "Bonjour, je suis E.V.A, votre assistante virtuelle. Je suis ravie de vous parler.";
-  if (provider === 'native') {
-    if (typeof speechSynthesis === 'undefined') return;
-    speechSynthesis.cancel();
-    var utt = new SpeechSynthesisUtterance(phrase);
-    utt.lang = 'fr-FR'; utt.rate = 1.0; utt.pitch = 1.0;
-    speechSynthesis.speak(utt);
-    return;
-  }
-  if (provider === 'eva') {
-    var msgEl = document.getElementById('obEvaTestMsg');
-    function _showEvaMsg(color, txt) { if (msgEl){ msgEl.style.display=''; msgEl.style.color=color; msgEl.textContent=txt; } }
-    if (!window.KokoroTTS) {
-      /* Charger le module Kokoro à la demande */
-      _showEvaMsg('var(--text-muted)', '⏳ Chargement EVA Voice…');
-      var s = document.createElement('script');
-      s.src = '/js/voice/kokoro-tts.js';
-      s.onload = function(){ obTestTTS('eva'); };
-      s.onerror = function(){ _showEvaMsg('var(--red)', 'Impossible de charger EVA Voice — voix Navigateur utilisée à la place'); var u=new SpeechSynthesisUtterance(phrase); u.lang='fr-FR'; speechSynthesis.speak(u); };
-      document.head.appendChild(s);
-      return;
-    }
-    _showEvaMsg('var(--text-muted)', '⏳ Synthèse neurale en cours (premier démarrage : ~30 Mo à télécharger)…');
-    try {
-      await window.KokoroTTS.speak(phrase);
-      _showEvaMsg('#4ade80', '✓ Moteur neuronal prêt · ' + (window.KokoroTTS.modelName ? window.KokoroTTS.modelName() || 'MMS-TTS' : 'MMS-TTS'));
-    } catch(e) {
-      _showEvaMsg('var(--red)', 'EVA Voice indisponible — voix Navigateur utilisée à la place');
-      var u2 = new SpeechSynthesisUtterance(phrase);
-      u2.lang = 'fr-FR'; speechSynthesis.speak(u2);
-    }
-    return;
-  }
-  if (provider === 'piper') {
-    var pVoice = (document.getElementById('obPiperVoice')||{}).value || 'fr_FR-siwis-medium';
-    var pMsg   = document.getElementById('obPiperTestMsg');
-    function _pShow(c, t) { if (pMsg){ pMsg.style.color=c; pMsg.textContent=t; } }
-    if (!window.PiperTTS) {
-      _pShow('var(--text-muted)', '⏳ Chargement de Piper TTS…');
-      var ps = document.createElement('script');
-      ps.src = '/js/voice/piper-tts.js';
-      ps.onload  = function(){ obTestTTS('piper'); };
-      ps.onerror = function(){ _pShow('var(--red)', 'Impossible de charger Piper TTS.'); };
-      document.head.appendChild(ps);
-      return;
-    }
-    _pShow('var(--text-muted)', '⏳ Préparation de la voix française (téléchargement ~63 Mo au premier usage)…');
-    try {
-      var progressTimer = setInterval(function() {
-        if (window.PiperTTS && window.PiperTTS.getDownloadProgress) {
-          var p = window.PiperTTS.getDownloadProgress();
-          if (p && p.loaded > 0) {
-            _pShow('var(--text-muted)', '⏳ Téléchargement modèle français : ' + Math.round(p.percent || 0) + '%');
-          }
-        }
-      }, 400);
-      await window.PiperTTS.speak(phrase, { piperVoice: pVoice });
-      clearInterval(progressTimer);
-      _pShow('#4ade80', '✓ Voix française "' + pVoice + '" prête — 100% locale');
-    } catch(e) {
-      _pShow('var(--red)', 'Erreur : ' + (e && e.message ? e.message.slice(0, 120) : 'inconnue'));
-    }
-    return;
-  }
-  if (provider === 'elevenlabs') {
-    var key    = (document.getElementById('obElKey')||{}).value||'';
-    var vid    = (document.getElementById('obElVoiceId')||{}).value||'21m00Tcm4TlvDq8ikWAM';
-    var msgEl  = document.getElementById('obElTestMsg');
-    if (!key) { if (msgEl){msgEl.style.color='var(--red)';msgEl.textContent='Entrez votre clé API.';} return; }
-    if (msgEl){msgEl.style.color='var(--text-muted)';msgEl.textContent='⏳ Test en cours…';}
-    try {
-      var r = await fetch('https://api.elevenlabs.io/v1/text-to-speech/'+vid+'/stream',{method:'POST',headers:{'Content-Type':'application/json','xi-api-key':key},body:JSON.stringify({text:phrase,model_id:'eleven_multilingual_v2',voice_settings:{stability:0.5,similarity_boost:0.75}})});
-      if (!r.ok) throw new Error('api_error');
-      new Audio(URL.createObjectURL(await r.blob())).play();
-      if (msgEl){msgEl.style.color='#4ade80';msgEl.textContent='✓ Clé valide — voix ElevenLabs active';}
-    } catch(e) { if (msgEl){msgEl.style.color='var(--red)';msgEl.textContent='Clé API invalide ou Voice ID introuvable.';} }
-    return;
-  }
-  if (provider === 'openai') {
-    var key   = (document.getElementById('obOAIKey')||{}).value||'';
-    var voice = (document.getElementById('obOAIVoice')||{}).value||'nova';
-    var msgEl = document.getElementById('obOAITestMsg');
-    if (!key) { if (msgEl){msgEl.style.color='var(--red)';msgEl.textContent='Entrez votre clé API.';} return; }
-    if (msgEl){msgEl.style.color='var(--text-muted)';msgEl.textContent='⏳ Test en cours…';}
-    try {
-      var r = await fetch('https://api.openai.com/v1/audio/speech',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+key},body:JSON.stringify({model:'tts-1',input:phrase,voice:voice})});
-      if (!r.ok) throw new Error('api_error');
-      new Audio(URL.createObjectURL(await r.blob())).play();
-      if (msgEl){msgEl.style.color='#4ade80';msgEl.textContent='✓ Clé valide — voix OpenAI active';}
-    } catch(e) { if (msgEl){msgEl.style.color='var(--red)';msgEl.textContent='Clé API invalide.';} }
-    return;
-  }
-}
-
-async function saveProfile(data) {
-  if (!currentUser) return;
-  try { await db.collection('users').doc(currentUser.uid).set(data, { merge: true }); } catch(e) {}
-}
-
-async function finish() {
-  var termsOk = document.getElementById('acceptTerms').checked;
-  var privacyOk = document.getElementById('acceptPrivacy').checked;
-  if (!termsOk || !privacyOk) {
-    document.getElementById('legalError').classList.add('visible');
-    setTimeout(function(){ document.getElementById('legalError').classList.remove('visible'); }, 3000);
-    return;
-  }
-  if (!currentUser) return;
-  var wakeWord     = document.getElementById('prefWakeWord')     ? document.getElementById('prefWakeWord').checked     : false;
-  var autoLaunch   = document.getElementById('prefAutoLaunch')   ? document.getElementById('prefAutoLaunch').checked   : true;
-  var adaptation   = document.getElementById('prefAdaptation')   ? document.getElementById('prefAdaptation').checked   : true;
-  var experimental = document.getElementById('prefExperimental') ? document.getElementById('prefExperimental').checked : false;
-  var cookies    = document.getElementById('acceptCookies')   ? document.getElementById('acceptCookies').checked   : false;
-  var elKey      = (document.getElementById('obElKey')||{}).value||'';
-  var elVoiceId  = (document.getElementById('obElVoiceId')||{}).value||'';
-  var oaiKey     = (document.getElementById('obOAIKey')||{}).value||'';
-  var oaiVoice   = (document.getElementById('obOAIVoice')||{}).value||'nova';
-  var piperVoice = (document.getElementById('obPiperVoice')||{}).value||'fr_FR-siwis-medium';
-  var obGemKey   = ((document.getElementById('obGeminiKey')||{}).value||'').trim();
-  var extraKeys  = {};
-  if (elKey)     extraKeys.elevenLabsApiKey  = elKey;
-  if (elVoiceId) extraKeys.elevenLabsVoiceId = elVoiceId;
-  if (oaiKey)    extraKeys.openAIApiKey      = oaiKey;
-  if (obGemKey)  extraKeys.geminiApiKey      = obGemKey;
-  if (selectedTTSProvider === 'openai') extraKeys.openAITTSVoice = oaiVoice;
-  if (selectedTTSProvider === 'piper')  extraKeys.piperVoice     = piperVoice;
-  try {
-    await db.collection('users').doc(currentUser.uid).set(Object.assign({
-      onboardingCompleted: true,
-      legalAccepted: {
-        terms: true,
-        privacy: true,
-        cookies: cookies,
-        date: new Date().toISOString()
-      },
-      adaptationEnabled: adaptation,
-      preferences: Object.assign({
-        voiceProvider:   selectedTTSProvider,
-        selectedVoice:   selectedVoice,
-        voiceLang:       'fr-FR',
-        speechRate:      1.0,
-        aiProvider:      selectedProvider,
-        wakeWordEnabled: wakeWord,
-        autoLaunch:      autoLaunch,
-        showEvaPanel:    _obIsMobile ? false : obAvatarEnabled,
-        experimentalFeatures: experimental
-      }, obGemKey ? { geminiApiKey: obGemKey } : {})
-    }, extraKeys), { merge: true });
-
-    // Save initial brain map into user evaMemory (loaded by auth.js & memory.js) + legacy brain/map
-    if (adaptation && obBrainNodes && obBrainNodes.length > 0) {
-      var initMem = {
-        nodes: obBrainNodes,
-        links: obBrainLinks,
-        lastUpdated: new Date().toISOString(),
-        version: 1
-      };
-      await db.collection('users').doc(currentUser.uid).set({ evaMemory: initMem }, { merge: true });
-      await db.collection('users').doc(currentUser.uid).collection('brain').doc('map').set({
-        nodes: obBrainNodes,
-        links: obBrainLinks,
-        last_update: firebase.firestore.FieldValue.serverTimestamp()
-      }, { merge: true }).catch(function(){});
-    }
-
-    // E-mail de bienvenue Astral Mail (best-effort, borné à 2,5 s pour ne pas ralentir le démarrage)
-    try {
-      var idTok = await currentUser.getIdToken();
-      var ac = typeof AbortController !== 'undefined' ? new AbortController() : null;
-      var tm = ac ? setTimeout(function(){ ac.abort(); }, 2500) : null;
-      await fetch('/api/astral/mail', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + idTok },
-        body: JSON.stringify({ action: 'welcome' }),
-        signal: ac ? ac.signal : undefined
-      }).catch(function(){});
-      if (tm) clearTimeout(tm);
-    } catch(_){}
-
-    window.location.href = '/chat';
-  } catch(e) {
-    window.location.href = '/chat';
-  }
-}
-
-function skipAll() {
-  window.location.href = '/chat';
-}
+})();
 </script>
 </body>
 </html>

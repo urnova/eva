@@ -1,6 +1,18 @@
 # STATE — E.V.A Multiplateforme
 
-- **Phase actuelle** : **Sections locales `EVA IA` & `EVA IA Uncensored` (Prochainement), avertissement légal rouge permanent & CGU** (`v5.6.65` Desktop publiée sur GitHub Releases).
+- **Phase actuelle** : **DA cartes EVA IA alignée, suppression de compte par OTP e-mail 6 chiffres & refonte complète `onboarding.html`** (`v5.6.66` Desktop publiée sur GitHub Releases).
+- **Correctifs v5.6.66 (2026-12-22)** :
+  - **Cartes `EVA IA` & `EVA IA Uncensored` alignées (`settings-panel.js`)** : passage au format centré identique à `Google Gemini` / `Pollinations` (`padding: 16px 14px`, badge `LOCAL` unique en haut à droite, retrait du filtre `hue-rotate(140deg)` vert et des pilules empilées).
+  - **Suppression de compte sécurisée par OTP e-mail 6 chiffres (`api/astral/mail.js`, `lib/astral/astralMailCore.js`, `js/app/admin.js`)** :
+    - Cause de l'ancien bug : `admin.js` effaçait `users/{uid}` *avant* `auth.currentUser.delete()` → `auth/requires-recent-login` laissait Auth actif sans profil → redirection vers `/onboarding` et renvoi en boucle du mail de bienvenue.
+    - Nouveau flux identique à Astral Hub (accessible même sans Astral Connect lié, au-dessus du garde `session.token`) : `request-delete-otp` (code aléatoire `crypto.randomInt`, hash SHA-256 salé dans `users/{uid}/astralPrivate/deleteOtp`, cooldown `60 s`, TTL `10 min`, envoi Astral Mail `security_alert`) → `confirm-delete-account` (vérification temps constant, max `5` essais, suppression récursive complète Firestore `users/{uid}` + sous-collections/messages + `cloudworks/{uid}`, `adminAuth.deleteUser(uid)`, puis envoi du mail de confirmation définitive) → `auth.signOut()` + redirection vitrine `/` (ou `/app-login.html?deleted=1` sur PC).
+  - **Refonte complète de `onboarding.html` (Web & PC)** : nouvel assistant 5 étapes propre, responsive mobile/tablette/PC/TV, sans `icon-192.png` ni `theme-color="var(--cyan)"`, garde `onboardingCompleted === true → /chat`, redirection PC `/app-login.html`, verrouillage pseudo certifié Astral, cartes IA alignées (Gemini, Pollinations, EVA IA, EVA IA Uncensored avec clause rouge), voix/préférences, mémoire initiale par chips, validation légale CGU/confidentialité et envoi unique du mail de bienvenue (`!alreadyWelcomed`).
+  - **UTF-8 propre** : retrait du BOM sur `EVA_V4_fixed_v4/assets/styles/chat.css` et parité exacte avec `eva-pc/web/assets/styles/chat.css`.
+- **Vérifications exécutées (v5.6.66)** :
+  - `node --check` sur `6` fichiers JS (Web + PC) : OK ;
+  - `verify_fixes.cjs` : **`15/15`** passés (incluant Test 15 : cartes sans `hue-rotate`, OTP 6 chiffres haché, cooldown `429`, mauvais code `401`, suppression récursive Firestore + Auth + mail confirmation, `503` sans secret, et refonte `onboarding.html`) ;
+  - `npx tsc --noEmit` (`eva-pc/`) : exit `0`.
+- **Historique v5.6.65** (`120836f`, `E.V.A-Setup-5.6.65.exe`) :
 - **EVA IA & EVA IA Uncensored (2026-12-22 — v5.6.65)** :
   - **Catalogue & Providers (`providers.js`, `settings-panel.js`, `chat-session.js`)** : suppression des anciens LLM E.V.A (`EVA-Expert 3B`, `EVA-Codeur 1.5B`, `EVA-Rapide 1B`) remplacés par **2 grandes sections distinctes** (`PROCHAINEMENT`) :
     - **`EVA IA`** `[LOCAL]` : `EVA-Rapide` (`0.8B`), `EVA-Equilibre` (`2B`), `EVA-Expert` (`4B`) (GGUF `Q8_0`/`Q6_K` & ONNX WebGPU `q4f16`).
