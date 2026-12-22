@@ -486,6 +486,13 @@
               </div>
             </div>
             <div class="input-tools-right">
+              <div class="tone-select-wrap" id="reasoningWrap">
+                <button type="button" class="input-pill-toggle reasoning-pill-btn" id="reasoningBtn" onclick="toggleReasoningMenu(event)" aria-haspopup="true" aria-expanded="false" title="Mode raisonnement & effort">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 2A2.5 2.5 0 0 1 12 4.5v15a2.5 2.5 0 0 1-4.96.44 2.5 2.5 0 0 1-2.96-3.08 3 3 0 0 1-.34-5.58 2.5 2.5 0 0 1 1.32-4.24 2.5 2.5 0 0 1 4.44-2.04Z"/><path d="M14.5 2A2.5 2.5 0 0 0 12 4.5v15a2.5 2.5 0 0 0 4.96.44 2.5 2.5 0 0 0 2.96-3.08 3 3 0 0 0 .34-5.58 2.5 2.5 0 0 0-1.32-4.24 2.5 2.5 0 0 0-4.44-2.04Z"/></svg>
+                  <span id="reasoningBtnLabel">Élevé</span>
+                </button>
+                <div class="tone-dropdown reasoning-dropdown" id="reasoningDropdown" role="menu" onclick="event.stopPropagation()"></div>
+              </div>
               <div class="tone-select-wrap" id="convModelWrap">
                 <button class="tone-select-btn" id="convModelBtn" onclick="toggleModelMenu(event)" aria-haspopup="true" aria-expanded="false">
                   <span class="tone-select-icon" id="convModelIcon"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l2.4 7.4H22l-6.2 4.5 2.4 7.4L12 17l-6.2 4.3 2.4-7.4L2 9.4h7.6z"/></svg></span>

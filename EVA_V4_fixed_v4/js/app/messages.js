@@ -239,12 +239,12 @@ window.setRealThinking = function(rawThinking, effortLabel) {
   _realThinkingText = txt;
   if (effortLabel) _realThinkingEffort = String(effortLabel);
   var lines = txt.split('\n').filter(function(l){ return l.trim().length > 2; });
-  var preview = lines.length ? lines[lines.length - 1].trim().replace(/^[-*•#]\s*/, '').slice(0, 90) : txt.slice(0, 90);
+  var preview = lines.length ? lines[lines.length - 1].trim().replace(/^[-*•#]\s*/, '').slice(0, 72) : txt.slice(0, 72);
   var lb = document.getElementById('thinkLabel');
   var dt = document.getElementById('thinkDetail');
   var ic = document.getElementById('thinkIcon');
   if (ic) ic.innerHTML = _SVG_THINK_BRAIN;
-  if (lb) lb.textContent = 'Raisonnement réel du modèle' + (_realThinkingEffort ? ' · ' + _realThinkingEffort : '');
+  if (lb) lb.textContent = 'Réflexion' + (_realThinkingEffort ? ' · ' + _realThinkingEffort : '...');
   if (dt) dt.textContent = preview;
 };
 
@@ -876,16 +876,7 @@ async function handleSend(customText) {
   var _effortNames = { low: 'Faible', medium: 'Moyen', high: 'Élevé' };
   var _rCaps = (window.EVAProviders && typeof window.EVAProviders.getReasoningCapabilities === 'function')
     ? window.EVAProviders.getReasoningCapabilities(_activeProv, _actModelForCaps) : null;
-  var _rEnabledPref = (_rCaps && _rCaps.forcedEnabled) ? true
-    : ((_rCaps && !_rCaps.supportsToggle) ? false : (S.config && S.config.reasoningEnabled !== undefined ? !!S.config.reasoningEnabled : (_rCaps ? _rCaps.defaultEnabled : false)));
   var _rEffortPref = (S.config && S.config.reasoningEffort) || 'high';
-  if (_rEnabledPref && typeof window.setThinkingPhase === 'function') {
-    window.setThinkingPhase(
-      _SVG_THINK_BRAIN,
-      'Raisonnement en cours…',
-      (_rCaps && _rCaps.supportsEffort ? ('Effort : ' + (_effortNames[_rEffortPref] || 'Élevé')) : 'Mode réflexion actif')
-    );
-  }
   var aiPromise = window.EVAChatHandler.sendMessage(msgContent, {
     tone: S.tone,
     skipToneAppend: true,
@@ -1274,26 +1265,34 @@ function streamEvaMsg(content) {
   var msgContent = document.createElement('div');
   msgContent.className = 'msg-content';
 
-  /* ── Historique de réflexion minimaliste + vrai raisonnement du modèle ── */
+  /* ── Historique de réflexion épuré (sur fond direct, sans badge ni grosse boîte) ── */
   if ((_thinkHistory && _thinkHistory.length > 0) || _realThinkingText) {
-    var thCaptured = [];
-    (_thinkHistory || []).forEach(function(st) {
-      var prev = thCaptured[thCaptured.length - 1];
-      if (!prev || prev.label !== st.label || prev.detail !== st.detail) thCaptured.push(st);
-    });
     var hasRealThink = !!(_realThinkingText && _realThinkingText.trim());
+    var thCaptured = [];
+    if (!hasRealThink) {
+      (_thinkHistory || []).forEach(function(st) {
+        var prev = thCaptured[thCaptured.length - 1];
+        if (!prev || prev.label !== st.label || prev.detail !== st.detail) thCaptured.push(st);
+      });
+    } else {
+      // Conserver uniquement les étapes d'outils réelles (ex: Recherche web, Analyse visuelle), pas le bruit générique
+      (_thinkHistory || []).forEach(function(st) {
+        if (/^(r[eé]flexion|r[eé]fl[eé]chis|analyse\.\.\.|raisonnement en cours)/i.test(String(st.label || '').trim())) return;
+        var prev = thCaptured[thCaptured.length - 1];
+        if (!prev || prev.label !== st.label || prev.detail !== st.detail) thCaptured.push(st);
+      });
+    }
     var thoughtPanel = document.createElement('div');
-    thoughtPanel.className = 'eva-thought-panel' + (hasRealThink ? ' has-real-thinking' : '');
+    thoughtPanel.className = 'eva-thought-panel';
     var thoughtHeader = document.createElement('button');
     thoughtHeader.type = 'button';
     thoughtHeader.className = 'eva-thought-trigger';
     var headerText = hasRealThink
-      ? ('Raisonnement du modèle' + (_realThinkingEffort ? ' · ' + _realThinkingEffort : '') + (thCaptured.length ? ' (' + thCaptured.length + ' étape' + (thCaptured.length > 1 ? 's' : '') + ')' : ''))
+      ? ('Réflexion' + (_realThinkingEffort ? ' · ' + _realThinkingEffort : ''))
       : ('Réflexion · ' + thCaptured.length + ' étape' + (thCaptured.length > 1 ? 's' : ''));
     thoughtHeader.innerHTML =
-      '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="' + (hasRealThink ? 'rgba(167,139,250,0.95)' : 'rgba(56,189,248,0.85)') + '" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v4l2.5 1.5"/></svg>' +
+      '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="rgba(56,189,248,0.8)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v4l2.5 1.5"/></svg>' +
       '<span class="eva-thought-label">' + esc(headerText) + '</span>' +
-      (hasRealThink ? '<span class="eva-thought-real-badge">RÉEL</span>' : '') +
       '<svg class="eva-thought-chev" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="6 9 12 15 18 9"/></svg>';
 
     var oldBody = document.getElementById('lastThoughtBody');
@@ -1310,7 +1309,7 @@ function streamEvaMsg(content) {
     });
     if (hasRealThink) {
       var realBox = document.createElement('div');
-      realBox.className = 'eva-thought-real-block';
+      realBox.className = 'eva-thought-text';
       realBox.textContent = _realThinkingText;
       thoughtBody.appendChild(realBox);
     }

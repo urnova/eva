@@ -2788,32 +2788,17 @@ body {
   color: rgba(148, 163, 184, 0.68);
   font-weight: 400;
 }
-.eva-thought-panel.has-real-thinking .eva-thought-rail {
-  border-left-color: rgba(167, 139, 250, 0.45);
-}
-.eva-thought-real-badge {
-  font-size: 0.72em;
-  font-weight: 800;
-  letter-spacing: 0.06em;
-  padding: 1px 6px;
-  border-radius: 999px;
-  background: rgba(167, 139, 250, 0.16);
-  border: 1px solid rgba(167, 139, 250, 0.42);
-  color: #c4b5fd;
-}
-.eva-thought-real-block {
-  margin-top: 4px;
-  padding: 8px 10px;
-  border-radius: 8px;
-  background: rgba(15, 23, 42, 0.55);
-  border: 1px solid rgba(167, 139, 250, 0.22);
-  color: rgba(226, 232, 240, 0.85);
-  font-size: 0.74em;
-  line-height: 1.5;
+.eva-thought-text {
+  color: rgba(180, 190, 210, 0.72);
+  font-size: 0.73em;
+  line-height: 1.55;
   white-space: pre-wrap;
   word-break: break-word;
-  max-height: 220px;
+  max-height: 200px;
   overflow-y: auto;
+  padding: 2px 0;
+  background: transparent;
+  border: none;
 }
 .eva-effort-btn {
   appearance: none;
@@ -2840,6 +2825,100 @@ body {
 .eva-effort-btn:disabled {
   cursor: not-allowed;
   opacity: 0.6;
+}
+
+/* ═══ PILULE & POPOVER RAISONNEMENT DANS LA BARRE DE CHAT ═══ */
+.reasoning-pill-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  color: var(--text-muted);
+  transition: all 0.18s ease;
+}
+.reasoning-pill-btn svg {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+}
+.reasoning-pill-btn span {
+  font-size: 0.76em;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.reasoning-pill-btn.is-active {
+  color: #c4b5fd;
+  background: rgba(139, 92, 246, 0.14);
+  border-color: rgba(167, 139, 250, 0.42);
+}
+.reasoning-pill-btn.is-active:hover {
+  background: rgba(139, 92, 246, 0.22);
+}
+.reasoning-pill-btn.is-unavailable {
+  opacity: 0.55;
+}
+.reasoning-dropdown {
+  min-width: 248px;
+  max-width: 290px;
+  padding: 12px;
+  right: 0;
+  left: auto;
+  bottom: calc(100% + 10px);
+  top: auto;
+  border-radius: 14px;
+  background: rgba(20, 20, 24, 0.98);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55);
+  z-index: 650;
+}
+.reasoning-dd-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.reasoning-dd-title {
+  font-size: 0.8em;
+  font-weight: 700;
+  color: var(--text);
+}
+.reasoning-dd-sub {
+  font-size: 0.68em;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+.reasoning-dd-sep {
+  height: 1px;
+  background: rgba(255, 255, 255, 0.08);
+  margin: 10px 0;
+}
+.reasoning-dd-effort-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 7px;
+}
+.reasoning-dd-label {
+  font-size: 0.72em;
+  font-weight: 600;
+  color: var(--text);
+}
+.reasoning-dd-seg {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: 3px;
+}
+.reasoning-dd-note {
+  margin-top: 8px;
+  font-size: 0.65em;
+  line-height: 1.4;
+  color: var(--text-dim);
 }
 
 /* ═══ COMPOSER CENTRÉ PROTOTYPE V4 ═══ */
@@ -4011,11 +4090,13 @@ html.eva-pwa .sb-footer {
     gap: 5px !important;
   }
   #liveModeBtn span { display: inline !important; font-size: 0.92em; }
+  #reasoningBtnLabel { display: inline !important; }
   #toneSelectLabel { display: inline !important; max-width: 96px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #convModelLabel { display: inline !important; max-width: 130px !important; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .tone-dropdown,
   .model-dropdown,
-  .chat-tools-menu {
+  .chat-tools-menu,
+  .reasoning-dropdown {
     position: fixed !important;
     left: 12px !important;
     right: 12px !important;
@@ -4478,4 +4559,15 @@ html.eva-pwa .sb-footer {
   background: rgba(239, 68, 68, 0.24);
   border-color: rgba(252, 165, 165, 0.7);
   color: #ffffff;
+}
+@media (max-width: 420px) {
+  #reasoningBtn {
+    width: 36px !important;
+    min-width: 36px !important;
+    padding: 0 !important;
+    justify-content: center !important;
+  }
+  #reasoningBtnLabel {
+    display: none !important;
+  }
 }

@@ -7,6 +7,7 @@ function initChatSession() {
   }
   updateProviderLabel(prov);
   updateModelSelectUI();
+  if (typeof updateReasoningBarUI === 'function') updateReasoningBarUI();
   if (prov === 'eva' || prov === 'eva-uncensored' || prov === 'qwen') {
     if (window.EVAProviders && typeof window.EVAProviders.preloadLocalModel === 'function') {
       setTimeout(function() {
@@ -285,9 +286,10 @@ function updateModelSelectUI() {
   if (iconEl)  iconEl.innerHTML  = iconSvg;
   if (labelEl) labelEl.textContent = curModel ? curModel.label : '';
 
-  /* Mettre à jour les capacités d'attachement & le bandeau légal Uncensored permanent */
+  /* Mettre à jour les capacités d'attachement, raisonnement & le bandeau légal Uncensored permanent */
   updateAttachCapabilities(prov, cur);
   syncUncensoredChatNotice(prov, cur);
+  if (typeof updateReasoningBarUI === 'function') updateReasoningBarUI(prov, cur);
 }
 
 function selectModelOption(el) {
@@ -347,9 +349,10 @@ function changeConvModel(modelId) {
   if (window.EVAChatHandler) {
     window.EVAChatHandler.initChatHandler(S.config);
   }
-  /* Mettre à jour les capacités d'attachement & l'avertissement légal Uncensored */
+  /* Mettre à jour les capacités d'attachement, raisonnement & l'avertissement légal Uncensored */
   updateAttachCapabilities(prov, modelId);
   syncUncensoredChatNotice(prov, modelId);
+  if (typeof updateReasoningBarUI === 'function') updateReasoningBarUI(prov, modelId);
   if (S.convId && S.user) {
     db.collection('users').doc(S.user.uid).collection('conversations').doc(S.convId)
       .update({ aiProvider: prov, aiModel: modelId }).catch(function(e){ console.warn('[CONV] model save:',e); });
@@ -358,3 +361,142 @@ function changeConvModel(modelId) {
   }
 }
 window.changeConvModel = changeConvModel;
+
+/* ═══════════════════════════════════════════════════
+   CONTRÔLE RAISONNEMENT & EFFORT DANS LA BARRE DE CHAT
+   (Synchronisé avec Paramètres → IA & Firestore)
+═══════════════════════════════════════════════════ */
+function _persistReasoningPrefs() {
+  if (S.profile) {
+    S.profile.preferences = Object.assign({}, S.profile.preferences || {}, {
+      reasoningEnabled: S.config.reasoningEnabled,
+      reasoningEffort: S.config.reasoningEffort
+    });
+  }
+  if (typeof saveCfg === 'function') { try { saveCfg(); } catch(_) {} }
+  if (S.user && S.user.uid && typeof db !== 'undefined') {
+    try {
+      db.collection('users').doc(S.user.uid).set(
+        { preferences: { reasoningEnabled: S.config.reasoningEnabled, reasoningEffort: S.config.reasoningEffort } },
+        { merge: true }
+      ).catch(function() {});
+    } catch(_) {}
+  }
+  if (window._refreshReasoningControls) {
+    try { window._refreshReasoningControls(); } catch(_) {}
+  }
+}
+
+function updateReasoningBarUI(provOverride, modelOverride) {
+  var btn = document.getElementById('reasoningBtn');
+  var lbl = document.getElementById('reasoningBtnLabel');
+  var dd  = document.getElementById('reasoningDropdown');
+  if (!btn && !dd) return;
+
+  var prov = provOverride !== undefined ? provOverride : getActiveProvider();
+  var modelId = modelOverride !== undefined ? modelOverride : getActiveModel();
+  var caps = (window.EVAProviders && typeof window.EVAProviders.getReasoningCapabilities === 'function')
+    ? window.EVAProviders.getReasoningCapabilities(prov, modelId)
+    : { supportsToggle: false, forcedEnabled: false, defaultEnabled: false, supportsEffort: false, defaultEffort: 'high', note: 'Mode par défaut.' };
+
+  var effCfg = (S.config && S.config.reasoningEffort) || caps.defaultEffort || 'high';
+  if (['low', 'medium', 'high'].indexOf(effCfg) === -1) effCfg = 'high';
+  var effLabels = { low: 'Faible', medium: 'Moyen', high: 'Élevé' };
+
+  var rawOn = (S.config && S.config.reasoningEnabled !== undefined) ? S.config.reasoningEnabled : caps.defaultEnabled;
+  var effectiveOn = caps.forcedEnabled ? true : (caps.supportsToggle ? !!rawOn : false);
+  var effortEnabled = !!(caps.supportsEffort && effectiveOn);
+
+  if (btn) {
+    btn.classList.toggle('is-active', effectiveOn);
+    btn.classList.toggle('is-unavailable', !caps.supportsToggle && !caps.forcedEnabled);
+    btn.title = caps.forcedEnabled
+      ? ('Raisonnement obligatoire · ' + (caps.supportsEffort ? ('Effort : ' + effLabels[effCfg]) : 'Mode par défaut'))
+      : (!caps.supportsToggle
+        ? 'Raisonnement non disponible sur ce modèle'
+        : ('Raisonnement : ' + (effectiveOn ? ('Activé · ' + (caps.supportsEffort ? effLabels[effCfg] : 'Auto')) : 'Désactivé')));
+  }
+  if (lbl) {
+    if (!caps.supportsToggle && !caps.forcedEnabled) lbl.textContent = 'Défaut';
+    else if (!effectiveOn) lbl.textContent = 'Off';
+    else if (caps.supportsEffort) lbl.textContent = effLabels[effCfg];
+    else lbl.textContent = 'Auto';
+  }
+
+  if (dd) {
+    var swDisabled = (!caps.supportsToggle || caps.forcedEnabled) ? ' disabled' : '';
+    var swChecked = effectiveOn ? ' checked' : '';
+    var statusText = caps.forcedEnabled
+      ? '<span style="color:#38bdf8;font-weight:600;">Activé par défaut (obligatoire)</span>'
+      : (!caps.supportsToggle
+        ? '<span style="color:var(--text-dim);">Désactivé (non disponible)</span>'
+        : (effectiveOn ? 'Activé' : 'Désactivé'));
+    var effortStatus = (!caps.supportsEffort || !effectiveOn)
+      ? 'Mode par défaut' + (!caps.supportsEffort ? ' · non réglable' : ' · coupé')
+      : ('Niveau : ' + effLabels[effCfg] + (effCfg === 'high' ? ' (défaut)' : ''));
+
+    dd.innerHTML =
+      '<div class="reasoning-dd-head">' +
+        '<div>' +
+          '<div class="reasoning-dd-title">Raisonnement</div>' +
+          '<div class="reasoning-dd-sub">' + statusText + '</div>' +
+        '</div>' +
+        '<label class="eva-switch" style="opacity:' + (caps.forcedEnabled ? '0.62' : (!caps.supportsToggle ? '0.45' : '1')) + ';">' +
+          '<input type="checkbox" id="barReasoningToggle"' + swChecked + swDisabled + ' onchange="setBarReasoningEnabled(this.checked)">' +
+          '<span class="eva-switch-track"></span>' +
+        '</label>' +
+      '</div>' +
+      '<div class="reasoning-dd-sep"></div>' +
+      '<div class="reasoning-dd-effort-head">' +
+        '<span class="reasoning-dd-label">Effort</span>' +
+        '<span class="reasoning-dd-sub">' + effortStatus + '</span>' +
+      '</div>' +
+      '<div class="reasoning-dd-seg" style="opacity:' + (effortEnabled ? '1' : '0.45') + ';">' +
+        ['low', 'medium', 'high'].map(function(k) {
+          var active = effortEnabled && k === effCfg;
+          return '<button type="button" class="eva-effort-btn' + (active ? ' active' : '') + '"' +
+            (!effortEnabled ? ' disabled' : '') +
+            ' onclick="setBarReasoningEffort(\'' + k + '\')">' + effLabels[k] + '</button>';
+        }).join('') +
+      '</div>' +
+      (caps.note ? '<div class="reasoning-dd-note">' + esc(caps.note) + '</div>' : '');
+  }
+}
+window.updateReasoningBarUI = updateReasoningBarUI;
+
+function toggleReasoningMenu(e) {
+  if (e) e.stopPropagation();
+  var btn = document.getElementById('reasoningBtn');
+  var dd  = document.getElementById('reasoningDropdown');
+  var isOpen = dd && dd.classList.contains('open');
+  if (typeof window.closeAllComposerMenus === 'function') window.closeAllComposerMenus();
+  if (!isOpen && btn && dd) {
+    updateReasoningBarUI();
+    btn.classList.add('open');
+    btn.setAttribute('aria-expanded', 'true');
+    dd.classList.add('open');
+  }
+}
+window.toggleReasoningMenu = toggleReasoningMenu;
+
+function setBarReasoningEnabled(val) {
+  if (!S.config) S.config = {};
+  var prov = getActiveProvider();
+  var modelId = getActiveModel();
+  var caps = (window.EVAProviders && typeof window.EVAProviders.getReasoningCapabilities === 'function')
+    ? window.EVAProviders.getReasoningCapabilities(prov, modelId) : null;
+  if (caps && (!caps.supportsToggle || caps.forcedEnabled)) return;
+  S.config.reasoningEnabled = !!val;
+  _persistReasoningPrefs();
+  updateReasoningBarUI(prov, modelId);
+}
+window.setBarReasoningEnabled = setBarReasoningEnabled;
+
+function setBarReasoningEffort(eff) {
+  if (['low', 'medium', 'high'].indexOf(eff) === -1) return;
+  if (!S.config) S.config = {};
+  S.config.reasoningEffort = eff;
+  _persistReasoningPrefs();
+  updateReasoningBarUI();
+}
+window.setBarReasoningEffort = setBarReasoningEffort;

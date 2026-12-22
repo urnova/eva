@@ -131,6 +131,10 @@ function setupUI() {
   window.closeAllComposerMenus = function() {
     if (window.closeToneMenu) closeToneMenu();
     if (window.closeChatToolsMenu) closeChatToolsMenu();
+    var rb = document.getElementById('reasoningBtn');
+    var rd = document.getElementById('reasoningDropdown');
+    if (rb) { rb.classList.remove('open'); rb.setAttribute('aria-expanded', 'false'); }
+    if (rd) rd.classList.remove('open');
     var mb = document.getElementById('convModelBtn');
     var md = document.getElementById('modelDropdown');
     if (mb) { mb.classList.remove('open'); mb.setAttribute('aria-expanded', 'false'); }

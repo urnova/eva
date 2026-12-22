@@ -1936,6 +1936,7 @@ async function saveAISettings() {
 
   updateProviderLabel(prov);
   updateModelSelectUI();
+  if (typeof updateReasoningBarUI === 'function') updateReasoningBarUI();
 
   /* Feedback bouton — Appliqué */
   if (applyBtn) {

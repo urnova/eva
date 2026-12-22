@@ -1,6 +1,12 @@
 # STATE — E.V.A Multiplateforme
 
-- **Phase actuelle** : **Mode raisonnement & Effort (`low`/`medium`/`high`, défaut `high`) sur tous les providers, capture du raisonnement réel & refonte catalogue local WebLLM `0.2.87`** (`v5.6.68` Desktop publiée sur GitHub Releases).
+- **Phase actuelle** : **Pilule & popover Raisonnement/Effort dans la barre de chat (responsive mobile) + rail réflexion épuré — `v5.6.70`** (Desktop publiée sur GitHub Releases).
+- **Correctifs v5.6.70 (2026-12-23)** :
+  - **Barre de chat (`chat.html` Web & PC, `chat-session.js`, `ui-setup.js`, `settings-panel.js`, `chat.css`)** : ajout de `#reasoningWrap` / `#reasoningBtn` / `#reasoningDropdown` juste à côté du sélecteur de modèle (`#convModelWrap`). Affiche l'icône cerveau + état (`Faible` / `Moyen` / `Élevé` / `Auto` / `Off` / `Défaut`), ouvre un popover avec switch ON/OFF (`Activé par défaut (obligatoire)` ou `Désactivé (non disponible)`) et boutons segmentés `Faible` / `Moyen` / `Élevé` (grisé en `Mode par défaut` si non réglable ou coupé). Sauvegarde immédiate en mémoire + Firestore `users/{uid}.preferences` et synchro directe avec Paramètres → IA.
+  - **Responsive mobile** : popover pleine largeur fixé au-dessus du composer (`<= 820px`), et pilule compacte icône seule sur très petits écrans (`<= 420px`, cascade CSS placée en fin de `chat.css`). `#chat-splash` PC préservé.
+  - **Rendu réflexion épuré (`messages.js`, `chat.css`)** : retrait du badge `RÉEL`, du titre verbeux `Raisonnement du modèle · Élevé (N étapes)`, de la ligne redondante `Raisonnement en cours…` et de la grosse boîte encadrée `.eva-thought-real-block`. Retour au rail vertical minimaliste sur fond direct (`Réflexion · Élevé` / `Réflexion`), sans étapes génériques dupliquées quand le modèle fournit sa pensée (`.eva-thought-text` transparent et discret).
+- **Vérifications exécutées (v5.6.70)** : `node --check` `0` erreur ; `verify_fixes.cjs` **`17/17`** ; `tsc --noEmit` exit `0` ; `node deploy.js` (`eva-pc` v5.6.70) : `E.V.A-Setup-5.6.70.exe` publié sur GitHub Releases (`tag=v5.6.70`).
+- **Historique v5.6.68 (`381955c`)** : **Mode raisonnement & Effort (`low`/`medium`/`high`, défaut `high`) sur tous les providers, capture du raisonnement réel & refonte catalogue local WebLLM `0.2.87`**.
 - **Correctifs v5.6.68 (2026-12-22)** :
   - **Matrice unifiée `getReasoningCapabilities(provider, modelId)` (`providers.js`)** couvrant les **10 providers** (`gemini`, `openai`, `claude`, `pollinations`, `puter`, `eva`, `eva-uncensored`, `qwen`, `lmstudio`, `ollama`) :
     - `GeminiProvider` : `thinkingConfig` (`thinkingBudget` `1024`/`8192`/`24576` ou `0`, `includeThoughts: true`), extraction `part.thought`, repli auto HTTP `400` sans `thinkingConfig`.
