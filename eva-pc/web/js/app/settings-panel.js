@@ -149,7 +149,7 @@ function renderSettings(section) {
       pollinations: { label:'Pollinations', icon:'🌸', tag:'GRATUIT', tagColor:'#06b6d4', desc:'Gratuit sans compte avec openai-fast / openai. Ajoutez une clé Pollinations (enter.pollinations.ai) pour débloquer DeepSeek V4, Grok, Musique et Vidéo.', models:[{id:'openai-fast',label:'GPT-5 Nano — Rapide & Sans clé'},{id:'openai',label:'GPT-5.4 Nano — Polyvalent'},{id:'deepseek-v4',label:'DeepSeek V4 (Clé Pollinations)'},{id:'grok',label:'Grok 4.20 (Clé Pollinations)'},{id:'llama',label:'Llama 3.3 70B (Clé Pollinations)'},{id:'mistral-large-3',label:'Mistral Large 3 (Clé Pollinations)'}], modelKey:'pollinationsModel' },
       openai:   { label:'OpenAI',      icon:'🤖', tag:'PAYANT',  tagColor:'#10b981', desc:'GPT-4o, GPT-4.1, o4-mini. Nécessite une clé API OpenAI. Supporte la vision (analyse d\'images).', models:[{id:'gpt-4o-mini',label:'GPT-4o Mini — Rapide'},{id:'gpt-4o',label:'GPT-4o — Expert'},{id:'gpt-4.1',label:'GPT-4.1 — Avancé'},{id:'gpt-4.1-mini',label:'GPT-4.1 Mini — Économique'},{id:'o4-mini',label:'o4-mini — Raisonnement'}], modelKey:'openaiModel' },
       claude:   { label:'Claude',      icon:'🧠', tag:'PAYANT',  tagColor:'#10b981', desc:'Claude Sonnet 5.5, Haiku 5.5 et Opus 5.5 d\'Anthropic. Supporte la vision et les documents.', models:[{id:'claude-sonnet-5-5',label:'Claude Sonnet 5.5 — Équilibré'},{id:'claude-haiku-5-5',label:'Claude Haiku 5.5 — Rapide'},{id:'claude-opus-5-5',label:'Claude Opus 5.5 — Ultra'},{id:'claude-sonnet-4-6',label:'Claude Sonnet 4.6 — Stable'}], modelKey:'claudeModel' },
-      qwen:     { label:'Local Privé', icon:'🖥️', tag:'LOCAL',   tagColor:'#f59e0b', desc:'Modèle IA local, 100% privé. Fonctionne sans internet. ⚠️ Performances limitées selon le modèle choisi.', models:[{id:'Qwen2.5-1.5B-Instruct-q4f16_1-MLC',label:'Qwen2.5 1.5B — Léger (~900 MB)'},{id:'Qwen2.5-3B-Instruct-q4f16_1-MLC',label:'Qwen2.5 3B — Équilibré (~1.8 GB)'},{id:'Llama-3.2-3B-Instruct-q4f16_1-MLC',label:'Llama 3.2 3B — Recommandé (~1.8 GB)'},{id:'Phi-3.5-mini-instruct-q4f16_1-MLC',label:'Phi 3.5 Mini — Meilleur (~2.2 GB)'},{id:'Qwen2.5-7B-Instruct-q4f16_1-MLC',label:'Qwen2.5 7B — Puissant (~4 GB)'}], modelKey:'qwenModel' },
+      qwen:     { label:'Local Privé', icon:'🖥️', tag:'LOCAL',   tagColor:'#f59e0b', desc:'Modèles WebGPU vérifiés (@mlc-ai/web-llm 0.2.87), 100 % privés et hors-ligne après téléchargement.', models:[{id:'Qwen3.5-4B-q4f16_1-MLC',label:'Qwen 3.5 4B — Recommandé · Raisonnement (~3.9 GB)'},{id:'Qwen3.5-2B-q4f16_1-MLC',label:'Qwen 3.5 2B — Équilibré · Raisonnement (~2.2 GB)'},{id:'Qwen3.5-0.8B-q4f16_1-MLC',label:'Qwen 3.5 0.8B — Ultra-rapide (~1.6 GB)'},{id:'Qwen3-8B-q4f16_1-MLC',label:'Qwen 3 8B — Puissant · Raisonnement (~5.7 GB)'},{id:'DeepSeek-R1-Distill-Qwen-1.5B-q4f16_1-MLC',label:'DeepSeek-R1 1.5B — Raisonnement léger (~1.6 GB)'},{id:'DeepSeek-R1-Distill-Qwen-7B-q4f16_1-MLC',label:'DeepSeek-R1 7B — Raisonnement avancé (~5.1 GB)'},{id:'Llama-3.2-3B-Instruct-q4f16_1-MLC',label:'Llama 3.2 3B — Rapide classique (~2.3 GB)'},{id:'Qwen2.5-Coder-3B-Instruct-q4f16_1-MLC',label:'Qwen 2.5 Coder 3B — Code (~2.5 GB)'}], modelKey:'qwenModel' },
       lmstudio: { label:'LM Studio',  icon:'💻', tag:'LOCAL',   tagColor:'#f59e0b', desc:'Serveur local via LM Studio. Nécessite LM Studio installé sur votre machine.', models:[], modelKey:'customModel' },
       ollama:   { label:'Ollama',      icon:'🦙', tag:'LOCAL',   tagColor:'#f59e0b', desc:'Serveur local Ollama. Complètement privé, fonctionne sans internet.', models:[], modelKey:'ollamaModel' }
     };
@@ -279,7 +279,7 @@ function renderSettings(section) {
 
       /* === AVERTISSEMENT QWEN === */
       '<div id="qwenWarningBox" style="'+(cur==='qwen'?'':'display:none;')+'background:rgba(245,158,11,0.1);border:1px solid rgba(245,158,11,0.4);border-radius:10px;padding:10px 14px;margin-bottom:16px;font-size:0.72em;color:#fbbf24;line-height:1.5;">' +
-        '⚠️ <strong>Mode local activé</strong> — Les performances dépendent du modèle choisi. Les petits modèles (&lt;3B) peuvent ignorer le rôle d\'EVA. Préférez <strong>Llama 3.2 3B</strong> ou <strong>Phi 3.5 Mini</strong>.' +
+        '⚠️ <strong>Mode local WebGPU (@mlc-ai/web-llm 0.2.87)</strong> — Les modèles Qwen 3.5 / 3 et DeepSeek-R1 sont vérifiés et compatibles raisonnement (<code>&lt;think&gt;</code>). Préférez <strong>Qwen 3.5 4B</strong> (recommandé) ou <strong>Qwen 3.5 2B</strong>.' +
       '</div>' +
 
       /* === CONFIG DYNAMIQUE === */
@@ -317,10 +317,33 @@ function renderSettings(section) {
 
       /* Modèle sélectionnable */
       '<div class="form-field" id="sModelField" style="'+(curDef.models.length?'':'display:none')+'"><label class="form-label">Modèle</label>' +
-        '<select class="form-select" id="sModel" onchange="if(window._refreshAICapsBadge)window._refreshAICapsBadge();">'+buildModelOpts(cur,curModel)+'</select>' +
+        '<select class="form-select" id="sModel" onchange="if(window._refreshAICapsBadge)window._refreshAICapsBadge();if(window._refreshReasoningControls)window._refreshReasoningControls();">'+buildModelOpts(cur,curModel)+'</select>' +
         '<div style="font-size:0.66em;color:var(--text-muted);margin-top:4px">Le modèle peut aussi être changé directement dans la barre de chat.</div>' +
       '</div>' +
       '<div id="aiModelCapsHint" style="display:flex;flex-wrap:wrap;gap:6px;margin:-4px 0 12px;"></div>' +
+
+      /* === RAISONNEMENT & EFFORT (essentiels uniquement, adapté au modèle) === */
+      '<div id="aiReasoningBox" style="background:var(--surface2);border:1px solid var(--border);border-radius:12px;padding:13px 14px;margin:0 0 14px;">' +
+        '<input type="hidden" id="sReasoningEffort" value="'+esc(cfg.reasoningEffort||'high')+'">' +
+        '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;">' +
+          '<div>' +
+            '<div style="font-size:0.74em;font-weight:700;color:#bae6fd;letter-spacing:0.05em;text-transform:uppercase;">Mode raisonnement</div>' +
+            '<div id="aiReasoningStatus" style="font-size:0.68em;color:var(--text-muted);margin-top:2px;">Analyse la capacité du modèle sélectionné…</div>' +
+          '</div>' +
+          '<label class="eva-switch" id="sReasoningSwitchWrap"><input type="checkbox" id="sReasoningEnabled"'+((cfg.reasoningEnabled!==false)?' checked':'')+' onchange="if(window._refreshReasoningControls)window._refreshReasoningControls();"><span class="eva-switch-track"></span></label>' +
+        '</div>' +
+        '<div style="margin-top:11px;padding-top:10px;border-top:1px solid rgba(255,255,255,0.06);display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">' +
+          '<div>' +
+            '<div style="font-size:0.71em;font-weight:600;color:var(--text);">Effort de raisonnement</div>' +
+            '<div id="aiEffortStatus" style="font-size:0.66em;color:var(--text-muted);">Par défaut : Élevé</div>' +
+          '</div>' +
+          '<div id="aiEffortSeg" style="display:inline-flex;gap:4px;background:rgba(255,255,255,0.04);border:1px solid var(--border);border-radius:9px;padding:3px;">' +
+            '<button type="button" class="eva-effort-btn" data-effort="low" onclick="window._setReasoningEffort(\'low\')">Faible</button>' +
+            '<button type="button" class="eva-effort-btn" data-effort="medium" onclick="window._setReasoningEffort(\'medium\')">Moyen</button>' +
+            '<button type="button" class="eva-effort-btn" data-effort="high" onclick="window._setReasoningEffort(\'high\')">Élevé</button>' +
+          '</div>' +
+        '</div>' +
+      '</div>' +
 
       /* Google Gemini key + Assistant 1 clic */
       '<div class="form-field" id="apiKeyFieldGemini" style="'+(cur==='gemini'?'':'display:none')+'">' +
@@ -368,7 +391,7 @@ function renderSettings(section) {
         '<label class="form-label">URL Ollama</label>' +
         '<input type="text" class="form-input" id="sOllamaURL" placeholder="http://localhost:11434" value="'+esc(cfg.ollamaUrl||'http://localhost:11434')+'">' +
         '<label class="form-label" style="margin-top:8px">Modèle Ollama</label>' +
-        '<input type="text" class="form-input" id="sOllamaModel" placeholder="ex: llama3, mistral..." value="'+esc(cfg.ollamaModel||'')+'">' +
+        '<input type="text" class="form-input" id="sOllamaModel" placeholder="ex: qwen3:4b, deepseek-r1:7b, llama3.2..." value="'+esc(cfg.ollamaModel||'')+'" oninput="if(window._refreshReasoningControls)window._refreshReasoningControls(\'ollama\');">' +
       '</div>' +
       '</div>' + /* fin aiDynConfig */
 
@@ -520,6 +543,80 @@ function renderSettings(section) {
         if (v==='puter') refreshPuterStatusUI();
         if (window._syncMediaKeyFields) window._syncMediaKeyFields();
         if (window._refreshAICapsBadge) window._refreshAICapsBadge(v);
+        if (window._refreshReasoningControls) window._refreshReasoningControls(v);
+      };
+
+      window._setReasoningEffort = function(eff) {
+        var inp = document.getElementById('sReasoningEffort');
+        if (inp) inp.value = eff;
+        if (window._refreshReasoningControls) window._refreshReasoningControls();
+      };
+
+      window._refreshReasoningControls = function(provOverride) {
+        var pv = provOverride || (document.getElementById('sProvider') && document.getElementById('sProvider').value) || cur;
+        var ms = document.getElementById('sModel');
+        var md = (pv === 'ollama')
+          ? ((document.getElementById('sOllamaModel') && document.getElementById('sOllamaModel').value) || cfg.ollamaModel || '')
+          : ((ms && ms.value) || '');
+        var caps = (window.EVAProviders && typeof window.EVAProviders.getReasoningCapabilities === 'function')
+          ? window.EVAProviders.getReasoningCapabilities(pv, md)
+          : { supportsToggle: false, forcedEnabled: false, defaultEnabled: false, supportsEffort: false, defaultEffort: 'high', note: 'Mode par défaut.' };
+
+        var cb = document.getElementById('sReasoningEnabled');
+        var swWrap = document.getElementById('sReasoningSwitchWrap');
+        var stEl = document.getElementById('aiReasoningStatus');
+        var efEl = document.getElementById('aiEffortStatus');
+        var efInp = document.getElementById('sReasoningEffort');
+        var seg = document.getElementById('aiEffortSeg');
+
+        var effectiveOn = false;
+        if (cb) {
+          if (caps.forcedEnabled) {
+            cb.checked = true;
+            cb.disabled = true;
+            if (swWrap) swWrap.style.opacity = '0.62';
+            effectiveOn = true;
+          } else if (!caps.supportsToggle) {
+            cb.checked = false;
+            cb.disabled = true;
+            if (swWrap) swWrap.style.opacity = '0.45';
+            effectiveOn = false;
+          } else {
+            cb.disabled = false;
+            if (swWrap) swWrap.style.opacity = '1';
+            effectiveOn = !!cb.checked;
+          }
+        }
+        if (stEl) {
+          if (caps.forcedEnabled) {
+            stEl.innerHTML = '<span style="color:#38bdf8;font-weight:600;">Activé par défaut (obligatoire)</span> · ' + esc(caps.note || '');
+          } else if (!caps.supportsToggle) {
+            stEl.innerHTML = '<span style="color:var(--text-dim);">Désactivé (non disponible sur ce modèle)</span> · ' + esc(caps.note || '');
+          } else {
+            stEl.textContent = (effectiveOn ? 'Activé' : 'Désactivé') + ' · ' + (caps.note || '');
+          }
+        }
+
+        var effVal = (efInp && efInp.value) || 'high';
+        if (['low','medium','high'].indexOf(effVal) === -1) effVal = 'high';
+        var effortEnabled = !!(caps.supportsEffort && effectiveOn);
+        var effLabels = { low: 'Faible', medium: 'Moyen', high: 'Élevé' };
+        if (efEl) {
+          if (!caps.supportsEffort || !effectiveOn) {
+            efEl.textContent = 'Mode par défaut' + (!caps.supportsEffort ? ' (non réglable sur ce modèle)' : ' (raisonnement coupé)');
+          } else {
+            efEl.textContent = 'Niveau actif : ' + effLabels[effVal] + (effVal === 'high' ? ' (par défaut)' : '');
+          }
+        }
+        if (seg) {
+          seg.style.opacity = effortEnabled ? '1' : '0.42';
+          seg.querySelectorAll('.eva-effort-btn').forEach(function(b) {
+            var k = b.getAttribute('data-effort');
+            var active = effortEnabled && k === effVal;
+            b.disabled = !effortEnabled;
+            b.classList.toggle('active', active);
+          });
+        }
       };
 
       window._refreshAICapsBadge = function(provOverride) {
@@ -558,6 +655,7 @@ function renderSettings(section) {
       };
 
       window._refreshAICapsBadge(cur);
+      if (window._refreshReasoningControls) window._refreshReasoningControls(cur);
       if (cur==='puter') refreshPuterStatusUI();
     }, 50);
 
@@ -802,7 +900,7 @@ function renderSettings(section) {
       gemini: 'gemini-2.5-flash',
       openai: 'gpt-4o-mini',
       claude: 'claude-3-5-haiku-20241022',
-      qwen: 'Qwen2.5-1.5B-Instruct-q4f16_1-MLC',
+      qwen: 'Qwen3.5-4B-q4f16_1-MLC',
       lmstudio: 'Serveur local',
       ollama: 'llama3'
     };
@@ -1809,6 +1907,8 @@ async function saveAISettings() {
   k = document.getElementById('sLMStudioURL'); if(k && k.value.trim()) S.config.lmstudioUrl = k.value.trim();
   k = document.getElementById('sOllamaURL'); if(k && k.value.trim()) S.config.ollamaUrl = k.value.trim();
   k = document.getElementById('sOllamaModel'); if(k && k.value.trim()) S.config.ollamaModel = k.value.trim();
+  k = document.getElementById('sReasoningEnabled'); if(k && !k.disabled) S.config.reasoningEnabled = !!k.checked;
+  k = document.getElementById('sReasoningEffort'); if(k && ['low','medium','high'].indexOf(k.value) !== -1) S.config.reasoningEffort = k.value;
   k = document.getElementById('sContextLen'); if(k) S.config.contextLength = parseInt(k.value, 10) || 10;
 
   /* Sauvegarde locale + profil en memoire */

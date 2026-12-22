@@ -1,6 +1,24 @@
 # STATE — E.V.A Multiplateforme
 
-- **Phase actuelle** : **Refonte modulaire du Prompt Système E.V.A V1.0 (`EVAPromptBuilder`)** (`v5.6.67` Desktop publiée sur GitHub Releases).
+- **Phase actuelle** : **Mode raisonnement & Effort (`low`/`medium`/`high`, défaut `high`) sur tous les providers, capture du raisonnement réel & refonte catalogue local WebLLM `0.2.87`** (`v5.6.68` Desktop publiée sur GitHub Releases).
+- **Correctifs v5.6.68 (2026-12-22)** :
+  - **Matrice unifiée `getReasoningCapabilities(provider, modelId)` (`providers.js`)** couvrant les **10 providers** (`gemini`, `openai`, `claude`, `pollinations`, `puter`, `eva`, `eva-uncensored`, `qwen`, `lmstudio`, `ollama`) :
+    - `GeminiProvider` : `thinkingConfig` (`thinkingBudget` `1024`/`8192`/`24576` ou `0`, `includeThoughts: true`), extraction `part.thought`, repli auto HTTP `400` sans `thinkingConfig`.
+    - `OpenAIProvider` : `o1`/`o3`/`o4` (`forcedEnabled`, `reasoning_effort`, `max_completion_tokens`, sans `temperature`), `gpt-5*` (`supportsToggle` + `reasoning_effort`), `gpt-4o`/`4.1` grisés.
+    - `ClaudeProvider` : `thinking: { type: 'enabled', budget_tokens }` (`1024`/`4096`/`10240`), extraction blocs `thinking`, repli auto HTTP `400`.
+    - `PollinationsProvider` & `PuterProvider` : `reasoning_effort` transmis si supporté + extraction `reasoning_content` / `thinking` / `<think>`.
+    - `EVA IA` & `EVA IA Uncensored` (prêts pour V1.1) : `0.8B` (`mode: 'none'`), `2B`/`4B` (`supportsToggle` + `supportsEffort`, `enable_thinking`, `reasoning_effort`, `<think>`).
+    - `LMStudioProvider` & `OllamaProvider` : correction des clés `lmstudioUrl` / `ollamaUrl` / `ollamaModel`, passage Ollama de `/api/generate` vers **`/api/chat`** (`think: true/false` ou effort pour `gpt-oss`, repli auto HTTP `400`), extraction `message.thinking` & `<think>`.
+  - **UI essentielle (`settings-panel.js`, `chat.css`)** : bloc `#aiReasoningBox` (switch `#sReasoningEnabled` activable / grisé OFF / grisé ON obligatoire `"Activé par défaut (obligatoire)"`, sélecteur `#aiEffortSeg` `Faible` / `Moyen` / `Élevé` grisé en `"Mode par défaut"` si non réglable ou coupé). Sauvegarde dans `S.config.reasoningEnabled` / `S.config.reasoningEffort` (Firestore).
+  - **Vrai raisonnement dans la bulle d'animation (`chat-handler.js`, `messages.js`, `chat.css`)** : `chat-handler.js` préserve `thinking` / `isReasoning` / `reasoningEffortUsed` (plus ajout de `'eva-uncensored'` dans `isLocal`/`_isLocalErr`) ; `setRealThinking()` et `.eva-thought-panel.has-real-thinking` affichent le raisonnement réel avec badge `RÉEL` et bloc scrollable `.eva-thought-real-block`.
+  - **Catalogue `Local Privé` mis à jour & vérifié `@mlc-ai/web-llm@0.2.87` (`settings-panel.js`, `chat-session.js`, `providers.js`)** : retrait de `Qwen2.5-1.5B` / `Qwen2.5-3B` / `Phi-3.5-mini` / `Qwen2.5-7B` remplacés par `Qwen3.5-4B` (recommandé, `~3.9 GB`), `Qwen3.5-2B` (`~2.2 GB`), `Qwen3.5-0.8B` (`~1.6 GB`, nouveau fallback OOM), `Qwen3-8B` (`~5.7 GB`), `DeepSeek-R1-Distill-Qwen-1.5B` (`~1.6 GB`), `DeepSeek-R1-Distill-Qwen-7B` (`~5.1 GB`), `Llama-3.2-3B` (`~2.3 GB`), `Qwen2.5-Coder-3B` (`~2.5 GB`).
+  - **Correctif bonus `_stripLeakedPrefix` (`providers.js`, `chat-handler.js`)** : exige `:` / `-` / crochets pour `réponse`/`response`/`system`/`assistant`/`cyan`, évitant de tronquer les vraies phrases françaises commençant par « Réponse … ».
+- **Vérifications exécutées (v5.6.68)** :
+  - `node --check` sur `5` JS Web + `5` JS PC : `0` erreur ;
+  - `verify_fixes.cjs` : **`17/17`** passés (Test 17 : matrice 10 providers, payloads Gemini/OpenAI/Claude/Ollama, fallback HTTP `400`, `extractThinking`, `chat-handler` préservation `thinking`, catalogue WebLLM `0.2.87`, UI/CSS & parité Web ↔ PC) ;
+  - `tsc --noEmit` (`eva-pc/`) : exit `0` ;
+  - `node deploy.js` (`eva-pc` v5.6.68) : compilé + `E.V.A-Setup-5.6.68.exe` publié sur GitHub Releases (`tag=v5.6.68`).
+- **Historique v5.6.67 (`b4a97f6`)** : **Refonte modulaire du Prompt Système E.V.A V1.0 (`EVAPromptBuilder`)**.
 - **Correctifs v5.6.67 (2026-12-22)** :
   - **Nouveau moteur modulaire `js/app/prompt-builder.js` (Web & PC)** : remplace le monolithe `SYS` (`17 731` car. / `~4 926` tokens seuls, jusqu'à `~7 500` tokens avec connecteurs, mémoire, ton dupliqué et `cwDevices` dupliqué) par un assemblage compact, sans contradictions ni doublons :
     - `Simple Salut (cloud)` : **`1 571` car. (`~437` tokens)** (**-91 %** vs `SYS` seul) ;

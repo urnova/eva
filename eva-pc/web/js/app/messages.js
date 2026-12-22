@@ -227,28 +227,25 @@ var _lastUserMsg = ''; /* Mémorise le dernier message user pour l'analyse conte
 
 /* ═══════════════════════════════════════════════════════════
    VRAIES PENSÉES — appelé quand le modèle expose sa chain-of-thought
-   (gemini-thinking, deepseek-r1, etc.)
+   (Gemini thinking, Claude extended thinking, OpenAI o-series,
+    Qwen 3 / 3.5, DeepSeek-R1, EVA IA Local, Ollama / LM Studio)
    ═══════════════════════════════════════════════════════════ */
-window.setRealThinking = function(rawThinking) {
-  if (!rawThinking) return;
-  /* Nettoyer et découper en étapes lisibles */
-  var lines = rawThinking.replace(/\r\n/g,'\n').split('\n').filter(function(l){ return l.trim().length > 8; });
-  /* Afficher les 60 premiers chars de chaque ligne comme étape */
-  lines.forEach(function(line, i) {
-    if (i > 20) return; /* Limiter à 20 lignes */
-    var clean = line.trim().replace(/^[-*•]\s*/, '').slice(0, 80);
-    _thinkHistory.push({ label: clean, detail: '', ts: Date.now(), isReal: true });
-  });
-  /* Mettre à jour l'indicateur avec la dernière vraie pensée */
-  if (lines.length > 0) {
-    var lb = document.getElementById('thinkLabel');
-    var dt = document.getElementById('thinkDetail');
-    var ic = document.getElementById('thinkIcon');
-    var last = lines[lines.length > 3 ? lines.length - 1 : 0].trim().slice(0, 70);
-    if (ic) ic.textContent = '🧠';
-    if (lb) lb.textContent = last;
-    if (dt) dt.textContent = '— Raisonnement réel —';
-  }
+var _realThinkingText = '';
+var _realThinkingEffort = '';
+
+window.setRealThinking = function(rawThinking, effortLabel) {
+  if (!rawThinking || !String(rawThinking).trim()) return;
+  var txt = String(rawThinking).replace(/\r\n/g, '\n').trim();
+  _realThinkingText = txt;
+  if (effortLabel) _realThinkingEffort = String(effortLabel);
+  var lines = txt.split('\n').filter(function(l){ return l.trim().length > 2; });
+  var preview = lines.length ? lines[lines.length - 1].trim().replace(/^[-*•#]\s*/, '').slice(0, 90) : txt.slice(0, 90);
+  var lb = document.getElementById('thinkLabel');
+  var dt = document.getElementById('thinkDetail');
+  var ic = document.getElementById('thinkIcon');
+  if (ic) ic.innerHTML = _SVG_THINK_BRAIN;
+  if (lb) lb.textContent = 'Raisonnement réel du modèle' + (_realThinkingEffort ? ' · ' + _realThinkingEffort : '');
+  if (dt) dt.textContent = preview;
 };
 
 function showTyping(userMsg) {
@@ -267,6 +264,8 @@ function showTyping(userMsg) {
   }, 90000);
   _generationAborted = false;
   _thinkHistory = [];
+  _realThinkingText = '';
+  _realThinkingEffort = '';
   _lastUserMsg = userMsg || '';
 
   var list = document.getElementById('messagesList');
@@ -874,7 +873,30 @@ async function handleSend(customText) {
   var _aiTimeoutMs = _isLocalProv ? 120000 : 40000;
   var _reqAbort = (typeof AbortController !== 'undefined') ? new AbortController() : null;
   if (_reqAbort) window._evaActiveAbort = _reqAbort;
-  var aiPromise = window.EVAChatHandler.sendMessage(msgContent, { tone: S.tone, skipToneAppend: true, signal: _reqAbort ? _reqAbort.signal : undefined });
+  var _effortNames = { low: 'Faible', medium: 'Moyen', high: 'Élevé' };
+  var _rCaps = (window.EVAProviders && typeof window.EVAProviders.getReasoningCapabilities === 'function')
+    ? window.EVAProviders.getReasoningCapabilities(_activeProv, _actModelForCaps) : null;
+  var _rEnabledPref = (_rCaps && _rCaps.forcedEnabled) ? true
+    : ((_rCaps && !_rCaps.supportsToggle) ? false : (S.config && S.config.reasoningEnabled !== undefined ? !!S.config.reasoningEnabled : (_rCaps ? _rCaps.defaultEnabled : false)));
+  var _rEffortPref = (S.config && S.config.reasoningEffort) || 'high';
+  if (_rEnabledPref && typeof window.setThinkingPhase === 'function') {
+    window.setThinkingPhase(
+      _SVG_THINK_BRAIN,
+      'Raisonnement en cours…',
+      (_rCaps && _rCaps.supportsEffort ? ('Effort : ' + (_effortNames[_rEffortPref] || 'Élevé')) : 'Mode réflexion actif')
+    );
+  }
+  var aiPromise = window.EVAChatHandler.sendMessage(msgContent, {
+    tone: S.tone,
+    skipToneAppend: true,
+    signal: _reqAbort ? _reqAbort.signal : undefined,
+    reasoningEnabled: S.config ? S.config.reasoningEnabled : undefined,
+    reasoningEffort: _rEffortPref,
+    onThinking: function(chunk) {
+      if (_myReqId !== window._evaReqSeq) return;
+      if (window.setRealThinking) window.setRealThinking(chunk, (_rCaps && _rCaps.supportsEffort ? (_effortNames[_rEffortPref] || '') : ''));
+    }
+  });
   var timeoutPromise = new Promise(function(_, reject) {
     var elapsed = 0;
     var iv = setInterval(function() {
@@ -922,9 +944,10 @@ async function handleSend(customText) {
   if (result.success) {
     if (_netBanner) _netBanner.style.display = 'none';
 
-    /* Vraies pensées (gemini-thinking, deepseek-r1, etc.) — injecter dans l'historique avant d'afficher la réponse */
+    /* Vraies pensées (Gemini, Claude, OpenAI o-series, Qwen 3/3.5, DeepSeek-R1, EVA IA, Ollama/LM Studio) */
     if (result.thinking && window.setRealThinking) {
-      window.setRealThinking(result.thinking);
+      var _effLblMap = { low: 'Faible', medium: 'Moyen', high: 'Élevé' };
+      window.setRealThinking(result.thinking, result.reasoningEffortUsed ? _effLblMap[result.reasoningEffortUsed] : '');
     }
 
     var cleanContent = parseEvaActions(result.content, { collectConnectorActions: true });
@@ -1251,21 +1274,26 @@ function streamEvaMsg(content) {
   var msgContent = document.createElement('div');
   msgContent.className = 'msg-content';
 
-  /* ── Historique de réflexion minimaliste sur fond direct ── */
-  if (_thinkHistory && _thinkHistory.length > 0) {
+  /* ── Historique de réflexion minimaliste + vrai raisonnement du modèle ── */
+  if ((_thinkHistory && _thinkHistory.length > 0) || _realThinkingText) {
     var thCaptured = [];
-    _thinkHistory.forEach(function(st) {
+    (_thinkHistory || []).forEach(function(st) {
       var prev = thCaptured[thCaptured.length - 1];
       if (!prev || prev.label !== st.label || prev.detail !== st.detail) thCaptured.push(st);
     });
+    var hasRealThink = !!(_realThinkingText && _realThinkingText.trim());
     var thoughtPanel = document.createElement('div');
-    thoughtPanel.className = 'eva-thought-panel';
+    thoughtPanel.className = 'eva-thought-panel' + (hasRealThink ? ' has-real-thinking' : '');
     var thoughtHeader = document.createElement('button');
     thoughtHeader.type = 'button';
     thoughtHeader.className = 'eva-thought-trigger';
+    var headerText = hasRealThink
+      ? ('Raisonnement du modèle' + (_realThinkingEffort ? ' · ' + _realThinkingEffort : '') + (thCaptured.length ? ' (' + thCaptured.length + ' étape' + (thCaptured.length > 1 ? 's' : '') + ')' : ''))
+      : ('Réflexion · ' + thCaptured.length + ' étape' + (thCaptured.length > 1 ? 's' : ''));
     thoughtHeader.innerHTML =
-      '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="rgba(56,189,248,0.85)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v4l2.5 1.5"/></svg>' +
-      '<span class="eva-thought-label">Réflexion · ' + thCaptured.length + ' étape' + (thCaptured.length > 1 ? 's' : '') + '</span>' +
+      '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="' + (hasRealThink ? 'rgba(167,139,250,0.95)' : 'rgba(56,189,248,0.85)') + '" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v4l2.5 1.5"/></svg>' +
+      '<span class="eva-thought-label">' + esc(headerText) + '</span>' +
+      (hasRealThink ? '<span class="eva-thought-real-badge">RÉEL</span>' : '') +
       '<svg class="eva-thought-chev" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="6 9 12 15 18 9"/></svg>';
 
     var oldBody = document.getElementById('lastThoughtBody');
@@ -1280,6 +1308,12 @@ function streamEvaMsg(content) {
       item.innerHTML = '<span class="eva-thought-step-dot"></span><div><span>' + esc(step.label || '') + '</span>' + (step.detail ? '<span class="eva-thought-step-detail"> · ' + esc(step.detail) + '</span>' : '') + '</div>';
       thoughtBody.appendChild(item);
     });
+    if (hasRealThink) {
+      var realBox = document.createElement('div');
+      realBox.className = 'eva-thought-real-block';
+      realBox.textContent = _realThinkingText;
+      thoughtBody.appendChild(realBox);
+    }
     thoughtHeader.addEventListener('click', function() {
       thoughtPanel.classList.toggle('open');
     });
@@ -1287,8 +1321,10 @@ function streamEvaMsg(content) {
     thoughtPanel.appendChild(thoughtBody);
     msgContent.appendChild(thoughtPanel);
     _thinkHistory = [];
+    _realThinkingText = '';
+    _realThinkingEffort = '';
   }
-  window.clearThinkingHistory = function() { _thinkHistory = []; };
+  window.clearThinkingHistory = function() { _thinkHistory = []; _realThinkingText = ''; _realThinkingEffort = ''; };
 
   // Badge discret uniquement si outil explicite déclenché (Deep Search, CloudWorks, Gmail, Agenda, MCP)
   var agentMeta = window._lastAgentMeta;

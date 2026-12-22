@@ -6,6 +6,259 @@
 
 (function() {
 
+// ═══ REASONING CAPABILITY MATRIX & SHARED EXTRACTION HELPERS ═══
+const REASONING_EFFORTS = ['low', 'medium', 'high'];
+
+function _normalizeEffort(v) {
+  const s = String(v || '').toLowerCase().trim();
+  return REASONING_EFFORTS.includes(s) ? s : 'high';
+}
+
+function getReasoningCapabilities(provider, modelId) {
+  const p = String(provider || 'pollinations').toLowerCase();
+  const m = String(modelId || '').toLowerCase();
+
+  // EVA IA & EVA IA Uncensored (Astral official local models — ready for V1.1)
+  if (p === 'eva' || p === 'eva-uncensored') {
+    if (m.includes('rapide') || m.includes('0.8b')) {
+      return {
+        supportsToggle: false, forcedEnabled: false, defaultEnabled: false,
+        supportsEffort: false, defaultEffort: 'high', mode: 'none',
+        note: 'Modèle 0.8B léger : pas de mode raisonnement étendu.'
+      };
+    }
+    return {
+      supportsToggle: true, forcedEnabled: false, defaultEnabled: true,
+      supportsEffort: true, defaultEffort: 'high', mode: 'both',
+      note: 'Raisonnement local Astral (<think>) configurable (faible / moyen / élevé).'
+    };
+  }
+
+  // Google Gemini
+  if (p === 'gemini') {
+    if (/gemini-2\.5-pro|gemini-3.*pro/.test(m)) {
+      return {
+        supportsToggle: false, forcedEnabled: true, defaultEnabled: true,
+        supportsEffort: true, defaultEffort: 'high', mode: 'forced',
+        note: 'Gemini Pro raisonne toujours (activé par défaut). Effort ajustable.'
+      };
+    }
+    if (/gemini-2\.5|gemini-3|thinking/.test(m) || !m) {
+      return {
+        supportsToggle: true, forcedEnabled: false, defaultEnabled: true,
+        supportsEffort: true, defaultEffort: 'high', mode: 'both',
+        note: 'Google thinkingConfig (budget dynamique : faible / moyen / élevé ou désactivé).'
+      };
+    }
+    return {
+      supportsToggle: false, forcedEnabled: false, defaultEnabled: false,
+      supportsEffort: false, defaultEffort: 'high', mode: 'none',
+      note: 'Ce modèle Gemini ne supporte pas le mode raisonnement.'
+    };
+  }
+
+  // OpenAI API
+  if (p === 'openai') {
+    if (/^(o1|o3|o4)/.test(m)) {
+      return {
+        supportsToggle: false, forcedEnabled: true, defaultEnabled: true,
+        supportsEffort: true, defaultEffort: 'high', mode: 'forced',
+        note: 'Modèle série o : raisonnement obligatoire, effort ajustable.'
+      };
+    }
+    if (/^gpt-5/.test(m)) {
+      return {
+        supportsToggle: true, forcedEnabled: false, defaultEnabled: true,
+        supportsEffort: true, defaultEffort: 'high', mode: 'both',
+        note: 'OpenAI reasoning_effort (faible / moyen / élevé).'
+      };
+    }
+    return {
+      supportsToggle: false, forcedEnabled: false, defaultEnabled: false,
+      supportsEffort: false, defaultEffort: 'high', mode: 'none',
+      note: 'Modèle standard sans raisonnement configurable.'
+    };
+  }
+
+  // Anthropic Claude
+  if (p === 'claude') {
+    if (/claude-(?:sonnet|opus|haiku)-[45]|claude-3-7/.test(m) || !m) {
+      return {
+        supportsToggle: true, forcedEnabled: false, defaultEnabled: true,
+        supportsEffort: true, defaultEffort: 'high', mode: 'both',
+        note: 'Extended Thinking Anthropic (budget de réflexion : faible / moyen / élevé).'
+      };
+    }
+    return {
+      supportsToggle: false, forcedEnabled: false, defaultEnabled: false,
+      supportsEffort: false, defaultEffort: 'high', mode: 'none',
+      note: 'Ce modèle Claude ne supporte pas le mode raisonnement étendu.'
+    };
+  }
+
+  // Pollinations
+  if (p === 'pollinations') {
+    if (/deepseek-r1|deepseek-reasoning|gemini-thinking|-r1\b|thinking/.test(m)) {
+      return {
+        supportsToggle: false, forcedEnabled: true, defaultEnabled: true,
+        supportsEffort: true, defaultEffort: 'high', mode: 'forced',
+        note: 'Modèle de raisonnement : toujours actif (effort transmis si clé API active).'
+      };
+    }
+    if (/deepseek-v4|grok|openai-fast|^openai$|^gpt-5/.test(m) || !m) {
+      return {
+        supportsToggle: true, forcedEnabled: false, defaultEnabled: true,
+        supportsEffort: true, defaultEffort: 'high', mode: 'both',
+        note: 'Effort de raisonnement transmis au endpoint Pollinations si supporté.'
+      };
+    }
+    return {
+      supportsToggle: false, forcedEnabled: false, defaultEnabled: false,
+      supportsEffort: false, defaultEffort: 'high', mode: 'none',
+      note: 'Ce modèle Pollinations n\'expose pas de mode raisonnement.'
+    };
+  }
+
+  // Puter Cloud
+  if (p === 'puter') {
+    if (/^(o1|o3|o4)|r1|thinking|deepseek-reasoner/.test(m)) {
+      return {
+        supportsToggle: false, forcedEnabled: true, defaultEnabled: true,
+        supportsEffort: true, defaultEffort: 'high', mode: 'forced',
+        note: 'Raisonnement obligatoire sur ce modèle Puter.'
+      };
+    }
+    if (/gpt-5|sonnet-4|opus-4|claude-.*5/.test(m)) {
+      return {
+        supportsToggle: true, forcedEnabled: false, defaultEnabled: true,
+        supportsEffort: true, defaultEffort: 'high', mode: 'both',
+        note: 'Paramètre reasoning_effort transmis à Puter.'
+      };
+    }
+    return {
+      supportsToggle: false, forcedEnabled: false, defaultEnabled: false,
+      supportsEffort: false, defaultEffort: 'high', mode: 'none',
+      note: 'GPT-4o / GPT-4o Mini sur Puter n\'exposent pas de raisonnement configurable.'
+    };
+  }
+
+  // Local Privé (WebLLM 0.2.87)
+  if (p === 'qwen') {
+    if (/deepseek-r1/.test(m)) {
+      return {
+        supportsToggle: false, forcedEnabled: true, defaultEnabled: true,
+        supportsEffort: false, defaultEffort: 'high', mode: 'forced',
+        note: 'DeepSeek-R1 raisonne toujours (<think>) ; niveau d\'effort fixe.'
+      };
+    }
+    if (/qwen3\.5-0\.8b|qwen3-0\.6b/.test(m)) {
+      return {
+        supportsToggle: true, forcedEnabled: false, defaultEnabled: false,
+        supportsEffort: false, defaultEffort: 'high', mode: 'toggle',
+        note: 'Activable (/think ou /no_think). Effort fixe sur ce modèle compact.'
+      };
+    }
+    if (/qwen3/.test(m) || !m) {
+      return {
+        supportsToggle: true, forcedEnabled: false, defaultEnabled: true,
+        supportsEffort: true, defaultEffort: 'high', mode: 'both',
+        note: 'Qwen 3 / 3.5 : raisonnement <think> activable et profondeur guidée.'
+      };
+    }
+    return {
+      supportsToggle: false, forcedEnabled: false, defaultEnabled: false,
+      supportsEffort: false, defaultEffort: 'high', mode: 'none',
+      note: 'Modèle local Instruct classique sans mode raisonnement.'
+    };
+  }
+
+  // LM Studio (local OpenAI-compatible server)
+  if (p === 'lmstudio') {
+    return {
+      supportsToggle: true, forcedEnabled: false, defaultEnabled: true,
+      supportsEffort: true, defaultEffort: 'high', mode: 'both',
+      note: 'Capture <think> et reasoning_content ; l\'effort dépend du modèle chargé.'
+    };
+  }
+
+  // Ollama (/api/chat avec think)
+  if (p === 'ollama') {
+    if (/gpt-oss/.test(m)) {
+      return {
+        supportsToggle: false, forcedEnabled: true, defaultEnabled: true,
+        supportsEffort: true, defaultEffort: 'high', mode: 'forced',
+        note: 'gpt-oss sur Ollama : raisonnement obligatoire, effort low / medium / high.'
+      };
+    }
+    if (/r1|qwq|deepseek-r1/.test(m)) {
+      return {
+        supportsToggle: false, forcedEnabled: true, defaultEnabled: true,
+        supportsEffort: false, defaultEffort: 'high', mode: 'forced',
+        note: 'Modèle Ollama de raisonnement : toujours actif (effort fixe).'
+      };
+    }
+    return {
+      supportsToggle: true, forcedEnabled: false, defaultEnabled: true,
+      supportsEffort: false, defaultEffort: 'high', mode: 'toggle',
+      note: 'Envoie think: true/false via /api/chat (ignoré sans erreur si non supporté).'
+    };
+  }
+
+  return {
+    supportsToggle: false, forcedEnabled: false, defaultEnabled: false,
+    supportsEffort: false, defaultEffort: 'high', mode: 'none',
+    note: 'Mode par défaut du fournisseur.'
+  };
+}
+
+function _resolveReasoningPrefs(provider, modelId, config, reqOpts) {
+  const caps = getReasoningCapabilities(provider, modelId);
+  const cfg = config || {};
+  const ro = reqOpts || {};
+  const rawEnabled = ro.reasoningEnabled !== undefined
+    ? ro.reasoningEnabled
+    : (cfg.reasoningEnabled !== undefined ? cfg.reasoningEnabled : caps.defaultEnabled);
+  const enabled = caps.forcedEnabled ? true : (caps.supportsToggle ? !!rawEnabled : false);
+  const rawEffort = ro.reasoningEffort !== undefined ? ro.reasoningEffort : cfg.reasoningEffort;
+  const effort = _normalizeEffort(rawEffort || caps.defaultEffort || 'high');
+  return { caps, enabled, effort };
+}
+
+function _extractThinking(rawText, apiThinking) {
+  let content = typeof rawText === 'string' ? rawText : String(rawText || '');
+  const parts = [];
+  if (apiThinking && String(apiThinking).trim()) {
+    parts.push(String(apiThinking).trim());
+  }
+  const blockRe = /<think>([\s\S]*?)<\/think>/gi;
+  let match;
+  while ((match = blockRe.exec(content)) !== null) {
+    if (match[1] && match[1].trim()) parts.push(match[1].trim());
+  }
+  if (/<think>/i.test(content)) {
+    content = content.replace(/<think>[\s\S]*?<\/think>/gi, '');
+    const unclosed = content.match(/<think>([\s\S]*)$/i);
+    if (unclosed) {
+      if (unclosed[1] && unclosed[1].trim()) parts.push(unclosed[1].trim());
+      content = content.replace(/<think>[\s\S]*$/i, '');
+    }
+  }
+  const thinking = parts.length ? parts.join('\n\n') : null;
+  return { content: content.trim(), thinking, isReasoning: !!thinking };
+}
+
+function _geminiBudgetForEffort(effort) {
+  if (effort === 'low') return 1024;
+  if (effort === 'medium') return 8192;
+  return 24576;
+}
+
+function _claudeBudgetForEffort(effort) {
+  if (effort === 'low') return 1024;
+  if (effort === 'medium') return 4096;
+  return 10240;
+}
+
 // ═══ SANITIZE LLM OUTPUT (préfixes parasites style "cyan actif") ═══
 function _stripLeakedPrefix(text) {
   if (!text || typeof text !== 'string') return text;
@@ -13,7 +266,11 @@ function _stripLeakedPrefix(text) {
   for (let i = 0; i < 3; i++) {
     const before = out;
     out = out.replace(
-      /^[\s>*_`]*[\[\(]?\s*(cyan\s*actif|système\s*:\s*cyan\s*actif|outil\s*[:\-]?\s*cyan\s*actif|tool\s*[:\-]?\s*cyan\s*actif|cyan|tool_call|tool\s*call|system|assistant|réponse|response)\s*[\]\)]?\s*[:\-–.]?[\s*_`]*/i,
+      /^[\s>*_`]*[\[\(]?\s*(cyan\s*actif|système\s*:\s*cyan\s*actif|outil\s*[:\-]?\s*cyan\s*actif|tool\s*[:\-]?\s*cyan\s*actif|tool_call|tool\s*call)\s*[\]\)]?\s*[:\-–.]?[\s*_`]*/i,
+      ''
+    );
+    out = out.replace(
+      /^[\s>*_`]*(?:[\[\(]\s*(?:cyan|system|assistant|réponse|response)\s*[\]\)]\s*[:\-–.]?|(?:cyan|system|assistant|réponse|response)\s*[:\-–])[\s*_`]*/i,
       ''
     );
     out = out.replace(/^\s*\n+/, '');
@@ -115,9 +372,10 @@ async function _getOrCreateWebLLMEngine(modelId, label, opts = {}) {
       let resolvedId = modelId;
       if (modelList.length && !modelList.some(m => m.model_id === modelId)) {
         const key = String(modelId || '').toLowerCase();
-        const hit = modelList.find(m => key.includes('1b') && /1b/i.test(m.model_id) && /q4f/i.test(m.model_id))
+        const hit = modelList.find(m => key.includes('0.8b') && /qwen3\.5-0\.8b/i.test(m.model_id) && /q4f16/i.test(m.model_id))
+          || modelList.find(m => key.includes('1b') && /1b/i.test(m.model_id) && /q4f/i.test(m.model_id))
           || modelList.find(m => key.includes('coder') && /coder/i.test(m.model_id) && /q4f/i.test(m.model_id))
-          || modelList.find(m => /llama-3\.2-3b|qwen2\.5-3b|phi-3\.5/i.test(m.model_id) && /q4f/i.test(m.model_id))
+          || modelList.find(m => /qwen3\.5-4b|qwen3\.5-2b|llama-3\.2-3b|qwen2\.5-3b/i.test(m.model_id) && /q4f16/i.test(m.model_id))
           || modelList[0];
         if (hit && hit.model_id) resolvedId = hit.model_id;
       }
@@ -139,13 +397,13 @@ async function _getOrCreateWebLLMEngine(modelId, label, opts = {}) {
         });
       } catch (firstErr) {
         const msg1 = String(firstErr && firstErr.message || firstErr || '');
-        const fallback1B = 'Llama-3.2-1B-Instruct-q4f16_1-MLC';
-        if (resolvedId !== fallback1B && /vram|memory|oom|device lost|binding|allocation|quota|cache|network/i.test(msg1)) {
-          console.warn('[EVA WebLLM] Échec chargement ' + resolvedId + ' (' + msg1 + '), bascule automatique sur ' + fallback1B);
-          engine = await CreateMLCEngine(fallback1B, {
+        const fallbackSmall = 'Qwen3.5-0.8B-q4f16_1-MLC';
+        if (resolvedId !== fallbackSmall && /vram|memory|oom|device lost|binding|allocation|quota|cache|network/i.test(msg1)) {
+          console.warn('[EVA WebLLM] Échec chargement ' + resolvedId + ' (' + msg1 + '), bascule automatique sur ' + fallbackSmall);
+          engine = await CreateMLCEngine(fallbackSmall, {
             appConfig: Object.assign({}, prebuilt, { cacheBackend: 'indexeddb', useIndexedDBCache: true }),
             initProgressCallback: (progress) => {
-              if (window.updateQwenDownloadProgress) window.updateQwenDownloadProgress(progress, 'EVA Rapide (1B · WebGPU)');
+              if (window.updateQwenDownloadProgress) window.updateQwenDownloadProgress(progress, 'Qwen 3.5 0.8B (Ultra-rapide · WebGPU)');
             }
           });
         } else {
@@ -250,7 +508,7 @@ class QwenProvider {
       }
       throw new Error('Modèle local PC (Qwen/EVA 3B) non téléchargé. Lancez le téléchargement dans Paramètres → IA.');
     }
-    const selectedModel = this.config.qwenModel || 'Llama-3.2-3B-Instruct-q4f16_1-MLC';
+    const selectedModel = this.config.qwenModel || 'Qwen3.5-4B-q4f16_1-MLC';
     this.engine = await _getOrCreateWebLLMEngine(selectedModel, selectedModel, { silent });
     this.ready = true;
   }
@@ -259,11 +517,13 @@ class QwenProvider {
     return this._ensureReady(false);
   }
 
-  async sendMessage(messages, systemPrompt) {
+  async sendMessage(messages, systemPrompt, reqOpts) {
     if (systemPrompt === undefined) {
       systemPrompt = window.EVA_SYSTEM_PROMPT ||
         'Tu es Eva, une assistante IA bienveillante créée par Astral Technologie. Réponds en français de manière naturelle et bienveillante.';
     }
+    const selectedModel = this.config.qwenModel || 'Qwen3.5-4B-q4f16_1-MLC';
+    const rPrefs = _resolveReasoningPrefs('qwen', selectedModel, this.config, reqOpts);
     try {
       await this._ensureReady(false);
       if (this._useNativePC && window.eva?.system?.llmChat) {
@@ -273,19 +533,47 @@ class QwenProvider {
           maxTokens: 2048,
           temperature: 0.7,
           stopTriggers: [],
-          timeoutMs: 90000
+          timeoutMs: 90000,
+          reasoning: { enabled: rPrefs.enabled, effort: rPrefs.effort }
         });
-        const txt = r?.choices?.[0]?.message?.content || '';
-        return { success: true, content: _stripLeakedPrefix(txt) };
+        const msgObj = r?.choices?.[0]?.message || {};
+        const ext = _extractThinking(msgObj.content || '', msgObj.reasoning_content || msgObj.thinking || '');
+        if (ext.thinking && reqOpts && typeof reqOpts.onThinking === 'function') reqOpts.onThinking(ext.thinking);
+        return {
+          success: true,
+          content: _stripLeakedPrefix(ext.content),
+          thinking: ext.thinking,
+          isReasoning: ext.isReasoning,
+          reasoningEffortUsed: rPrefs.caps.supportsEffort && rPrefs.enabled ? rPrefs.effort : null
+        };
       }
 
-      const formattedMessages = [{ role: 'system', content: systemPrompt }, ...messages];
-      const response = await this.engine.chat.completions.create({
+      // Soft toggle /think vs /no_think pour Qwen 3 / 3.5 sur WebLLM
+      let sysToUse = systemPrompt;
+      if (/qwen3/i.test(selectedModel) && rPrefs.caps.supportsToggle) {
+        sysToUse = (rPrefs.enabled ? '/think\n' : '/no_think\n') + systemPrompt;
+      }
+      const formattedMessages = [{ role: 'system', content: sysToUse }, ...messages];
+      const payload = {
         messages: formattedMessages,
-        temperature: 0.7,
-        max_tokens: 2048
-      });
-      return { success: true, content: _stripLeakedPrefix(response.choices[0].message.content) };
+        temperature: rPrefs.enabled ? 0.6 : 0.7,
+        max_tokens: rPrefs.enabled ? (rPrefs.effort === 'low' ? 1536 : rPrefs.effort === 'medium' ? 2560 : 3584) : 2048
+      };
+      if (/qwen3/i.test(selectedModel)) {
+        payload.extra_body = { enable_thinking: rPrefs.enabled };
+      }
+      const response = await this.engine.chat.completions.create(payload);
+      const msgObj = response?.choices?.[0]?.message || {};
+      const ext = _extractThinking(msgObj.content || '', msgObj.reasoning_content || msgObj.thinking || '');
+      if (ext.thinking && reqOpts && typeof reqOpts.onThinking === 'function') reqOpts.onThinking(ext.thinking);
+      return {
+        success: true,
+        content: _stripLeakedPrefix(ext.content),
+        thinking: ext.thinking,
+        isReasoning: ext.isReasoning,
+        modelUsed: selectedModel,
+        reasoningEffortUsed: rPrefs.caps.supportsEffort && rPrefs.enabled ? rPrefs.effort : null
+      };
     } catch (error) {
       return { success: false, error: error.message };
     }
@@ -329,7 +617,7 @@ class QwenProvider {
       return { success: true };
     }
 
-    async sendMessage(messages, systemPrompt) {
+    async sendMessage(messages, systemPrompt, reqOpts) {
       if (systemPrompt === undefined) systemPrompt = window.EVA_SYSTEM_PROMPT || 'Tu es Eva, une assistante IA bienveillante.';
 
       if (!this.ready) {
@@ -345,27 +633,45 @@ class QwenProvider {
       try {
         const model = this.config.puterModel || 'gpt-4o-mini';
         const maxTokens = Number(this.config.maxTokens) || 2048;
+        const rPrefs = _resolveReasoningPrefs('puter', model, this.config, reqOpts);
 
         const formattedMessages = [
           { role: 'system', content: systemPrompt },
           ...messages
         ];
 
-        const response = await puter.ai.chat(formattedMessages, { model, max_tokens: maxTokens });
+        const opts = { model, max_tokens: maxTokens };
+        if (rPrefs.enabled && rPrefs.caps.supportsEffort) {
+          opts.reasoning_effort = rPrefs.effort;
+        }
+        const response = await puter.ai.chat(formattedMessages, opts);
 
         // Gestion des différents formats de réponse Puter
-        let content = '';
+        let rawContent = '';
+        let apiThinking = '';
         if (typeof response === 'string') {
-          content = response;
-        } else if (response && response.message && response.message.content) {
-          content = response.message.content;
-        } else if (response && response.choices && response.choices[0]) {
-          content = response.choices[0].message.content;
+          rawContent = response;
+        } else if (response && response.message) {
+          rawContent = response.message.content || '';
+          apiThinking = response.message.reasoning_content || response.message.reasoning || response.message.thinking || '';
+        } else if (response && response.choices && response.choices[0] && response.choices[0].message) {
+          const m = response.choices[0].message;
+          rawContent = m.content || '';
+          apiThinking = m.reasoning_content || m.reasoning || m.thinking || '';
         } else {
-          content = String(response);
+          rawContent = String(response);
         }
+        const ext = _extractThinking(rawContent, apiThinking);
+        if (ext.thinking && reqOpts && typeof reqOpts.onThinking === 'function') reqOpts.onThinking(ext.thinking);
 
-        return { success: true, content };
+        return {
+          success: true,
+          content: ext.content,
+          thinking: ext.thinking,
+          isReasoning: ext.isReasoning,
+          modelUsed: model,
+          reasoningEffortUsed: rPrefs.caps.supportsEffort && rPrefs.enabled ? rPrefs.effort : null
+        };
       } catch (error) {
         const msg = (error && (error.message || (error.error && error.error.message) || (typeof error === 'string' ? error : JSON.stringify(error)))) || '';
         const msgLow = msg.toLowerCase();
@@ -435,11 +741,25 @@ class OpenAIProvider {
 
     try {
       const model = this.config.openaiModel || 'gpt-4o-mini';
+      const rPrefs = _resolveReasoningPrefs('openai', model, this.config, reqOpts);
+      const isOSeries = /^(o1|o3|o4)/i.test(model);
 
       const formattedMessages = [
         { role: 'system', content: systemPrompt },
         ...messages
       ];
+
+      const body = { model, messages: formattedMessages };
+      if (isOSeries) {
+        body.max_completion_tokens = 12000;
+        body.reasoning_effort = rPrefs.effort;
+      } else {
+        body.max_tokens = 8000;
+        body.temperature = 0.7;
+        if (rPrefs.enabled && rPrefs.caps.supportsEffort) {
+          body.reasoning_effort = rPrefs.effort;
+        }
+      }
 
       const response = await fetch('https://api.openai.com/v1/chat/completions', {
         method: 'POST',
@@ -448,12 +768,7 @@ class OpenAIProvider {
           'Authorization': `Bearer ${this.apiKey}`
         },
         signal,
-        body: JSON.stringify({
-          model,
-          messages: formattedMessages,
-          temperature: 0.7,
-          max_tokens: 8000
-        })
+        body: JSON.stringify(body)
       });
 
       const data = await response.json();
@@ -462,9 +777,17 @@ class OpenAIProvider {
         throw new Error(data.error.message);
       }
 
+      const msgObj = data.choices[0].message || {};
+      const ext = _extractThinking(msgObj.content || '', msgObj.reasoning_content || msgObj.reasoning || '');
+      if (ext.thinking && reqOpts && typeof reqOpts.onThinking === 'function') reqOpts.onThinking(ext.thinking);
+
       return {
         success: true,
-        content: data.choices[0].message.content
+        content: ext.content,
+        thinking: ext.thinking,
+        isReasoning: ext.isReasoning,
+        modelUsed: model,
+        reasoningEffortUsed: rPrefs.caps.supportsEffort && rPrefs.enabled ? rPrefs.effort : null
       };
     } catch (error) {
       if (error && error.name === 'AbortError') return { success: false, aborted: true, error: 'Génération annulée' };
@@ -500,39 +823,61 @@ class ClaudeProvider {
     let lastErr = 'Erreur Claude';
     for (const model of pool) {
       if (signal && signal.aborted) return { success: false, aborted: true, error: 'Génération annulée' };
-      try {
-        const response = await fetch('https://api.anthropic.com/v1/messages', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'x-api-key': this.apiKey,
-            'anthropic-version': '2023-06-01',
-            'anthropic-dangerous-direct-browser-access': 'true'
-          },
-          signal,
-          body: JSON.stringify({
+      const rPrefs = _resolveReasoningPrefs('claude', model, this.config, reqOpts);
+      const tryThinking = rPrefs.enabled && rPrefs.caps.supportsToggle;
+      for (const useThinking of (tryThinking ? [true, false] : [false])) {
+        try {
+          const budget = _claudeBudgetForEffort(rPrefs.effort);
+          const payload = {
             model,
             system: systemPrompt,
             messages,
-            max_tokens: 8000
-          })
-        });
+            max_tokens: useThinking ? Math.max(8000, budget + 2048) : 8000
+          };
+          if (useThinking) {
+            payload.thinking = { type: 'enabled', budget_tokens: budget };
+          }
+          const response = await fetch('https://api.anthropic.com/v1/messages', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'x-api-key': this.apiKey,
+              'anthropic-version': '2023-06-01',
+              'anthropic-dangerous-direct-browser-access': 'true'
+            },
+            signal,
+            body: JSON.stringify(payload)
+          });
 
-        const data = await response.json();
-        if (data.error) {
-          lastErr = data.error.message || ('Claude HTTP ' + response.status);
-          if (response.status === 404 || /not_found|model/i.test(lastErr)) continue;
-          throw new Error(lastErr);
+          const data = await response.json();
+          if (data.error) {
+            lastErr = data.error.message || ('Claude HTTP ' + response.status);
+            if (useThinking && response.status === 400 && /thinking|budget_tokens/i.test(lastErr)) {
+              console.warn('[ClaudeProvider] Thinking non supporté pour ' + model + ', repli sans thinking.');
+              continue;
+            }
+            if (response.status === 404 || /not_found|model/i.test(lastErr)) break;
+            throw new Error(lastErr);
+          }
+
+          const blocks = Array.isArray(data.content) ? data.content : [];
+          const thinkingParts = blocks.filter(b => b && b.type === 'thinking' && b.thinking).map(b => b.thinking);
+          const textParts = blocks.filter(b => b && b.type === 'text' && b.text).map(b => b.text);
+          const ext = _extractThinking(textParts.join(''), thinkingParts.join('\n\n'));
+          if (ext.thinking && reqOpts && typeof reqOpts.onThinking === 'function') reqOpts.onThinking(ext.thinking);
+
+          return {
+            success: true,
+            content: ext.content,
+            thinking: ext.thinking,
+            isReasoning: ext.isReasoning,
+            modelUsed: model,
+            reasoningEffortUsed: useThinking ? rPrefs.effort : null
+          };
+        } catch (error) {
+          if (error && error.name === 'AbortError') return { success: false, aborted: true, error: 'Génération annulée' };
+          return { success: false, error: error.message };
         }
-
-        return {
-          success: true,
-          content: data.content[0].text,
-          modelUsed: model
-        };
-      } catch (error) {
-        if (error && error.name === 'AbortError') return { success: false, aborted: true, error: 'Génération annulée' };
-        return { success: false, error: error.message };
       }
     }
     return { success: false, error: lastErr };
@@ -542,12 +887,13 @@ class ClaudeProvider {
 // ═══ LM STUDIO (Local Server) ═══
 class LMStudioProvider {
   constructor(config) {
-    this.config = config;
-    this.endpoint = config.lmstudioEndpoint || 'http://localhost:1234';
+    this.config = config || {};
+    this.endpoint = String(this.config.lmstudioUrl || this.config.lmstudioEndpoint || 'http://localhost:1234').replace(/\/+$/, '');
     this.ready = false;
   }
 
   async initialize() {
+    this.endpoint = String(this.config.lmstudioUrl || this.config.lmstudioEndpoint || 'http://localhost:1234').replace(/\/+$/, '');
     try {
       const response = await fetch(`${this.endpoint}/v1/models`);
       if (response.ok) {
@@ -560,51 +906,77 @@ class LMStudioProvider {
     }
   }
 
-  async sendMessage(messages, systemPrompt) {
+  async sendMessage(messages, systemPrompt, reqOpts) {
     if (systemPrompt === undefined) systemPrompt = window.EVA_SYSTEM_PROMPT || 'Tu es Eva, une assistante IA bienveillante.';
     if (!this.ready) {
       const init = await this.initialize();
       if (!init.success) return init;
     }
+    const signal = reqOpts && reqOpts.signal;
+    const model = this.config.customModel || '';
+    const rPrefs = _resolveReasoningPrefs('lmstudio', model, this.config, reqOpts);
 
     try {
       const formattedMessages = [
         { role: 'system', content: systemPrompt },
         ...messages
       ];
+      const baseBody = {
+        messages: formattedMessages,
+        temperature: 0.7,
+        max_tokens: 8000
+      };
+      if (model) baseBody.model = model;
 
-      const response = await fetch(`${this.endpoint}/v1/chat/completions`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          messages: formattedMessages,
-          temperature: 0.7,
-          max_tokens: 8000
-        })
-      });
+      const tryBodies = rPrefs.enabled
+        ? [Object.assign({}, baseBody, { reasoning_effort: rPrefs.effort }), baseBody]
+        : [baseBody];
 
-      const data = await response.json();
+      let data = null;
+      for (let i = 0; i < tryBodies.length; i++) {
+        const response = await fetch(`${this.endpoint}/v1/chat/completions`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          signal,
+          body: JSON.stringify(tryBodies[i])
+        });
+        data = await response.json().catch(() => ({}));
+        if (response.ok && data?.choices?.[0]?.message) break;
+        if (i === 0 && response.status === 400 && tryBodies.length > 1) continue;
+        if (!response.ok) throw new Error(data?.error?.message || ('LM Studio HTTP ' + response.status));
+      }
+
+      const msgObj = data?.choices?.[0]?.message || {};
+      const ext = _extractThinking(msgObj.content || '', msgObj.reasoning_content || msgObj.reasoning || msgObj.thinking || '');
+      if (ext.thinking && reqOpts && typeof reqOpts.onThinking === 'function') reqOpts.onThinking(ext.thinking);
 
       return {
         success: true,
-        content: data.choices[0].message.content
+        content: ext.content,
+        thinking: ext.thinking,
+        isReasoning: ext.isReasoning,
+        modelUsed: model || 'lmstudio-local',
+        reasoningEffortUsed: rPrefs.enabled && rPrefs.caps.supportsEffort ? rPrefs.effort : null
       };
     } catch (error) {
+      if (error && error.name === 'AbortError') return { success: false, aborted: true, error: 'Génération annulée' };
       return { success: false, error: error.message };
     }
   }
 }
 
-// ═══ OLLAMA (Local Server) ═══
+// ═══ OLLAMA (Local Server — /api/chat avec think & reasoning) ═══
 class OllamaProvider {
   constructor(config) {
-    this.config = config;
-    this.endpoint = config.ollamaEndpoint || 'http://localhost:11434';
-    this.model = config.customModel || 'llama2';
+    this.config = config || {};
+    this.endpoint = String(this.config.ollamaUrl || this.config.ollamaEndpoint || 'http://localhost:11434').replace(/\/+$/, '');
+    this.model = this.config.ollamaModel || this.config.customModel || 'qwen3:4b';
     this.ready = false;
   }
 
   async initialize() {
+    this.endpoint = String(this.config.ollamaUrl || this.config.ollamaEndpoint || 'http://localhost:11434').replace(/\/+$/, '');
+    this.model = this.config.ollamaModel || this.config.customModel || 'qwen3:4b';
     try {
       const response = await fetch(`${this.endpoint}/api/tags`);
       if (response.ok) {
@@ -617,37 +989,53 @@ class OllamaProvider {
     }
   }
 
-  async sendMessage(messages, systemPrompt) {
+  async sendMessage(messages, systemPrompt, reqOpts) {
     if (systemPrompt === undefined) systemPrompt = window.EVA_SYSTEM_PROMPT || 'Tu es Eva, une assistante IA bienveillante.';
+    this.model = this.config.ollamaModel || this.config.customModel || this.model || 'qwen3:4b';
     if (!this.ready) {
       const init = await this.initialize();
       if (!init.success) return init;
     }
+    const signal = reqOpts && reqOpts.signal;
+    const rPrefs = _resolveReasoningPrefs('ollama', this.model, this.config, reqOpts);
 
     try {
-      let prompt = systemPrompt + '\n\n';
-      messages.forEach(msg => {
-        prompt += `${msg.role === 'user' ? 'User' : 'Assistant'}: ${msg.content}\n`;
-      });
-      prompt += 'Assistant:';
+      const chatMsgs = [{ role: 'system', content: systemPrompt }, ...messages];
+      const baseBody = { model: this.model, messages: chatMsgs, stream: false };
+      const thinkVal = /gpt-oss/i.test(this.model) ? rPrefs.effort : rPrefs.enabled;
+      const tryBodies = (rPrefs.caps.supportsToggle || rPrefs.caps.forcedEnabled)
+        ? [Object.assign({}, baseBody, { think: thinkVal }), baseBody]
+        : [baseBody];
 
-      const response = await fetch(`${this.endpoint}/api/generate`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          model: this.model,
-          prompt,
-          stream: false
-        })
-      });
+      let data = null;
+      for (let i = 0; i < tryBodies.length; i++) {
+        const response = await fetch(`${this.endpoint}/api/chat`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          signal,
+          body: JSON.stringify(tryBodies[i])
+        });
+        data = await response.json().catch(() => ({}));
+        if (response.ok && (data?.message || data?.response !== undefined)) break;
+        if (i === 0 && response.status === 400 && tryBodies.length > 1) continue;
+        if (!response.ok) throw new Error(data?.error || ('Ollama HTTP ' + response.status));
+      }
 
-      const data = await response.json();
+      const rawText = (data && data.message && data.message.content) || data?.response || '';
+      const apiThink = (data && data.message && (data.message.thinking || data.message.reasoning_content)) || '';
+      const ext = _extractThinking(rawText, apiThink);
+      if (ext.thinking && reqOpts && typeof reqOpts.onThinking === 'function') reqOpts.onThinking(ext.thinking);
 
       return {
         success: true,
-        content: data.response
+        content: ext.content,
+        thinking: ext.thinking,
+        isReasoning: ext.isReasoning,
+        modelUsed: this.model,
+        reasoningEffortUsed: (rPrefs.enabled && rPrefs.caps.supportsEffort) ? rPrefs.effort : null
       };
     } catch (error) {
+      if (error && error.name === 'AbortError') return { success: false, aborted: true, error: 'Génération annulée' };
       return { success: false, error: error.message };
     }
   }
@@ -843,7 +1231,7 @@ class EvaProvider {
     return this._ensureReady(false);
   }
 
-  async sendMessage(messages, systemPrompt) {
+  async sendMessage(messages, systemPrompt, reqOpts) {
     if (systemPrompt === undefined) {
       systemPrompt = window.EVA_SYSTEM_PROMPT ||
         'Tu es EVA — Evolutionary Virtual Assistant — créée par Astral Technologie. ' +
@@ -851,26 +1239,56 @@ class EvaProvider {
         'IMPORTANT : Tu es EVA, PAS l\'utilisateur. Réponds toujours en tant qu\'EVA. ' +
         'Réponds en français de manière naturelle et structurée.';
     }
+    const provKey = this.isUncensored ? 'eva-uncensored' : 'eva';
+    const selectedModelKey = this.isUncensored
+      ? (this.config.evaUncensoredModel || 'EVA-Equilibre-Uncensored')
+      : (this.config.evaModel || 'EVA-Equilibre');
+    const rPrefs = _resolveReasoningPrefs(provKey, selectedModelKey, this.config, reqOpts);
     try {
       await this._ensureReady(false);
       if (this._useNativePC && window.eva?.system?.llmChat) {
         const nativeMsgs = _formatNativeMessages(messages, systemPrompt);
         const r = await window.eva.system.llmChat(nativeMsgs, {
           sessionId: 'local-eva-chat',
-          maxTokens: 2048,
-          temperature: 0.7,
+          maxTokens: rPrefs.enabled ? 3584 : 2048,
+          temperature: rPrefs.enabled ? 0.6 : 0.7,
           stopTriggers: [],
-          timeoutMs: 90000
+          timeoutMs: 90000,
+          reasoning: { enabled: rPrefs.enabled, effort: rPrefs.effort }
         });
-        return { success: true, content: _stripLeakedPrefix(r?.choices?.[0]?.message?.content || '') };
+        const msgObj = r?.choices?.[0]?.message || {};
+        const ext = _extractThinking(msgObj.content || '', msgObj.reasoning_content || msgObj.thinking || '');
+        if (ext.thinking && reqOpts && typeof reqOpts.onThinking === 'function') reqOpts.onThinking(ext.thinking);
+        return {
+          success: true,
+          content: _stripLeakedPrefix(ext.content),
+          thinking: ext.thinking,
+          isReasoning: ext.isReasoning,
+          modelUsed: selectedModelKey,
+          reasoningEffortUsed: rPrefs.caps.supportsEffort && rPrefs.enabled ? rPrefs.effort : null
+        };
       }
       const formattedMessages = [{ role: 'system', content: systemPrompt }, ...messages];
-      const response = await this.engine.chat.completions.create({
+      const payload = {
         messages: formattedMessages,
-        temperature: 0.7,
-        max_tokens: 2048
-      });
-      return { success: true, content: _stripLeakedPrefix(response.choices[0].message.content) };
+        temperature: rPrefs.enabled ? 0.6 : 0.7,
+        max_tokens: rPrefs.enabled ? 3584 : 2048
+      };
+      if (rPrefs.caps.supportsToggle) {
+        payload.extra_body = { enable_thinking: rPrefs.enabled, reasoning_effort: rPrefs.effort };
+      }
+      const response = await this.engine.chat.completions.create(payload);
+      const msgObj = response?.choices?.[0]?.message || {};
+      const ext = _extractThinking(msgObj.content || '', msgObj.reasoning_content || msgObj.thinking || '');
+      if (ext.thinking && reqOpts && typeof reqOpts.onThinking === 'function') reqOpts.onThinking(ext.thinking);
+      return {
+        success: true,
+        content: _stripLeakedPrefix(ext.content),
+        thinking: ext.thinking,
+        isReasoning: ext.isReasoning,
+        modelUsed: selectedModelKey,
+        reasoningEffortUsed: rPrefs.caps.supportsEffort && rPrefs.enabled ? rPrefs.effort : null
+      };
     } catch (error) {
       return { success: false, error: error.message };
     }
@@ -922,10 +1340,7 @@ class PollinationsProvider {
     const model = this.config.pollinationsModel || 'openai-fast';
     const pKey = (this.config.pollinationsApiKey || '').trim();
     const allMessages = [{ role: 'system', content: systemPrompt }, ...messages];
-
-    /* Modèles de raisonnement (exposent leurs vraies pensées) */
-    const isReasoningModel = (model === 'gemini-thinking' || model === 'deepseek-reasoning' ||
-                              model === 'deepseek-r1' || model.includes('thinking') || model.includes('-r1'));
+    const rPrefs = _resolveReasoningPrefs('pollinations', model, this.config, reqOpts);
 
     const attempts = pKey
       ? [
@@ -947,11 +1362,15 @@ class PollinationsProvider {
       try {
         const headers = { 'Content-Type': 'application/json' };
         if (att.key) headers['Authorization'] = 'Bearer ' + att.key;
+        const bodyObj = { model: att.model, messages: allMessages, stream: false };
+        if (rPrefs.enabled && rPrefs.caps.supportsEffort && att.key) {
+          bodyObj.reasoning_effort = rPrefs.effort;
+        }
         const response = await fetch(att.url, {
           method: 'POST',
           headers,
           signal: ctrl.signal,
-          body: JSON.stringify({ model: att.model, messages: allMessages, stream: false })
+          body: JSON.stringify(bodyObj)
         });
         clearTimeout(timer);
         if (extSignal) extSignal.removeEventListener('abort', onExtAbort);
@@ -1016,26 +1435,20 @@ class PollinationsProvider {
       return { success: false, error: 'Réponse invalide de Pollinations' };
     }
 
-    let rawContent = data.choices[0].message.content || '';
-    let thinkingContent = null;
-
-    if (isReasoningModel) {
-      const thinkMatch = rawContent.match(/<think>([\s\S]*?)<\/think>/i);
-      if (thinkMatch) {
-        thinkingContent = thinkMatch[1].trim();
-        rawContent = rawContent.replace(/<think>[\s\S]*?<\/think>/i, '').trim();
-      }
-      if (!thinkingContent && data.choices[0].message.thinking) {
-        thinkingContent = data.choices[0].message.thinking;
-      }
-    }
+    const msgObj = data.choices[0].message;
+    const ext = _extractThinking(
+      msgObj.content || '',
+      msgObj.reasoning_content || msgObj.reasoning || msgObj.thinking || ''
+    );
+    if (ext.thinking && reqOpts && typeof reqOpts.onThinking === 'function') reqOpts.onThinking(ext.thinking);
 
     return {
       success: true,
-      content: rawContent.trim(),
-      thinking: thinkingContent,
-      isReasoning: !!thinkingContent,
-      modelUsed
+      content: ext.content,
+      thinking: ext.thinking,
+      isReasoning: ext.isReasoning,
+      modelUsed,
+      reasoningEffortUsed: (rPrefs.enabled && rPrefs.caps.supportsEffort && pKey) ? rPrefs.effort : null
     };
   }
 }
@@ -1049,6 +1462,7 @@ const _PROVIDER_META = {
   openai:       { label: 'OpenAI API' },
   claude:       { label: 'Anthropic Claude' },
   eva:          { label: 'E.V.A Local' },
+  'eva-uncensored': { label: 'E.V.A Uncensored' },
   qwen:         { label: 'WebGPU Local' },
   lmstudio:     { label: 'LM Studio' },
   ollama:       { label: 'Ollama' }
@@ -1274,7 +1688,9 @@ class GeminiProvider {
     for (let mi = 0; mi < modelsToTry.length; mi++) {
       if (extSignal && extSignal.aborted) return { success: false, aborted: true, error: 'Génération annulée' };
       const mName = modelsToTry[mi];
+      const rPrefs = _resolveReasoningPrefs('gemini', mName, this.config, reqOpts);
       const maxAttempts = mi === 0 ? 2 : 1;
+      let skipThinkingConfig = false;
       for (let attempt = 0; attempt < maxAttempts; attempt++) {
         if (extSignal && extSignal.aborted) return { success: false, aborted: true, error: 'Génération annulée' };
         if (attempt > 0) {
@@ -1282,16 +1698,40 @@ class GeminiProvider {
           if (extSignal && extSignal.aborted) return { success: false, aborted: true, error: 'Génération annulée' };
         }
         try {
+          const reqBody = {
+            contents,
+            generationConfig: { temperature: 0.7, maxOutputTokens: 4096 }
+          };
+          if (systemPrompt) {
+            reqBody.systemInstruction = { parts: [{ text: systemPrompt }] };
+          }
+          if (!skipThinkingConfig && (rPrefs.caps.supportsToggle || rPrefs.caps.forcedEnabled)) {
+            if (rPrefs.enabled) {
+              reqBody.generationConfig.thinkingConfig = {
+                thinkingBudget: _geminiBudgetForEffort(rPrefs.effort),
+                includeThoughts: true
+              };
+            } else if (!rPrefs.caps.forcedEnabled) {
+              reqBody.generationConfig.thinkingConfig = {
+                thinkingBudget: 0
+              };
+            }
+          }
           const url = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(mName) + ':generateContent?key=' + encodeURIComponent(apiKey);
           const r = await fetch(url, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             signal: extSignal,
-            body: JSON.stringify(body)
+            body: JSON.stringify(reqBody)
           });
           const data = await r.json().catch(() => ({}));
           if (!r.ok) {
             const rawMsg = data?.error?.message || ('Gemini HTTP ' + r.status);
+            if (!skipThinkingConfig && r.status === 400 && /thinkingConfig|thinkingBudget|includeThoughts|thinking/i.test(rawMsg)) {
+              skipThinkingConfig = true;
+              attempt = -1;
+              continue;
+            }
             lastError = isTransientStatus(r.status, rawMsg)
               ? 'Serveurs Google Gemini temporairement saturés (HTTP ' + r.status + ').'
               : rawMsg;
@@ -1306,12 +1746,23 @@ class GeminiProvider {
             if (r.status === 429) break;
             continue;
           }
-          const txt = data?.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('') || '';
-          if (!txt) {
+          const parts = data?.candidates?.[0]?.content?.parts || [];
+          const thoughtParts = parts.filter(p => p && p.thought === true && p.text).map(p => p.text);
+          const answerParts = parts.filter(p => p && p.thought !== true && p.text).map(p => p.text);
+          const ext = _extractThinking(answerParts.join(''), thoughtParts.join('\n\n'));
+          if (!ext.content) {
             lastError = 'Réponse Gemini vide.';
             continue;
           }
-          return { success: true, content: _stripLeakedPrefix(txt), modelUsed: mName };
+          if (ext.thinking && reqOpts && typeof reqOpts.onThinking === 'function') reqOpts.onThinking(ext.thinking);
+          return {
+            success: true,
+            content: _stripLeakedPrefix(ext.content),
+            thinking: ext.thinking,
+            isReasoning: ext.isReasoning,
+            modelUsed: mName,
+            reasoningEffortUsed: (!skipThinkingConfig && rPrefs.enabled && rPrefs.caps.supportsEffort) ? rPrefs.effort : null
+          };
         } catch (e) {
           if ((e && e.name === 'AbortError') || (extSignal && extSignal.aborted)) {
             return { success: false, aborted: true, error: 'Génération annulée' };
@@ -1994,6 +2445,8 @@ window.EVAProviders = {
   EvaUncensoredProvider,
   EVA_LOCAL_CATALOG,
   isUncensoredModel,
+  getReasoningCapabilities,
+  extractThinking: _extractThinking,
   QwenProvider,
   PuterProvider,
   PollinationsProvider,
@@ -2007,5 +2460,6 @@ window.EVAProviders = {
   createProvider,
   preloadLocalModel
 };
+window.getReasoningCapabilities = getReasoningCapabilities;
 
 })();

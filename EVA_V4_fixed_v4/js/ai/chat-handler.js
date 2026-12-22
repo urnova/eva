@@ -30,15 +30,17 @@ let _lastCloudReqAt = 0;
 function _stripLeakedPrefix(text) {
   if (!text || typeof text !== 'string') return text;
   let out = text;
-  // Retirer jusqu'à 3 préfixes parasites (un peu paranoïaque, on enchaîne)
+  // Retirer jusqu'à 3 préfixes parasites (ex: "[système : cyan actif]", "assistant:") sans tronquer "Réponse claire..."
   for (let i = 0; i < 3; i++) {
     const before = out;
-    // Préfixes typiques en début de réponse, optionnellement entourés de [], (), **, *,  ou suivis de :
     out = out.replace(
-      /^[\s>*_`]*[\[\(]?\s*(cyan\s*actif|système\s*:\s*cyan\s*actif|outil\s*[:\-]?\s*cyan\s*actif|tool\s*[:\-]?\s*cyan\s*actif|cyan|tool_call|tool\s*call|system|assistant|réponse|response)\s*[\]\)]?\s*[:\-–.]?[\s*_`]*/i,
+      /^[\s>*_`]*[\[\(]?\s*(cyan\s*actif|système\s*:\s*cyan\s*actif|outil\s*[:\-]?\s*cyan\s*actif|tool\s*[:\-]?\s*cyan\s*actif|tool_call|tool\s*call)\s*[\]\)]?\s*[:\-–.]?[\s*_`]*/i,
       ''
     );
-    // Retirer une éventuelle ligne d'en-tête en markdown laissée vide
+    out = out.replace(
+      /^[\s>*_`]*(?:[\[\(]\s*(?:cyan|system|assistant|réponse|response)\s*[\]\)]\s*[:\-–.]?|(?:cyan|system|assistant|réponse|response)\s*[:\-–])[\s*_`]*/i,
+      ''
+    );
     out = out.replace(/^\s*\n+/, '');
     if (out === before) break;
   }
@@ -160,7 +162,7 @@ async function sendMessage(userMessage, options) {
       }
 
       // Délai configurable pour protéger les endpoints anonymes partagés (pollinations/puter) sans ralentir les API clés directes
-      const isLocal = ['eva', 'qwen', 'lmstudio', 'ollama'].includes(provName);
+      const isLocal = ['eva', 'eva-uncensored', 'qwen', 'lmstudio', 'ollama'].includes(provName);
       const isSharedFree = (provName === 'pollinations' || provName === 'puter');
       const explicitDelay = liveCfg && liveCfg.requestDelayMs !== undefined ? Number(liveCfg.requestDelayMs) : NaN;
       const delayEnabled = liveCfg?.requestDelayEnabled !== false && !options.skipDelay && !options.skipHistory && (isSharedFree || (Number.isFinite(explicitDelay) && explicitDelay > 0));
@@ -178,7 +180,12 @@ async function sendMessage(userMessage, options) {
       if (currentProvider && liveCfg) {
         try { currentProvider.config = liveCfg; } catch (_) {}
       }
-      const reqOpts = { signal: options.signal };
+      const reqOpts = {
+        signal: options.signal,
+        reasoningEnabled: options.reasoningEnabled !== undefined ? options.reasoningEnabled : liveCfg.reasoningEnabled,
+        reasoningEffort: options.reasoningEffort || liveCfg.reasoningEffort || 'high',
+        onThinking: typeof options.onThinking === 'function' ? options.onThinking : undefined
+      };
       let response = await currentProvider.sendMessage(msgPayload, systemPrompt, reqOpts);
 
       if (options.signal && options.signal.aborted) {
@@ -225,6 +232,10 @@ async function sendMessage(userMessage, options) {
       return {
         success: true,
         content: cleaned,
+        thinking: response.thinking || null,
+        isReasoning: !!(response.thinking || response.isReasoning),
+        reasoningEffortUsed: response.reasoningEffortUsed || null,
+        modelUsed: response.modelUsed || null,
         provider: currentConfig ? currentConfig.aiProvider : 'unknown'
       };
 
@@ -233,7 +244,7 @@ async function sendMessage(userMessage, options) {
 
       // Message d'erreur personnalisé (jamais d'erreur réseau mensongère pour les modèles locaux)
       const _provErr = (currentConfig && currentConfig.aiProvider) || '';
-      const _isLocalErr = ['eva', 'qwen', 'lmstudio', 'ollama'].includes(_provErr);
+      const _isLocalErr = ['eva', 'eva-uncensored', 'qwen', 'lmstudio', 'ollama'].includes(_provErr);
       let errorMessage = error.message || 'Erreur IA';
 
       if (_isLocalErr) {

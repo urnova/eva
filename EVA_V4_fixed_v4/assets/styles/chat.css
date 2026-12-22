@@ -2788,6 +2788,59 @@ body {
   color: rgba(148, 163, 184, 0.68);
   font-weight: 400;
 }
+.eva-thought-panel.has-real-thinking .eva-thought-rail {
+  border-left-color: rgba(167, 139, 250, 0.45);
+}
+.eva-thought-real-badge {
+  font-size: 0.72em;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(167, 139, 250, 0.16);
+  border: 1px solid rgba(167, 139, 250, 0.42);
+  color: #c4b5fd;
+}
+.eva-thought-real-block {
+  margin-top: 4px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: rgba(15, 23, 42, 0.55);
+  border: 1px solid rgba(167, 139, 250, 0.22);
+  color: rgba(226, 232, 240, 0.85);
+  font-size: 0.74em;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-height: 220px;
+  overflow-y: auto;
+}
+.eva-effort-btn {
+  appearance: none;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 0.7em;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.16s ease;
+  font-family: inherit;
+}
+.eva-effort-btn:hover:not(:disabled) {
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.06);
+}
+.eva-effort-btn.active {
+  color: #e0f2fe;
+  background: rgba(56, 189, 248, 0.2);
+  border-color: rgba(56, 189, 248, 0.48);
+}
+.eva-effort-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
 
 /* ═══ COMPOSER CENTRÉ PROTOTYPE V4 ═══ */
 .input-area {

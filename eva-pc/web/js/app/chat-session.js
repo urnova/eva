@@ -7,13 +7,15 @@ function initChatSession() {
   }
   updateProviderLabel(prov);
   updateModelSelectUI();
-  if ((prov === 'eva' || prov === 'qwen') && window.EVAProviders && typeof window.EVAProviders.preloadLocalModel === 'function') {
-    setTimeout(function() {
-      var curProv = (S.config && S.config.aiProvider) || prov;
-      if (curProv === 'eva' || curProv === 'qwen') {
-        window.EVAProviders.preloadLocalModel(curProv, S.config).catch(function() {});
-      }
-    }, 1200);
+  if (prov === 'eva' || prov === 'eva-uncensored' || prov === 'qwen') {
+    if (window.EVAProviders && typeof window.EVAProviders.preloadLocalModel === 'function') {
+      setTimeout(function() {
+        var curProv = (S.config && S.config.aiProvider) || prov;
+        if (curProv === 'eva' || curProv === 'eva-uncensored' || curProv === 'qwen') {
+          window.EVAProviders.preloadLocalModel(curProv, S.config).catch(function() {});
+        }
+      }, 1200);
+    }
   }
 }
 
@@ -195,11 +197,14 @@ var CONV_MODELS = {
     { id:'claude-sonnet-4-6', label:'Claude Sonnet 4.6 — Stable' }
   ],
   qwen: [
-    { id:'Qwen2.5-1.5B-Instruct-q4f16_1-MLC', label:'Qwen2.5 1.5B — Léger (~900 MB)' },
-    { id:'Qwen2.5-3B-Instruct-q4f16_1-MLC',   label:'Qwen2.5 3B — Équilibré (~1.8 GB)' },
-    { id:'Llama-3.2-3B-Instruct-q4f16_1-MLC', label:'Llama 3.2 3B — Recommandé (~1.8 GB)' },
-    { id:'Phi-3.5-mini-instruct-q4f16_1-MLC', label:'Phi 3.5 Mini — Meilleur (~2.2 GB)' },
-    { id:'Qwen2.5-7B-Instruct-q4f16_1-MLC',   label:'Qwen2.5 7B — Puissant (~4 GB)' }
+    { id:'Qwen3.5-4B-q4f16_1-MLC',                    label:'Qwen 3.5 4B — Recommandé · Raisonnement (~3.9 GB)' },
+    { id:'Qwen3.5-2B-q4f16_1-MLC',                    label:'Qwen 3.5 2B — Équilibré · Raisonnement (~2.2 GB)' },
+    { id:'Qwen3.5-0.8B-q4f16_1-MLC',                  label:'Qwen 3.5 0.8B — Ultra-rapide (~1.6 GB)' },
+    { id:'Qwen3-8B-q4f16_1-MLC',                      label:'Qwen 3 8B — Puissant · Raisonnement (~5.7 GB)' },
+    { id:'DeepSeek-R1-Distill-Qwen-1.5B-q4f16_1-MLC', label:'DeepSeek-R1 1.5B — Raisonnement léger (~1.6 GB)' },
+    { id:'DeepSeek-R1-Distill-Qwen-7B-q4f16_1-MLC',   label:'DeepSeek-R1 7B — Raisonnement avancé (~5.1 GB)' },
+    { id:'Llama-3.2-3B-Instruct-q4f16_1-MLC',         label:'Llama 3.2 3B — Rapide classique (~2.3 GB)' },
+    { id:'Qwen2.5-Coder-3B-Instruct-q4f16_1-MLC',     label:'Qwen 2.5 Coder 3B — Code (~2.5 GB)' }
   ]
 };
 
