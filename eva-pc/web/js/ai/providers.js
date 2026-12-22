@@ -697,9 +697,77 @@ class OllamaProvider {
 //
 // ═══════════════════════════════════════════════════════════════
 
+// ═══ EVA V1 STABLE LOCAL CATALOG (bases d'installation — statut Prochainement) ═══
+const EVA_LOCAL_CATALOG = {
+  standard: [
+    {
+      id: 'EVA-Rapide',
+      size: '0.8B',
+      ggufQuant: 'Q8_0',
+      webgpuQuant: 'q4f16',
+      uncensored: false,
+      comingSoon: true,
+      label: 'EVA-Rapide — 0.8B · Ultra-rapide (Prochainement)'
+    },
+    {
+      id: 'EVA-Equilibre',
+      size: '2B',
+      ggufQuant: 'Q8_0',
+      webgpuQuant: 'q4f16',
+      uncensored: false,
+      comingSoon: true,
+      label: 'EVA-Equilibre — 2B · Équilibré (Prochainement)'
+    },
+    {
+      id: 'EVA-Expert',
+      size: '4B',
+      ggufQuant: 'Q6_K',
+      webgpuQuant: 'q4f16',
+      uncensored: false,
+      comingSoon: true,
+      label: 'EVA-Expert — 4B · Meilleure qualité (Prochainement)'
+    }
+  ],
+  uncensored: [
+    {
+      id: 'EVA-Rapide-Uncensored',
+      size: '0.8B',
+      ggufQuant: 'Q8_0',
+      webgpuQuant: 'q4f16',
+      uncensored: true,
+      comingSoon: true,
+      label: 'EVA-Rapide-Uncensored — 0.8B · Sans filtre (Prochainement)'
+    },
+    {
+      id: 'EVA-Equilibre-Uncensored',
+      size: '2B',
+      ggufQuant: 'Q8_0',
+      webgpuQuant: 'q4f16',
+      uncensored: true,
+      comingSoon: true,
+      label: 'EVA-Equilibre-Uncensored — 2B · Sans filtre (Prochainement)'
+    },
+    {
+      id: 'EVA-Expert-Uncensored',
+      size: '4B',
+      ggufQuant: 'Q6_K',
+      webgpuQuant: 'q4f16',
+      uncensored: true,
+      comingSoon: true,
+      label: 'EVA-Expert-Uncensored — 4B · Sans filtre (Prochainement)'
+    }
+  ]
+};
+
+function isUncensoredModel(providerName, modelId) {
+  if (providerName === 'eva-uncensored') return true;
+  return /uncensored/i.test(String(modelId || ''));
+}
+
 class EvaProvider {
-  constructor(config) {
+  constructor(config, opts) {
     this.config = config || {};
+    this.isUncensored = !!(opts && opts.uncensored);
     this.engine = null;
     this.ready = false;
     this._initializing = false;
@@ -711,26 +779,22 @@ class EvaProvider {
   }
 
   _getModelConfig(modelKey) {
-    const models = {
-      'EVA-Rapide': {
-        id:    'Llama-3.2-1B-Instruct-q4f16_1-MLC',
-        label: 'EVA Rapide (1B · WebGPU)',
-      },
-      'EVA-Codeur': {
-        id:    'Qwen2.5-Coder-1.5B-Instruct-q4f16_1-MLC',
-        label: 'EVA Codeur (1.5B · Code)',
-      },
-      'EVA-Expert': {
-        id:    'Llama-3.2-3B-Instruct-q4f16_1-MLC',
-        label: 'EVA Expert (3B · Recommandé)',
-      },
-    };
-    return models[modelKey] || models['EVA-Expert'];
+    const list = this.isUncensored ? EVA_LOCAL_CATALOG.uncensored : EVA_LOCAL_CATALOG.standard;
+    return list.find((m) => m.id === modelKey) || list[1] || list[0];
   }
 
   async _ensureReady(silent = false) {
+    const selectedModelKey = this.isUncensored
+      ? (this.config.evaUncensoredModel || 'EVA-Equilibre-Uncensored')
+      : (this.config.evaModel || 'EVA-Equilibre');
+    const modelInfo = this._getModelConfig(selectedModelKey);
+    if (modelInfo && modelInfo.comingSoon) {
+      throw new Error(
+        `Le modèle local « ${modelInfo.id} » (${modelInfo.size}) arrive prochainement. ` +
+        `Les bases d'installation sont prêtes en attente des fichiers finaux GGUF / ONNX WebGPU de la Division LLM.`
+      );
+    }
     if (this.ready && (this._useNativePC || this.engine)) return;
-    // Sur EVA Desktop PC : privilégier le moteur natif CUDA/Vulkan (node-llama-cpp) ultra-rapide !
     if (window.eva?.system?.llmChat && window.eva?.system?.llmCheck) {
       const chk = await window.eva.system.llmCheck();
       if (chk && chk.exists) {
@@ -769,10 +833,8 @@ class EvaProvider {
           if (typeof offProg === 'function') offProg();
         }
       }
-      throw new Error('Modèle local PC (EVA 3B) non téléchargé. Lancez le téléchargement depuis Paramètres → IA.');
+      throw new Error('Modèle local PC (EVA IA) non téléchargé. Lancez le téléchargement depuis Paramètres → IA.');
     }
-    const selectedModelKey = this.config.evaModel || 'EVA-Expert';
-    const modelInfo = this._getModelConfig(selectedModelKey);
     this.engine = await _getOrCreateWebLLMEngine(modelInfo.id, modelInfo.label, { silent });
     this.ready = true;
   }
@@ -817,7 +879,13 @@ class EvaProvider {
 
 async function preloadLocalModel(providerName, config = {}) {
   try {
-    if (!['eva', 'qwen'].includes(providerName)) return { success: false, reason: 'not-local-provider' };
+    if (providerName === 'eva' || providerName === 'eva-uncensored') {
+      const list = providerName === 'eva-uncensored' ? EVA_LOCAL_CATALOG.uncensored : EVA_LOCAL_CATALOG.standard;
+      const key = providerName === 'eva-uncensored' ? (config.evaUncensoredModel || 'EVA-Equilibre-Uncensored') : (config.evaModel || 'EVA-Equilibre');
+      const info = list.find((m) => m.id === key) || list[1] || list[0];
+      if (info && info.comingSoon) return { success: false, reason: 'coming-soon' };
+    }
+    if (!['eva', 'eva-uncensored', 'qwen'].includes(providerName)) return { success: false, reason: 'not-local-provider' };
     if (window.eva?.system?.llmCheck) {
       const chk = await window.eva.system.llmCheck();
       if (chk && chk.exists) {
@@ -1886,11 +1954,19 @@ const EVAMedia = {
   }
 };
 
+class EvaUncensoredProvider extends EvaProvider {
+  constructor(config) {
+    super(config, { uncensored: true });
+  }
+}
+
 // ═══ PROVIDER FACTORY ═══
 function createProvider(providerName, config) {
   switch (providerName) {
     case 'eva':
-      return new EvaProvider(config);
+      return new EvaProvider(config, { uncensored: false });
+    case 'eva-uncensored':
+      return new EvaUncensoredProvider(config);
     case 'qwen':
       return new QwenProvider(config);
     case 'puter':
@@ -1915,6 +1991,9 @@ function createProvider(providerName, config) {
 // Expose globally
 window.EVAProviders = {
   EvaProvider,
+  EvaUncensoredProvider,
+  EVA_LOCAL_CATALOG,
+  isUncensoredModel,
   QwenProvider,
   PuterProvider,
   PollinationsProvider,

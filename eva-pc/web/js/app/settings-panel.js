@@ -142,7 +142,8 @@ function renderSettings(section) {
     };
     window._evaBrandIcon = _brandIcon;
     var provDefs = {
-      eva:      { label:'E.V.A', icon:'', tag:'LOCAL', tagColor:'#a855f7', desc:'Modèles officiels E.V.A par Astral Technologie. 100% local, 100% privé.', models:[{id:'EVA-Expert',label:'EVA Expert — 3B · Meilleure qualité'},{id:'EVA-Codeur',label:'EVA Codeur — 1.5B · Code & Scripts'},{id:'EVA-Rapide',label:'EVA Rapide — 1B · Ultra-rapide'}], modelKey:'evaModel' },
+      eva:              { label:'EVA IA', icon:'', tag:'LOCAL', tagColor:'#a855f7', desc:'Suite locale officielle EVA IA par Astral Technologie (GGUF Q8_0/Q6_K & ONNX WebGPU q4f16). 100 % local, 100 % privé. Installation prochainement.', models:[{id:'EVA-Rapide',label:'EVA-Rapide — 0.8B · Ultra-rapide (Prochainement)'},{id:'EVA-Equilibre',label:'EVA-Equilibre — 2B · Équilibré (Prochainement)'},{id:'EVA-Expert',label:'EVA-Expert — 4B · Meilleure qualité (Prochainement)'}], modelKey:'evaModel' },
+      'eva-uncensored': { label:'EVA IA Uncensored', icon:'', tag:'LOCAL', tagColor:'#ef4444', desc:'Suite locale officielle EVA IA NON CENSURÉE (sans filtre). Astral Technologie ne fait que mettre à disposition un outil local et décline toute responsabilité quant aux réponses générées.', models:[{id:'EVA-Rapide-Uncensored',label:'EVA-Rapide-Uncensored — 0.8B · Sans filtre (Prochainement)'},{id:'EVA-Equilibre-Uncensored',label:'EVA-Equilibre-Uncensored — 2B · Sans filtre (Prochainement)'},{id:'EVA-Expert-Uncensored',label:'EVA-Expert-Uncensored — 4B · Sans filtre (Prochainement)'}], modelKey:'evaUncensoredModel' },
       puter:    { label:'Puter Cloud', icon:'☁️', tag:'GRATUIT', tagColor:'#06b6d4', desc:'Accès gratuit via Puter.com. Modèles GPT-4o disponibles. Quota : ~50 à 100 messages par jour et par compte.', models:[{id:'gpt-4o-mini',label:'GPT-4o Mini — Rapide'},{id:'gpt-4o',label:'GPT-4o — Expert'}], modelKey:'puterModel' },
       gemini:       { label:'Google Gemini', icon:'💎', tag:'GRATUIT', tagColor:'#38bdf8', desc:'API officielle Google Gemini (3.8 Flash, 2.5 Flash, Pro). Nécessite une clé gratuite Google AI Studio (aistudio.google.com).', models:[{id:'gemini-2.5-flash',label:'Gemini 2.5 Flash — Rapide & Gratuit'},{id:'gemini-3.8-flash',label:'Gemini 3.8 Flash — Nouvelle génération'},{id:'gemini-2.5-flash-lite',label:'Gemini 2.5 Flash-Lite — Ultra-rapide'},{id:'gemini-2.5-pro',label:'Gemini 2.5 Pro — Raisonnement'}], modelKey:'geminiModel' },
       pollinations: { label:'Pollinations', icon:'🌸', tag:'GRATUIT', tagColor:'#06b6d4', desc:'Gratuit sans compte avec openai-fast / openai. Ajoutez une clé Pollinations (enter.pollinations.ai) pour débloquer DeepSeek V4, Grok, Musique et Vidéo.', models:[{id:'openai-fast',label:'GPT-5 Nano — Rapide & Sans clé'},{id:'openai',label:'GPT-5.4 Nano — Polyvalent'},{id:'deepseek-v4',label:'DeepSeek V4 (Clé Pollinations)'},{id:'grok',label:'Grok 4.20 (Clé Pollinations)'},{id:'llama',label:'Llama 3.3 70B (Clé Pollinations)'},{id:'mistral-large-3',label:'Mistral Large 3 (Clé Pollinations)'}], modelKey:'pollinationsModel' },
@@ -178,16 +179,49 @@ function renderSettings(section) {
       /* Hidden input — lu par saveAISettings() */
       '<input type="hidden" id="sProvider" value="'+cur+'">' +
 
-      /* === OFFICIEL ASTRAL === */
-      '<div style="font-size:0.65em;color:#c084fc;letter-spacing:0.1em;text-transform:uppercase;margin-bottom:10px;font-weight:700;">⚡ Officiel Astral</div>' +
-      '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-bottom:18px;">' +
-      '<div id="aicard-eva" style="'+cardStyle('eva')+'" onclick="window._selectAIProv(\'eva\')">' +
-        (cur==='eva' ? '<div class="aicard-check" style="position:absolute;top:10px;left:10px;color:var(--cyan);font-size:0.9em;">✓</div>' : '') +
-        '<span style="font-size:0.55em;font-weight:700;letter-spacing:0.06em;background:linear-gradient(135deg,#a855f7,#6366f1);color:#fff;border-radius:4px;padding:2px 7px;position:absolute;top:10px;right:10px;">ASTRAL</span>' +
-        '<div style="margin-bottom:6px;display:flex;align-items:center;justify-content:center;height:32px;"><img src="/assets/images/eva-logo.png" alt="E.V.A" style="height:30px;width:auto;object-fit:contain;" onerror="this.style.display=\'none\'"></div>' +
-        '<div style="font-weight:700;font-size:0.86em;margin-bottom:4px;">Modèles E.V.A</div>' +
-        '<div style="font-size:0.65em;color:var(--text-muted);line-height:1.4;">EVA Expert · Codeur · Rapide<br>100% local &amp; privé</div>' +
-      '</div>' +
+      /* === EVA IA [LOCAL] & EVA IA UNCENSORED [LOCAL] — PROCHAINEMENT === */
+      '<div style="font-size:0.65em;color:#c084fc;letter-spacing:0.1em;text-transform:uppercase;margin-bottom:10px;font-weight:700;">⚡ EVA IA — Suite Locale Astral Technologie</div>' +
+      '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:14px;margin-bottom:18px;">' +
+
+        /* Section 1 : EVA IA [LOCAL] */
+        '<div id="aicard-eva" style="cursor:pointer;border-radius:16px;padding:18px 16px;border:2px solid '+(cur==='eva'?'#a855f7':'rgba(168,85,247,0.28)')+';background:'+(cur==='eva'?'rgba(168,85,247,0.12)':'rgba(168,85,247,0.04)')+';transition:all 0.2s;text-align:left;position:relative;" onclick="window._selectAIProv(\'eva\')">' +
+          (cur==='eva' ? '<div class="aicard-check" style="position:absolute;top:12px;left:12px;color:var(--cyan);font-size:0.95em;font-weight:800;">✓</div>' : '') +
+          '<div style="display:flex;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:wrap;margin-bottom:10px;">' +
+            '<span style="font-size:0.56em;font-weight:800;letter-spacing:0.06em;background:linear-gradient(135deg,#a855f7,#6366f1);color:#fff;border-radius:999px;padding:3px 8px;">LOCAL</span>' +
+            '<span style="font-size:0.56em;font-weight:800;letter-spacing:0.05em;background:rgba(245,158,11,0.16);border:1px solid rgba(245,158,11,0.42);color:#fbbf24;border-radius:999px;padding:2px 8px;">PROCHAINEMENT</span>' +
+          '</div>' +
+          '<div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;">' +
+            '<img src="/assets/images/eva-logo.png" alt="EVA IA" style="height:28px;width:auto;object-fit:contain;" onerror="this.style.display=\'none\'">' +
+            '<div style="font-weight:800;font-size:1.05em;color:#f3f4f8;">EVA IA</div>' +
+          '</div>' +
+          '<div style="font-size:0.72em;color:#cbd5e1;line-height:1.5;margin-bottom:10px;">Modèles officiels standards, 100 % locaux et privés (GGUF Q8_0 / Q6_K &amp; ONNX WebGPU q4f16).</div>' +
+          '<div style="display:flex;flex-wrap:wrap;gap:5px;font-size:0.65em;color:#d8b4fe;">' +
+            '<span style="padding:2px 8px;border-radius:6px;background:rgba(168,85,247,0.14);border:1px solid rgba(168,85,247,0.28);">EVA-Rapide · 0.8B</span>' +
+            '<span style="padding:2px 8px;border-radius:6px;background:rgba(168,85,247,0.14);border:1px solid rgba(168,85,247,0.28);">EVA-Equilibre · 2B</span>' +
+            '<span style="padding:2px 8px;border-radius:6px;background:rgba(168,85,247,0.14);border:1px solid rgba(168,85,247,0.28);">EVA-Expert · 4B</span>' +
+          '</div>' +
+        '</div>' +
+
+        /* Section 2 : EVA IA Uncensored [LOCAL] */
+        '<div id="aicard-eva-uncensored" style="cursor:pointer;border-radius:16px;padding:18px 16px;border:2px solid '+(cur==='eva-uncensored'?'#ef4444':'rgba(239,68,68,0.34)')+';background:'+(cur==='eva-uncensored'?'rgba(239,68,68,0.12)':'rgba(239,68,68,0.045)')+';transition:all 0.2s;text-align:left;position:relative;" onclick="window._selectAIProv(\'eva-uncensored\')">' +
+          (cur==='eva-uncensored' ? '<div class="aicard-check" style="position:absolute;top:12px;left:12px;color:#f87171;font-size:0.95em;font-weight:800;">✓</div>' : '') +
+          '<div style="display:flex;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:wrap;margin-bottom:10px;">' +
+            '<span style="font-size:0.56em;font-weight:800;letter-spacing:0.06em;background:rgba(239,68,68,0.22);border:1px solid rgba(239,68,68,0.55);color:#fca5a5;border-radius:999px;padding:2px 8px;">UNCENSORED</span>' +
+            '<span style="font-size:0.56em;font-weight:800;letter-spacing:0.06em;background:#dc2626;color:#fff;border-radius:999px;padding:3px 8px;">LOCAL</span>' +
+            '<span style="font-size:0.56em;font-weight:800;letter-spacing:0.05em;background:rgba(245,158,11,0.16);border:1px solid rgba(245,158,11,0.42);color:#fbbf24;border-radius:999px;padding:2px 8px;">PROCHAINEMENT</span>' +
+          '</div>' +
+          '<div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;">' +
+            '<img src="/assets/images/eva-logo.png" alt="EVA IA Uncensored" style="height:28px;width:auto;object-fit:contain;filter:hue-rotate(140deg) saturate(1.5);" onerror="this.style.display=\'none\'">' +
+            '<div style="font-weight:800;font-size:1.05em;color:#fecaca;">EVA IA <span style="color:#f87171;">Uncensored</span></div>' +
+          '</div>' +
+          '<div style="font-size:0.72em;color:#fecaca;line-height:1.5;margin-bottom:10px;"><strong>Modèles NON CENSURÉS (sans filtre)</strong>, 100 % locaux. Astral fournit uniquement un outil : <strong>seul l\'utilisateur est responsable</strong> du contenu généré.</div>' +
+          '<div style="display:flex;flex-wrap:wrap;gap:5px;font-size:0.65em;color:#fca5a5;">' +
+            '<span style="padding:2px 8px;border-radius:6px;background:rgba(239,68,68,0.14);border:1px solid rgba(239,68,68,0.3);">Rapide-Uncensored · 0.8B</span>' +
+            '<span style="padding:2px 8px;border-radius:6px;background:rgba(239,68,68,0.14);border:1px solid rgba(239,68,68,0.3);">Equilibre-Uncensored · 2B</span>' +
+            '<span style="padding:2px 8px;border-radius:6px;background:rgba(239,68,68,0.14);border:1px solid rgba(239,68,68,0.3);">Expert-Uncensored · 4B</span>' +
+          '</div>' +
+        '</div>' +
+
       '</div>' +
 
       /* === RECOMMANDÉS === */
@@ -268,11 +302,25 @@ function renderSettings(section) {
       /* === CONFIG DYNAMIQUE === */
       '<div id="aiDynConfig">' +
 
-      /* E.V.A config — modèles locaux WebLLM */
+      /* EVA IA config — suite locale standard (Prochainement) */
       '<div id="apiKeyFieldEva" style="'+(cur==='eva'?'':'display:none')+'">' +
-        '<div style="background:rgba(168,85,247,0.08);border:1px solid rgba(168,85,247,0.35);border-radius:10px;padding:12px 14px;">' +
-          '<div style="font-size:0.74em;font-weight:700;color:#c084fc;margin-bottom:6px;font-family:Orbitron,monospace;letter-spacing:0.05em;">⚡ E.V.A — MODÈLES LOCAUX ASTRAL</div>' +
-          '<div style="font-size:0.7em;color:rgba(192,132,252,0.85);line-height:1.6;">100% local · 100% privé · Téléchargement automatique dans le cache navigateur ou PC.</div>' +
+        '<div style="background:rgba(168,85,247,0.08);border:1px solid rgba(168,85,247,0.35);border-radius:12px;padding:13px 15px;margin-bottom:12px;">' +
+          '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px;">' +
+            '<div style="font-size:0.78em;font-weight:700;color:#c084fc;font-family:Orbitron,monospace;letter-spacing:0.04em;">⚡ EVA IA — LOCAL</div>' +
+            '<span style="font-size:0.62em;font-weight:800;padding:2px 8px;border-radius:999px;background:rgba(245,158,11,0.16);border:1px solid rgba(245,158,11,0.4);color:#fbbf24;">PROCHAINEMENT</span>' +
+          '</div>' +
+          '<div style="font-size:0.72em;color:#e2d4f8;line-height:1.6;">100 % local · 100 % privé · Double format <strong>GGUF (PC)</strong> &amp; <strong>ONNX WebGPU q4f16 (Navigateur)</strong>.<br>Bases d\'installation prêtes : <code>EVA-Rapide (0.8B)</code>, <code>EVA-Equilibre (2B)</code> et <code>EVA-Expert (4B)</code> seront téléchargeables dès publication des fichiers finaux par la Division LLM.</div>' +
+        '</div>' +
+      '</div>' +
+
+      /* EVA IA Uncensored config — avertissement légal explicite + Prochainement */
+      '<div id="apiKeyFieldEvaUncensored" style="'+(cur==='eva-uncensored'?'':'display:none')+'">' +
+        '<div style="background:rgba(239,68,68,0.1);border:1px solid rgba(239,68,68,0.52);border-radius:12px;padding:13px 15px;margin-bottom:12px;">' +
+          '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px;">' +
+            '<div style="font-size:0.78em;font-weight:800;color:#f87171;font-family:Orbitron,monospace;letter-spacing:0.04em;">⚠ EVA IA UNCENSORED — LOCAL</div>' +
+            '<span style="font-size:0.62em;font-weight:800;padding:2px 8px;border-radius:999px;background:rgba(245,158,11,0.16);border:1px solid rgba(245,158,11,0.4);color:#fbbf24;">PROCHAINEMENT</span>' +
+          '</div>' +
+          '<div style="font-size:0.72em;color:#fecaca;line-height:1.6;"><strong>Modèles NON CENSURÉS (sans filtre)</strong> exécutés 100 % en local : <code>EVA-Rapide-Uncensored (0.8B)</code>, <code>EVA-Equilibre-Uncensored (2B)</code> et <code>EVA-Expert-Uncensored (4B)</code>.<br><strong>Exclusion de responsabilité :</strong> Astral Technologie n\'est pas responsable des réponses générées. Seul l\'utilisateur est responsable du contenu qu\'il génère — nous ne faisons que mettre à disposition un outil. Un bandeau rouge permanent restera affiché dans le chat.</div>' +
         '</div>' +
       '</div>' +
 
@@ -438,18 +486,26 @@ function renderSettings(section) {
         var hi = document.getElementById('sProvider'); if(hi) hi.value = v;
 
         /* Mettre à jour l'apparence des cartes */
-        ['eva','puter','pollinations','gemini','openai','claude','qwen','lmstudio','ollama'].forEach(function(k) {
+        ['eva','eva-uncensored','puter','pollinations','gemini','openai','claude','qwen','lmstudio','ollama'].forEach(function(k) {
           var card = document.getElementById('aicard-'+k);
           if (!card) return;
           var active = k === v;
-          card.style.border = '2px solid '+(active?'var(--cyan)':'rgba(255,255,255,0.08)');
-          card.style.background = active?'rgba(0,220,220,0.07)':'rgba(255,255,255,0.02)';
+          if (k === 'eva-uncensored') {
+            card.style.border = '2px solid '+(active?'#ef4444':'rgba(239,68,68,0.34)');
+            card.style.background = active?'rgba(239,68,68,0.12)':'rgba(239,68,68,0.045)';
+          } else if (k === 'eva') {
+            card.style.border = '2px solid '+(active?'#a855f7':'rgba(168,85,247,0.28)');
+            card.style.background = active?'rgba(168,85,247,0.12)':'rgba(168,85,247,0.04)';
+          } else {
+            card.style.border = '2px solid '+(active?'var(--cyan)':'rgba(255,255,255,0.08)');
+            card.style.background = active?'rgba(0,220,220,0.07)':'rgba(255,255,255,0.02)';
+          }
           /* check mark */
           var existing = card.querySelector('.aicard-check');
           if (active && !existing) {
             var chk = document.createElement('div');
             chk.className = 'aicard-check';
-            chk.style.cssText = 'position:absolute;top:10px;left:10px;color:var(--cyan);font-size:0.9em;';
+            chk.style.cssText = 'position:absolute;top:12px;left:12px;color:'+(k==='eva-uncensored'?'#f87171':'var(--cyan)')+';font-size:0.9em;font-weight:800;';
             chk.textContent = '✓';
             card.appendChild(chk);
           } else if (!active && existing) {
@@ -462,12 +518,12 @@ function renderSettings(section) {
         if (warn) warn.style.display = v==='qwen' ? '' : 'none';
 
         /* Champs API/URL */
-        ['Eva','Gemini','OpenAI','Claude','LMStudio','Ollama'].forEach(function(x){
+        ['Eva','EvaUncensored','Gemini','OpenAI','Claude','LMStudio','Ollama'].forEach(function(x){
           var f = document.getElementById('apiKeyField'+x); if(f) f.style.display='none';
         });
         var puterF = document.getElementById('puterConnectField');
         if (puterF) puterF.style.display = v==='puter' ? '' : 'none';
-        var apiShow = {eva:'Eva',gemini:'Gemini',openai:'OpenAI',claude:'Claude',lmstudio:'LMStudio',ollama:'Ollama'}[v];
+        var apiShow = {eva:'Eva','eva-uncensored':'EvaUncensored',gemini:'Gemini',openai:'OpenAI',claude:'Claude',lmstudio:'LMStudio',ollama:'Ollama'}[v];
         if (apiShow) { var f=document.getElementById('apiKeyField'+apiShow); if(f) f.style.display=''; }
 
         /* Modèles */
@@ -748,6 +804,7 @@ function renderSettings(section) {
     var _curProv = (S.config && S.config.aiProvider) || '?';
     var _modelKeyByProv = {
       eva: 'evaModel',
+      'eva-uncensored': 'evaUncensoredModel',
       puter: 'puterModel',
       pollinations: 'pollinationsModel',
       gemini: 'geminiModel',
@@ -758,7 +815,8 @@ function renderSettings(section) {
       ollama: 'ollamaModel'
     };
     var _defaultModelByProv = {
-      eva: 'EVA-Expert',
+      eva: 'EVA-Equilibre',
+      'eva-uncensored': 'EVA-Equilibre-Uncensored',
       puter: 'gpt-4o-mini',
       pollinations: 'openai',
       gemini: 'gemini-2.5-flash',
@@ -770,7 +828,7 @@ function renderSettings(section) {
     };
     var _mkCur = _modelKeyByProv[_curProv];
     var _curModel = (_mkCur && S.config && S.config[_mkCur]) || _defaultModelByProv[_curProv] || '—';
-    var _provLabel = { pollinations:'Pollinations', gemini:'Google Gemini', puter:'Puter Cloud', openai:'OpenAI', claude:'Claude', qwen:'Local Privé', eva:'E.V.A Local', lmstudio:'LM Studio', ollama:'Ollama' }[_curProv] || _curProv;
+    var _provLabel = { pollinations:'Pollinations', gemini:'Google Gemini', puter:'Puter Cloud', openai:'OpenAI', claude:'Claude', qwen:'Local Privé', eva:'EVA IA [LOCAL]', 'eva-uncensored':'EVA IA Uncensored [LOCAL]', lmstudio:'LM Studio', ollama:'Ollama' }[_curProv] || _curProv;
 
     // Date d'inscription
     var _joinDate = '—';
@@ -1739,7 +1797,7 @@ async function saveAISettings() {
   /* Modèle sélectionné pour ce provider */
   var modelSel = document.getElementById('sModel');
   if (modelSel && modelSel.value) {
-    var mk = {eva:'evaModel',puter:'puterModel',pollinations:'pollinationsModel',gemini:'geminiModel',openai:'openaiModel',claude:'claudeModel',qwen:'qwenModel'}[prov];
+    var mk = {eva:'evaModel','eva-uncensored':'evaUncensoredModel',puter:'puterModel',pollinations:'pollinationsModel',gemini:'geminiModel',openai:'openaiModel',claude:'claudeModel',qwen:'qwenModel'}[prov];
     if (mk) S.config[mk] = modelSel.value;
   }
   k = document.getElementById('sApiKeyGemini'); if(k) S.config.geminiApiKey = k.value.trim();

@@ -154,9 +154,14 @@ function updateProviderLabel(p) {
 ═══════════════════════════════════════════════════ */
 var CONV_MODELS = {
   eva: [
-    { id:'EVA-Expert', label:'EVA Expert — 3B · Local Recommandé' },
-    { id:'EVA-Codeur', label:'EVA Codeur — 1.5B · Code & Scripts' },
-    { id:'EVA-Rapide', label:'EVA Rapide — 1B · Ultra-rapide' }
+    { id:'EVA-Rapide',    label:'EVA-Rapide — 0.8B · Local (Prochainement)' },
+    { id:'EVA-Equilibre', label:'EVA-Equilibre — 2B · Local (Prochainement)' },
+    { id:'EVA-Expert',    label:'EVA-Expert — 4B · Local (Prochainement)' }
+  ],
+  'eva-uncensored': [
+    { id:'EVA-Rapide-Uncensored',    label:'EVA-Rapide-Uncensored — 0.8B · Sans filtre (Prochainement)' },
+    { id:'EVA-Equilibre-Uncensored', label:'EVA-Equilibre-Uncensored — 2B · Sans filtre (Prochainement)' },
+    { id:'EVA-Expert-Uncensored',    label:'EVA-Expert-Uncensored — 4B · Sans filtre (Prochainement)' }
   ],
   puter: [
     { id:'gpt-4o-mini', label:'GPT-4o Mini — Rapide' },
@@ -206,7 +211,7 @@ window.getActiveProvider = getActiveProvider;
 function getActiveModel() {
   if (S.conv && S.conv.model) return S.conv.model;
   var prov = getActiveProvider();
-  var mk = {eva:'evaModel',puter:'puterModel',pollinations:'pollinationsModel',gemini:'geminiModel',openai:'openaiModel',claude:'claudeModel',qwen:'qwenModel'}[prov];
+  var mk = {eva:'evaModel','eva-uncensored':'evaUncensoredModel',puter:'puterModel',pollinations:'pollinationsModel',gemini:'geminiModel',openai:'openaiModel',claude:'claudeModel',qwen:'qwenModel'}[prov];
   var fromCfg = mk && S.config[mk];
   var models = CONV_MODELS[prov];
   return fromCfg || (models && models[0] && models[0].id) || '';
@@ -215,9 +220,23 @@ window.getActiveModel = getActiveModel;
 
 /* Icônes SVG minimalistes par provider pour le sélecteur de modèle */
 var _PROV_COLORS = {
-  eva:'#00d4ff', puter:'#94a3b8', pollinations:'#f472b6', gemini:'#60a5fa',
+  eva:'#a855f7', 'eva-uncensored':'#ef4444', puter:'#94a3b8', pollinations:'#f472b6', gemini:'#60a5fa',
   openai:'#34d399', claude:'#c084fc', qwen:'#fbbf24', lmstudio:'#a78bfa', ollama:'#cbd5e1'
 };
+
+function syncUncensoredChatNotice(provOverride, modelOverride) {
+  var prov = provOverride !== undefined ? provOverride : getActiveProvider();
+  var modelId = modelOverride !== undefined ? modelOverride : getActiveModel();
+  var isUnc = (prov === 'eva-uncensored') || /uncensored/i.test(String(modelId || ''));
+  var viewChat = document.getElementById('viewChat');
+  var bgNotice = document.getElementById('evaUncensoredBgNotice');
+  var topBar = document.getElementById('evaUncensoredTopBar');
+  if (viewChat) viewChat.classList.toggle('eva-uncensored-active', isUnc);
+  if (bgNotice) bgNotice.hidden = !isUnc;
+  if (topBar) topBar.hidden = !isUnc;
+  return isUnc;
+}
+window.syncUncensoredChatNotice = syncUncensoredChatNotice;
 function _getModelSvgIcon(prov) {
   var c = _PROV_COLORS[prov] || '#94a3b8';
   return '<svg viewBox="0 0 16 16" width="13" height="13" style="display:block;flex-shrink:0;"><circle cx="8" cy="8" r="4.5" fill="' + c + '" opacity="0.22"/><circle cx="8" cy="8" r="2.4" fill="' + c + '"/></svg>';
@@ -261,8 +280,9 @@ function updateModelSelectUI() {
   if (iconEl)  iconEl.innerHTML  = iconSvg;
   if (labelEl) labelEl.textContent = curModel ? curModel.label : '';
 
-  /* Mettre à jour les capacités d'attachement selon le modèle sélectionné */
+  /* Mettre à jour les capacités d'attachement & le bandeau légal Uncensored permanent */
   updateAttachCapabilities(prov, cur);
+  syncUncensoredChatNotice(prov, cur);
 }
 
 function selectModelOption(el) {
@@ -317,13 +337,14 @@ function changeConvModel(modelId) {
   if (!S.conv) S.conv = {};
   S.conv.model = modelId;
   var prov = getActiveProvider();
-  var mk = {eva:'evaModel',puter:'puterModel',pollinations:'pollinationsModel',gemini:'geminiModel',openai:'openaiModel',claude:'claudeModel',qwen:'qwenModel'}[prov];
+  var mk = {eva:'evaModel','eva-uncensored':'evaUncensoredModel',puter:'puterModel',pollinations:'pollinationsModel',gemini:'geminiModel',openai:'openaiModel',claude:'claudeModel',qwen:'qwenModel'}[prov];
   if (mk) S.config[mk] = modelId;
   if (window.EVAChatHandler) {
     window.EVAChatHandler.initChatHandler(S.config);
   }
-  /* Mettre à jour les capacités d'attachement pour le nouveau modèle */
+  /* Mettre à jour les capacités d'attachement & l'avertissement légal Uncensored */
   updateAttachCapabilities(prov, modelId);
+  syncUncensoredChatNotice(prov, modelId);
   if (S.convId && S.user) {
     db.collection('users').doc(S.user.uid).collection('conversations').doc(S.convId)
       .update({ aiProvider: prov, aiModel: modelId }).catch(function(e){ console.warn('[CONV] model save:',e); });

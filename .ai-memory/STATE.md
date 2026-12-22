@@ -1,6 +1,19 @@
 # STATE — E.V.A Multiplateforme
 
-- **Phase actuelle** : **Raccordement Astral Mail, Brand Kit commun (`br-logo-eva`) & Archives PDF v1.1** (`v5.6.64` Desktop publiée sur GitHub Releases).
+- **Phase actuelle** : **Sections locales `EVA IA` & `EVA IA Uncensored` (Prochainement), avertissement légal rouge permanent & CGU** (`v5.6.65` Desktop publiée sur GitHub Releases).
+- **EVA IA & EVA IA Uncensored (2026-12-22 — v5.6.65)** :
+  - **Catalogue & Providers (`providers.js`, `settings-panel.js`, `chat-session.js`)** : suppression des anciens LLM E.V.A (`EVA-Expert 3B`, `EVA-Codeur 1.5B`, `EVA-Rapide 1B`) remplacés par **2 grandes sections distinctes** (`PROCHAINEMENT`) :
+    - **`EVA IA`** `[LOCAL]` : `EVA-Rapide` (`0.8B`), `EVA-Equilibre` (`2B`), `EVA-Expert` (`4B`) (GGUF `Q8_0`/`Q6_K` & ONNX WebGPU `q4f16`).
+    - **`EVA IA Uncensored`** `[LOCAL]` `[UNCENSORED]` : `EVA-Rapide-Uncensored` (`0.8B`), `EVA-Equilibre-Uncensored` (`2B`), `EVA-Expert-Uncensored` (`4B`).
+    - `preloadLocalModel` ignore les modèles `comingSoon: true` ; `EvaProvider`/`EvaUncensoredProvider` retournent un message clair « Prochainement » sans lancer de téléchargement erroné.
+  - **Avertissement rouge permanent responsive (`chat.html`, `eva-pc/web/chat.html`, `assets/styles/chat.css`, `chat-session.js`)** : grand filigrane rouge `#evaUncensoredBgNotice` (`pointer-events: none`, `z-index: 2`, aucun bouton fermer) + barre supérieure non fermable `#evaUncensoredTopBar`, responsive mobile (`<= 640px`), tablette, PC et TV (`>= 1920px`), pilotés par `syncUncensoredChatNotice()` ; `#chat-splash` PC préservé intact.
+  - **Pages publiques & légales (`conditions.html`, `privacy.html`, `index.html`)** : bloc rouge d'exclusion de responsabilité dédié dans `conditions.html` (Astral met uniquement à disposition un outil local ; seul l'utilisateur est responsable du contenu généré, y compris illégal ; zéro mention des clés dev).
+  - **Coordination Astral Hub** : note `amsg-mxxzzfyk-2667` envoyée vers `Sous-Agent Eva — Division LLM` (`channel: "division-llm"`, `status: "pending_approval"` — à valider dans *Validations & Demandes* sur Astral Hub). Vérification bibliothèque : `ASTRAL_MAIL_WEBHOOK_SECRET` (`lib_bd8f6804-d392-4b6f-9271-a03e5458df7b`) présent en métadonnées (lecture de la valeur secrète non autorisée par la clé agent `librarySecretsRead: false`, non exposée).
+- **Vérifications exécutées (v5.6.65)** :
+  - `node --check` sur `6` fichiers JS (Web + PC) : OK ;
+  - `verify_fixes.cjs` : **`14/14`** passés (Test 14 : catalogue 3+3, absence `EVA-Codeur`, `coming-soon`, avertissement sans bouton fermer, `syncUncensoredChatNotice`, CGU/privacy/index, `#chat-splash` PC, parité Web ↔ PC) ;
+  - `npx tsc --noEmit` (`eva-pc/`) : exit `0`.
+- **Historique v5.6.64** (`afaa69f`, `E.V.A-Setup-5.6.64.exe`) :
 - **Astral Mail, Brand Kit & Hub (2026-12-21 — v5.6.64)** :
   - **Proxy serverless Astral Mail (`EVA_V4_fixed_v4/api/astral/mail.js`, `lib/astral/astralMailCore.js`)** : `7` fonctions Vercel au total (≤ 12 Hobby). Proxifie `https://www.astraltechnologie.fr/api/mail/*` (`status`, `identities`, `identity-upsert`, `inbox`, `outbox`, `mark-read`, `star`, `move`, `delete-inbox`, `delete-outbox`, `contacts`, `contact-save`, `contact-delete`, `me-prefs`, `save-prefs`, `send`, `welcome`, `report-alert`, `support-reply`).
   - **Isolation JWT Astral (`firestore.rules`, `lib/astral/astralCore.js`)** : `users/{uid}/astralPrivate/session` verrouillé `allow read, write: if false;` (stocke `ssoToken` / `employeeSessionToken` côté backend uniquement ; `sessionToken` retiré de la réponse publique `employee-verify`). Le badge employé R-TOTP permanent reste actif même si le JWT webmail expire (`ASTRAL_MAIL_REAUTH_REQUIRED`).
@@ -9,6 +22,7 @@
   - **Astral Hub / Brand Kit / Archives B2** :
     - Message Division LLM `amsg-mxwqc1ht-rija` marqué lu.
     - Logo officiel **`br-logo-eva`** enregistré dans `brand_assets` (`projectId: "p-i3qhju-mxwibu6j"`).
+    - Identité mail officielle **`eva@astraltechnologie.fr`** créée et vérifiée via `POST / GET /api/agent/mail/identities` (`id: "eva"`, `projectId: "p-i3qhju-mxwibu6j"`, `createdBy: "Agent Global de Projet — Eva"`, `logoUrl: eva-logo.png`, `avatarUrl: eva-icon.png`, `2026-12-21T23:33:37.168Z`).
     - Fiche projet `p-i3qhju-mxwibu6j` mise à jour (suite officielle EVA V1 Stable 6 modèles GGUF & ONNX WebGPU sans mention `Qwen WebGPU` + Astral Mail), devlog interne `upd-mxxvo3ra-26g` (`targetMode: "official_only"`, `announce: false`).
     - Dossiers PDF vivants **`v1.1`** téléversés en HTTP `201` (`storageKind: "b2"`, `isLatest: true`, `autoCensored: false`) : `eva-guide-officiel` (`arc-yyrbnp-mxxvpl6o`, `142409` octets, `L2+`) et `eva-architecture-securite` (`arc-2xf3qh-mxxvpmm8`, `143878` octets, `L4+`).
   - **Variables Vercel optionnelles (e-mails transactionnels serveur E.V.A)** : `ASTRAL_MAIL_WEBHOOK_SECRET`, `ASTRAL_MAIL_EVA_IDENTITY_ID` (défaut `eva`), `EVA_SUPPORT_ALERT_EMAIL`.
