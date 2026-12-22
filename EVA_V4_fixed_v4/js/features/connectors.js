@@ -968,83 +968,102 @@
     return accs;
   }
 
-  function buildSystemPromptAddendum() {
+  function buildSystemPromptAddendum(opts) {
+    opts = opts || {};
+    var q = String(opts.query || '');
+    var hasQuery = q.length > 0;
+    var needCal = !hasQuery || /\b(agenda|calendrier|rdv|rendez[-\s]?vous|[eé]v[eé]nements?|planning|demain|semaine|planifi\w*|programme\w*)\b/i.test(q);
+    var needMail = !hasQuery || /\b(mails?|e-?mails?|gmail|astral\s*mail|courriels?|bo[iî]te|message\s+[àa]|envoi\w*|r[eé]pond\w*|contacts?)\b/i.test(q);
+    var needDrive = !hasQuery || /\b(drive|google\s+drive|fichiers?|documents?|partag\w*)\b/i.test(q);
+    var needGithub = !hasQuery || /\b(github|repo|d[eé]p[oô]ts?|issue\w*|commit\w*|pull\s*request)\b/i.test(q);
+    var needSocial = !hasQuery || /\b(slack|discord|webhook|salon|canal)\b/i.test(q);
+    var needCustom = !hasQuery || /\b(mcp|codemod|connecteur\w*|outil\w*|notion|linear|spotify)\b/i.test(q);
+
     var st = loadState();
     var parts = [];
+    var compactActive = [];
     var disabled = [];
+
     if (st.calendar.mode !== 'off') {
-      parts.push(
-        '• Google Agenda [' + st.calendar.mode.toUpperCase() + (st.calendar.mcpUrl ? (' — ' + st.calendar.mcpUrl) : (' — ' + _describeSectionAccounts('calendar'))) + '] : ' +
-        'utilise [ACTION:{"type":"gws_calendar","op":"list|create|update|delete","query":"...","range":"2weeks|month|year|all","accountEmail":"optionnel: primary ou email","accountEmails":["optionnel"],"title":"...","start":"ISO","end":"ISO","id":"..."}] — par défaut "list" couvre uniquement les 14 prochains jours (utilise "range":"month"|"year"|"all" seulement si l\'utilisateur demande plus loin). Toute écriture exige validation humaine.'
-      );
-    } else {
-      disabled.push('Google Agenda');
-    }
+      if (needCal) {
+        parts.push('• Agenda [' + st.calendar.mode.toUpperCase() + ' · ' + _describeSectionAccounts('calendar') + ']: [ACTION:{"type":"gws_calendar","op":"list|create|update|delete","query":"...","range":"2weeks|month|year|all","accountEmail":"opt","title":"...","start":"ISO","end":"ISO","id":"..."}] (écriture soumise à confirmation).');
+      } else {
+        compactActive.push('Agenda');
+      }
+    } else disabled.push('Google Agenda');
+
     if (st.gmail.mode !== 'off') {
-      parts.push(
-        '• Gmail [' + st.gmail.mode.toUpperCase() + (st.gmail.mcpUrl ? (' — ' + st.gmail.mcpUrl) : (' — ' + _describeSectionAccounts('gmail'))) + '] : ' +
-        'utilise [ACTION:{"type":"gws_gmail","op":"list|read|draft|send|delete","query":"is:unread|newer_than:7d","accountEmail":"optionnel: primary ou email","accountEmails":["optionnel"],"to":"nom contact ou email","subject":"...","body":"...","id":"..."}] — n\'appelle JAMAIS op:"list" si l\'utilisateur demande seulement d\'envoyer/rédiger un e-mail. Si l\'utilisateur a plusieurs comptes Gmail et ne précise pas lequel utiliser pour envoyer, laisse accountEmail vide (il choisira dans la carte de validation) ou demande-lui. Pour "send", rédige toujours un bel e-mail structuré (en utilisant le Cerveau/profil et l\'événement récupéré si besoin). JAMAIS d\'envoi ni suppression sans confirmation humaine.'
-      );
-    } else {
-      disabled.push('Gmail');
-    }
+      if (needMail) {
+        parts.push('• Gmail [' + st.gmail.mode.toUpperCase() + ' · ' + _describeSectionAccounts('gmail') + ']: [ACTION:{"type":"gws_gmail","op":"list|read|draft|send|delete","query":"is:unread|newer_than:7d","accountEmail":"opt","to":"nom/email","subject":"...","body":"...","id":"..."}] (jamais list si seulement envoi ; confirmation humaine obligatoire).');
+      } else {
+        compactActive.push('Gmail');
+      }
+    } else disabled.push('Gmail');
+
     var astralMailSum = (w.EVAAstral && typeof w.EVAAstral.getAstralIdentitySummary === 'function')
       ? w.EVAAstral.getAstralIdentitySummary() : null;
     if (astralMailSum && (astralMailSum.hasAstralConnect || astralMailSum.hasCertifiedEmployee) && w.EVAAstralMail) {
-      parts.push(
-        '• Astral Mail (@astraltechnologie.fr — templates officiels Astral Hub) : ' +
-        'utilise [ACTION:{"type":"astral_mail","op":"list|send","folder":"inbox|clients|sent|spam","template":"custom|support_reply|project_update|invitation|newsletter|security_alert|maintenance","identityId":"optionnel (ex: eva)","to":"destinataire@exemple.com","subject":"...","body":"...","ctaLabel":"optionnel","ctaUrl":"optionnel"}] — privilégie Astral Mail pour tout e-mail officiel Astral/E.V.A, support ou mise à jour projet. JAMAIS d\'envoi sans confirmation humaine.'
-      );
+      if (needMail) {
+        parts.push('• Astral Mail (@astraltechnologie.fr): [ACTION:{"type":"astral_mail","op":"list|send","folder":"inbox|clients|sent|spam","template":"custom|support_reply|project_update|invitation|newsletter|security_alert|maintenance","identityId":"opt:eva","to":"email","subject":"...","body":"..."}] (confirmation humaine obligatoire).');
+      } else {
+        compactActive.push('Astral Mail');
+      }
     }
+
     if (st.gdrive.mode !== 'off') {
-      parts.push(
-        '• Google Drive [' + st.gdrive.mode.toUpperCase() + (st.gdrive.mcpUrl ? (' — ' + st.gdrive.mcpUrl) : (' — ' + _describeSectionAccounts('gdrive'))) + '] : ' +
-        'recherche via [ACTION:{"type":"gdrive_query","query":"nom du fichier ou vide","accountEmail":"optionnel","accountEmails":["optionnel"]}] ; pour envoyer un fichier Drive par e-mail à un contact, utilise [ACTION:{"type":"gdrive_send","query":"nom du fichier","to":"nom contact ou email","subject":"...","message":"..."}].'
-      );
-    } else {
-      disabled.push('Google Drive');
+      if (needDrive) {
+        parts.push('• Drive [' + st.gdrive.mode.toUpperCase() + ' · ' + _describeSectionAccounts('gdrive') + ']: [ACTION:{"type":"gdrive_query","query":"..."}] ou [ACTION:{"type":"gdrive_send","query":"...","to":"nom/email","subject":"...","message":"..."}].');
+      } else {
+        compactActive.push('Drive');
+      }
+    } else disabled.push('Google Drive');
+
+    if (needMail) {
+      parts.push('• Contacts: [ACTION:{"type":"eva_contact","op":"upsert|delete|list","name":"...","email":"...","phone":"opt","notes":"opt"}].');
     }
-    parts.push('• Carnet de Contacts : gère les contacts Firebase via [ACTION:{"type":"eva_contact","op":"upsert|delete|list","name":"Nom","email":"adresse@exemple.com","phone":"optionnel","notes":"relation/contexte optionnel"}].');
-    if (st.spotify && st.spotify.mode !== 'off') {
-      parts.push('• Spotify & Médias [' + st.spotify.mode.toUpperCase() + '] : connecté.');
-    }
-    if (st.notion.mode !== 'off') {
-      parts.push('• Notion [' + st.notion.mode.toUpperCase() + '] : actif en complément des Notes E.V.A (jamais en doublon).');
-    }
+    if (st.spotify && st.spotify.mode !== 'off') compactActive.push('Spotify');
+    if (st.notion && st.notion.mode !== 'off') compactActive.push('Notion');
     if (st.github.mode !== 'off') {
-      parts.push('• GitHub [' + st.github.mode.toUpperCase() + '] : utilise [ACTION:{"type":"github_query","op":"repos|issues|search","repo":"owner/repo","query":"..."}].');
+      if (needGithub) parts.push('• GitHub: [ACTION:{"type":"github_query","op":"repos|issues|search","repo":"owner/repo","query":"..."}].');
+      else compactActive.push('GitHub');
     }
     if (st.slack.mode !== 'off' || st.discord.mode !== 'off') {
-      parts.push('• Slack/Discord : message webhook via [ACTION:{"type":"slack_query","service":"slack|discord","message":"..."}] (validation requise).');
+      if (needSocial) parts.push('• Slack/Discord: [ACTION:{"type":"slack_query","service":"slack|discord","message":"..."}] (validation requise).');
+      else compactActive.push('Slack/Discord');
     }
     if (st.customMcps && st.customMcps.length) {
       st.customMcps.forEach(function(m) {
-        if (m.enabled === false) {
-          disabled.push(m.name);
-          return;
-        }
-        if (m.type === 'codemod') {
-          parts.push('• Code Mode « ' + m.name + ' » : exécute via [ACTION:{"type":"codemod_call","connector":"' + m.name + '","args":{...}}]' + (m.tool ? (' (action: ' + m.tool + ')') : ''));
+        if (m.enabled === false) { disabled.push(m.name); return; }
+        if (needCustom) {
+          if (m.type === 'codemod') {
+            parts.push('• CodeMode « ' + m.name + ' »: [ACTION:{"type":"codemod_call","connector":"' + m.name + '","args":{...}}]');
+          } else {
+            var tList = (m.tools || []).map(function(t) { return t.name; }).slice(0, 6).join(', ');
+            parts.push('• MCP « ' + m.name + ' »: [ACTION:{"type":"mcp_call","server":"' + m.name + '","tool":"<nom>","args":{...}}]' + (tList ? (' (' + tList + ')') : ''));
+          }
         } else {
-          var tList = (m.tools || []).map(function(t) { return t.name; }).slice(0, 8).join(', ');
-          parts.push('• MCP « ' + m.name + ' » : appelle un outil via [ACTION:{"type":"mcp_call","server":"' + m.name + '","tool":"<nom>","args":{...}}]' + (tList ? (' (outils: ' + tList + ')') : ''));
+          compactActive.push(m.name);
         }
       });
     }
+
     var out = '';
     if (parts.length) {
-      out += '\n\n[CONNECTEURS ACTIFS — EXÉCUTION DIRECTE]\n' +
-        'RÈGLE OBLIGATOIRE : Si l\'utilisateur demande ses rendez-vous/agenda, ses e-mails, ses fichiers Drive, un contact ou d\'envoyer un mail/fichier, inclus IMPÉRATIVEMENT le tag [ACTION:{...}] correspondant dans cette réponse.\n' +
-        parts.join('\n');
+      out += '[CONNECTEURS]\n' + parts.join('\n');
     }
-    var contacts = getContacts();
-    if (contacts.length) {
-      out += '\n\n[CONTACTS ENREGISTRÉS]\n' + contacts.slice(0, 35).map(function(c) {
-        return '- ' + c.name + ' <' + c.email + '>' + (c.phone ? (' · Tél: ' + c.phone) : '') + (c.notes ? (' · Note: ' + c.notes) : '');
-      }).join('\n');
+    if (compactActive.length) {
+      out += (out ? '\n' : '') + 'Connecteurs disponibles: ' + compactActive.join(', ') + '.';
     }
-    if (disabled.length) {
-      out += '\n[CONNECTEURS DÉSACTIVÉS PAR L\'UTILISATEUR] : ' + disabled.join(', ') + ' — indique clairement à l\'utilisateur qu\'il(s) sont désactivé(s) et peuvent être réactivés dans Paramètres → Connecteurs.';
+    if (needMail) {
+      var contacts = getContacts();
+      if (contacts.length) {
+        out += '\nContacts: ' + contacts.slice(0, 25).map(function(c) {
+          return c.name + ' <' + c.email + '>';
+        }).join(', ');
+      }
+    }
+    if (disabled.length && (needCal || needMail || needDrive || needCustom || !hasQuery)) {
+      out += '\nDésactivés (Paramètres → Connecteurs): ' + disabled.join(', ') + '.';
     }
     return out;
   }

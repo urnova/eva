@@ -175,7 +175,7 @@ async function _getOrCreateWebLLMEngine(modelId, label, opts = {}) {
 }
 
 function _formatNativeMessages(messages, systemPrompt) {
-  const sys = String(systemPrompt || 'Tu es EVA, assistante IA bienveillante créée par Astral Technologie.').slice(0, 7500);
+  const sys = String(systemPrompt || 'Tu es EVA, assistante IA bienveillante créée par Astral Technologie.').slice(0, 12000);
   const raw = (Array.isArray(messages) ? messages : [])
     .filter(m => m && (m.role === 'user' || m.role === 'assistant'))
     .slice(-8)

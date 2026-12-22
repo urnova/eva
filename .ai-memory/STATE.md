@@ -1,6 +1,21 @@
 # STATE — E.V.A Multiplateforme
 
-- **Phase actuelle** : **DA cartes EVA IA alignée, suppression de compte par OTP e-mail 6 chiffres & refonte complète `onboarding.html`** (`v5.6.66` Desktop publiée sur GitHub Releases).
+- **Phase actuelle** : **Refonte modulaire du Prompt Système E.V.A V1.0 (`EVAPromptBuilder`)** (`v5.6.67` Desktop publiée sur GitHub Releases).
+- **Correctifs v5.6.67 (2026-12-22)** :
+  - **Nouveau moteur modulaire `js/app/prompt-builder.js` (Web & PC)** : remplace le monolithe `SYS` (`17 731` car. / `~4 926` tokens seuls, jusqu'à `~7 500` tokens avec connecteurs, mémoire, ton dupliqué et `cwDevices` dupliqué) par un assemblage compact, sans contradictions ni doublons :
+    - `Simple Salut (cloud)` : **`1 571` car. (`~437` tokens)** (**-91 %** vs `SYS` seul) ;
+    - `Simple Salut (local)` : **`1 332` car. (`~370` tokens)** (**-92 %** vs `SYS` seul) ;
+    - `Simple Salut (cloud + mémoire + Astral + 2 PC)` : **`2 948` car. (`~819` tokens)** ;
+    - `Complexe (PDF + Mail + CloudWorks 2 PC + mémoire + Astral + recherche + géo)` : **`4 471` car. (`~1 242` tokens)** ;
+    - `CloudWorks 1 PC (local)` : **`1 666` car. (`~463` tokens)** ; `Uncensored (local)` : **`1 476` car. (`~410` tokens)** ; `Où suis-je + météo` : **`1 669` car. (`~464` tokens)**.
+  - **Capacités & schémas à la demande (`prompt-builder.js`, `connectors.js`)** : index `[CAPACITÉS]` toujours présent, schémas JSON `[ACTION:{...}]` (PDF/Excel/PPTX/CSV/TXT, CloudWorks, Médias, `send_report`, `chart`, connecteurs Gmail/Astral Mail/Agenda/Drive/GitHub/Slack/Discord/MCP/Codemod) injectés uniquement quand pertinents (`buildSystemPromptAddendum({ query })`). Règle CloudWorks stricte `0` PC (impossible) / `1` PC (sélection auto `deviceId`) / `2+` PC (demander la cible).
+  - **Correctifs pipeline (`core.js`, `messages.js`, `chat-handler.js`, `providers.js`, `chat.html` Web & PC)** : suppression de l'URL morte `eva-assistant.replit.app` et de l'ancien thème cuivre dans `SYS`, `getDynamicSysPrompt()` délégué à `EVAPromptBuilder`, source unique pour le ton (`skipToneAppend: true`), ajout de `'eva-uncensored'` dans `_isLocalProv`, relèvement du garde-fou `_formatNativeMessages` de `7 500` → `12 000` caractères, chargement de `prompt-builder.js` avant `messages.js` (`#chat-splash` PC préservé).
+- **Vérifications exécutées (v5.6.67)** :
+  - `node --check` sur `6` fichiers JS (Web + PC, `12` contrôles) : OK (`0` erreur) ;
+  - `verify_fixes.cjs` : **`16/16`** passés (incluant Test 16 : budgets tokens, gating à la demande, CloudWorks `0/1/2+`, mode compact `connectors.js`, `skipToneAppend`, directive Uncensored, géo 2e personne, `#chat-splash` PC et parité Web ↔ PC) ;
+  - `npx tsc --noEmit` (`eva-pc/`) : exit `0` ;
+  - `node deploy.js` (`eva-pc` v5.6.67) : compilé + `E.V.A-Setup-5.6.67.exe` publié sur GitHub Releases (`tag=v5.6.67`).
+- **Historique v5.6.66 (`2f30d42`)** : **DA cartes EVA IA alignée, suppression de compte par OTP e-mail 6 chiffres & refonte complète `onboarding.html`**.
 - **Correctifs v5.6.66 (2026-12-22)** :
   - **Cartes `EVA IA` & `EVA IA Uncensored` alignées (`settings-panel.js`)** : passage au format centré identique à `Google Gemini` / `Pollinations` (`padding: 16px 14px`, badge `LOCAL` unique en haut à droite, retrait du filtre `hue-rotate(140deg)` vert et des pilules empilées).
   - **Suppression de compte sécurisée par OTP e-mail 6 chiffres (`api/astral/mail.js`, `lib/astral/astralMailCore.js`, `js/app/admin.js`)** :
@@ -20,7 +35,15 @@
     - `preloadLocalModel` ignore les modèles `comingSoon: true` ; `EvaProvider`/`EvaUncensoredProvider` retournent un message clair « Prochainement » sans lancer de téléchargement erroné.
   - **Avertissement rouge permanent responsive (`chat.html`, `eva-pc/web/chat.html`, `assets/styles/chat.css`, `chat-session.js`)** : grand filigrane rouge `#evaUncensoredBgNotice` (`pointer-events: none`, `z-index: 2`, aucun bouton fermer) + barre supérieure non fermable `#evaUncensoredTopBar`, responsive mobile (`<= 640px`), tablette, PC et TV (`>= 1920px`), pilotés par `syncUncensoredChatNotice()` ; `#chat-splash` PC préservé intact.
   - **Pages publiques & légales (`conditions.html`, `privacy.html`, `index.html`)** : bloc rouge d'exclusion de responsabilité dédié dans `conditions.html` (Astral met uniquement à disposition un outil local ; seul l'utilisateur est responsable du contenu généré, y compris illégal ; zéro mention des clés dev).
-  - **Coordination Astral Hub** : note `amsg-mxxzzfyk-2667` envoyée vers `Sous-Agent Eva — Division LLM` (`channel: "division-llm"`, `status: "pending_approval"` — à valider dans *Validations & Demandes* sur Astral Hub). Vérification bibliothèque : `ASTRAL_MAIL_WEBHOOK_SECRET` (`lib_bd8f6804-d392-4b6f-9271-a03e5458df7b`) présent en métadonnées (lecture de la valeur secrète non autorisée par la clé agent `librarySecretsRead: false`, non exposée).
+  - **Coordination Astral Hub** :
+    - Réponse reçue et marquée lue de `Sous-Agent Eva — Division LLM` : **`amsg-mxyr71mt-r5wd`** (en réponse à `amsg-mxyr2z50-30w4`).
+    - **Décision release** : **MAINTENIR `"Prochainement"` (NO-GO production en attente de la V1.1)** suite au benchmark CUDA (`serious-v1-cuda`) — fuite d'identité EN sur 6/6 modèles, fragilité logique/code sur 2B (`EVA-Equilibre` 86.5 %, `Uncensored` 79.6 %), 1 refus résiduel EN sur `EVA-Expert-Uncensored`.
+    - **Spécifications figées reçues (susceptibles de varier légèrement en V1.1)** :
+      - `EVA-Rapide` / `-Uncensored` : `EVA-Rapide[-Uncensored]-Q8_0.gguf` (`774.2 Mo`), ONNX `q4f16` (`635.2 Mo`), cible `4 Go RAM / 2 Go VRAM`, CUDA `56.7%` (`202.3 tok/s`) / `60.4%` (`204.4 tok/s`).
+      - `EVA-Equilibre` / `-Uncensored` : `EVA-Equilibre[-Uncensored]-Q8_0.gguf` (`1918.8 Mo`), ONNX `q4f16` (`1527.2 Mo`), cible `8 Go RAM / 4 Go VRAM`, CUDA `86.5%` (`124.1 tok/s`) / `79.6%` (`129.2 tok/s`).
+      - `EVA-Expert` / `-Uncensored` : `EVA-Expert[-Uncensored]-Q6_K.gguf` (`3303.6 Mo`), ONNX `q4f16` (`2881.5 Mo`), cible `12–16 Go RAM / 6–8 Go VRAM`, CUDA `98.3%` (`79.2 tok/s`) / `95.8%` (`81.0 tok/s`).
+    - Note : le message `amsg-mxyr71mt-r5wd` a été tronqué à `2000` caractères juste après `2. URLs`. Archives Division LLM `v1.0.1` citées : `arc-itblda-mxws39ik` (L2) et `arc-cqk16x-mxws3b7j` (L4).
+    - Vérification bibliothèque : `ASTRAL_MAIL_WEBHOOK_SECRET` (`lib_bd8f6804-d392-4b6f-9271-a03e5458df7b`) présent en métadonnées (lecture de la valeur secrète non autorisée par la clé agent `librarySecretsRead: false`, non exposée).
 - **Vérifications exécutées (v5.6.65)** :
   - `node --check` sur `6` fichiers JS (Web + PC) : OK ;
   - `verify_fixes.cjs` : **`14/14`** passés (Test 14 : catalogue 3+3, absence `EVA-Codeur`, `coming-soon`, avertissement sans bouton fermer, `syncUncensoredChatNotice`, CGU/privacy/index, `#chat-splash` PC, parité Web ↔ PC) ;

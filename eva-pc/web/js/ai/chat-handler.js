@@ -116,9 +116,9 @@ async function sendMessage(userMessage, options) {
       // Construire le prompt système
       let systemPrompt = options.systemPrompt || window.EVA_SYSTEM_PROMPT || 'Tu es Eva, une assistante IA bienveillante. Réponds en français.';
 
-      // Ajouter le ton si spécifié
+      // Ajouter le ton si spécifié (sauf si déjà intégré proprement par EVAPromptBuilder)
       const tones = window.CONVERSATION_TONES || {};
-      if (options.tone && tones[options.tone]) {
+      if (!options.skipToneAppend && options.tone && tones[options.tone]) {
         systemPrompt += '\n\n' + tones[options.tone].prompt;
       }
 

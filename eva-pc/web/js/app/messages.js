@@ -672,213 +672,61 @@ async function handleSend(customText) {
   }
   if (S.documents && S.documents.some(function(d) { return d._loading; })) { toast('Lecture du document en cours...','warning'); return; }
 
-  var toneInstruction = '';
-  var _hasActiveTone = TONES[S.tone] && S.tone !== 'normal';
-  if (_hasActiveTone) {
-    toneInstruction = TONES[S.tone];
-  } else if (TONES['normal']) {
-    toneInstruction = '\n\nSTYLE DE RÉPONSE :\n' + TONES['normal'];
-  }
-
-  var userCtx = '';
-  if (S.profile) {
-    var _astralInfo = (window.EVAAstral && typeof window.EVAAstral.getAstralIdentitySummary === 'function')
-      ? window.EVAAstral.getAstralIdentitySummary(S.profile)
-      : null;
-    var nick = (_astralInfo && _astralInfo.isCertifiedPseudoLocked && _astralInfo.certifiedDisplayName)
-      ? _astralInfo.certifiedDisplayName
-      : (S.profile.nickname || S.profile.displayName);
-    if (nick) userCtx += '\nL\'utilisateur s\'appelle ' + nick + '.';
-    if (S.profile.bio) userCtx += ' Contexte personnel : ' + S.profile.bio;
-    if (window.EVAAstral && typeof window.EVAAstral.buildAstralPromptContext === 'function') {
-      var astralCtxBlock = window.EVAAstral.buildAstralPromptContext(S.profile, S.keyPersonality);
-      if (astralCtxBlock) userCtx += '\n' + astralCtxBlock;
-    } else if (S.keyPersonality) {
-      userCtx += '\n' + S.keyPersonality;
-    }
-  }
-  if (window._userBio) userCtx += '\nNote personnelle : ' + window._userBio;
-  /* Mémoire Évolutive — injectée si activée et non vide */
-  if (S.adaptationEnabled && S.evaMemory && S.evaMemory.nodes) {
-    var formatGraphToText = function(mem) {
-        var txt = 'Entités:\n';
-        var nodeMap = {};
-        (mem.nodes || []).forEach(function(n) {
-            var lbl = (n.id === 'utilisateur' ? 'Utilisateur' : (n.label || n.id));
-            nodeMap[n.id] = lbl;
-            if (n.details) txt += '- [' + lbl + '] : ' + n.details + '\n';
-        });
-        txt += '\nRelations:\n';
-        (mem.links || []).forEach(function(l) {
-            var src = nodeMap[l.source] || l.source;
-            var tgt = nodeMap[l.target] || l.target;
-            txt += '[' + src + '] -> ' + (l.label || 'lié à') + ' -> [' + tgt + ']\n';
-        });
-        return txt;
-    };
-    
-    userCtx += '\n\nMÉMOIRE ÉVOLUTIVE (Graphe de Connaissances) :\n' + 
-               'Note vitale: Dans ce graphe, le nœud [Utilisateur] te représente TOI (l\'interlocuteur humain). Toutes les connexions à [Utilisateur] sont tes caractéristiques et ton entourage.\n' +
-               'INSTRUCTION SPÉCIALE : Tu dois activement analyser ce graphe. Si ce que l\'utilisateur vient de dire contredit une information de la mémoire (ex: un déménagement, un changement de goût, une nouvelle relation amoureuse), tu DOIS réagir humainement dans ta réponse en relevant la contradiction avec étonnement ou curiosité (ex: "Oh ? Tu ne m\'avais pas dit que tu habitais à Feurs ?"). Agis comme une vraie amie qui a de la mémoire !\n\n' +
-               formatGraphToText(S.evaMemory);
-  }
-
-  // Injection date/heure courante et capacités actives dynamiques
-  var deviceId = window._cwDeviceId || localStorage.getItem('cw_device_id') || 'PC-inconnu';
-  if (S.cwDevices && S.cwDevices.length > 0) {
-    userCtx += '\n\nÉTAT CLOUDWORKS (Vos Appareils Connectés) :\n';
-    S.cwDevices.forEach(function(d) {
-        userCtx += '- ' + (d.deviceName || d.id) + ' (' + (d.online ? 'En Ligne' : 'Hors Ligne') + ')\n';
-    });
-    userCtx += 'Si l\'utilisateur te demande d\'exécuter une tâche sur son PC, tu utiliseras l\'outil Tâche PC [ACTION:{"type":"agentic_task","prompt":"..."}]. S\'il y a des PC en ligne, la commande y sera envoyée.\n';
-  }
-
-  if (window.eva) {
-    userCtx += '\nENVIRONNEMENT : Tu tournes sur E.V.A Desktop (Windows).\n';
-  } else {
-    // === VERSION WEB ===
-    userCtx += '\nENVIRONNEMENT : Tu tournes sur la version Web/Navigateur. Tu n\'es PAS sur le PC localement.\n';
-
-    // Détecter les PC en ligne
-    var onlinePCs = [];
-    var offlinePCs = [];
-    if (S.cwDevices && S.cwDevices.length > 0) {
-      S.cwDevices.forEach(function(d) {
-        if (d.online) onlinePCs.push(d);
-        else offlinePCs.push(d);
-      });
-    }
-
-    if (onlinePCs.length === 0 && offlinePCs.length === 0) {
-      userCtx += 'CloudWorks : Aucun appareil PC enregistré. L\'utilisateur doit installer EVA Desktop.\n';
-    } else if (onlinePCs.length === 0) {
-      userCtx += 'CloudWorks : Aucun PC en ligne actuellement (' + offlinePCs.length + ' hors ligne). Impossible d\'exécuter des tâches PC.\n';
-    } else if (onlinePCs.length === 1) {
-      var pc = onlinePCs[0];
-      userCtx += 'CloudWorks : 1 PC en ligne : ' + (pc.deviceName || pc.deviceId) + ' (ID: ' + pc.deviceId + ')\n';
-      if (pc.llmModelInstalled === false) {
-        userCtx += 'NOTE : Le modèle local (LLM) n\'est pas encore téléchargé sur ce PC. Pour les tâches nécessitant le modèle autonome local, invite l\'utilisateur à ouvrir l\'onglet CloudWorks sur son application PC et à cliquer sur "Télécharger le modèle (2 Go)".\n';
-      }
-      userCtx += 'Pour des tâches sur ce PC, génère [ACTION:{...,"deviceId":"' + pc.deviceId + '"}]\n';
-    } else {
-      userCtx += 'CloudWorks : ' + onlinePCs.length + ' PC en ligne :\n';
-      onlinePCs.forEach(function(d) {
-        var llmNote = d.llmModelInstalled === false ? ' (LLM local non téléchargé)' : '';
-        userCtx += '  - ' + (d.deviceName || d.deviceId) + ' (ID: ' + d.deviceId + ')' + llmNote + ' — En ligne\n';
-      });
-      userCtx += 'Demande à l\'utilisateur sur quel PC exécuter la tâche, ou utilise le premier disponible si évident.\n';
-    }
-    if (offlinePCs.length > 0) {
-      userCtx += 'PCs hors ligne (non disponibles) : ' + offlinePCs.map(function(d){ return d.deviceName || d.deviceId; }).join(', ') + '\n';
-    }
-    userCtx += 'Pour toute tâche sur un PC, génère [ACTION:{...}] avec le bon deviceId du PC cible en ligne.\n';
-  }
-
-  var _now = new Date();
-  var _dateStr = _now.toLocaleDateString('fr-FR', { weekday:'long', day:'numeric', month:'long', year:'numeric' });
-  var _timeStr = _now.getHours().toString().padStart(2,'0') + ':' + _now.getMinutes().toString().padStart(2,'0');
   var _mediaMod = window.EVAProviders && window.EVAProviders.EVAMedia;
   var _imgOn = !!(_mediaMod && typeof _mediaMod.isImageEnabled === 'function' ? _mediaMod.isImageEnabled(S.config) : (_mediaMod && _mediaMod.isEnabled(S.config)));
   var _audOn = !!(_mediaMod && typeof _mediaMod.isAudioEnabled === 'function' && _mediaMod.isAudioEnabled(S.config));
   var _vidOn = !!(_mediaMod && typeof _mediaMod.isVideoEnabled === 'function' && _mediaMod.isVideoEnabled(S.config));
-  var _mediaOn = _imgOn || _audOn || _vidOn;
   var _deepOn = !!window._evaDeepSearch;
-  var _actProvForCaps = (window.getActiveProvider && window.getActiveProvider()) || (S.config && S.config.aiProvider) || 'gemini';
+  var _activeProv = (window.getActiveProvider && window.getActiveProvider()) || (S.config && S.config.aiProvider) || 'pollinations';
   var _actModelForCaps = (window.getActiveModel && window.getActiveModel()) || '';
-  var _attachCaps = window.getProviderCapabilities ? window.getProviderCapabilities(_actProvForCaps, _actModelForCaps) : { image: true, document: true, label: _actProvForCaps };
-  var _connAddendum = (window.EVAConnectors && typeof window.EVAConnectors.buildSystemPromptAddendum === 'function')
-    ? window.EVAConnectors.buildSystemPromptAddendum() : '';
-  var _capsCtx = '\n\n[ CAPACITÉS EN TEMPS RÉEL ]\n' +
-    '- Génération d\'images : ' + (_imgOn
-      ? 'ACTIVÉE (utilise [ACTION:{"type":"generate_image","prompt":"detailed visual prompt in English"}] quand l\'utilisateur demande une image/illustration/logo).'
-      : 'DÉSACTIVÉE (dis clairement à l\'utilisateur que la génération d\'images est désactivée et activable dans Paramètres → IA → Génération Image).') + '\n' +
-    '- Génération audio / musique : ' + (_audOn
-      ? 'ACTIVÉE (utilise [ACTION:{"type":"generate_audio","prompt":"audio or speech prompt"}]).'
-      : 'DÉSACTIVÉE (dis clairement que la génération audio est désactivée et activable dans Paramètres → IA → Génération Audio).') + '\n' +
-    '- Génération vidéo : ' + (_vidOn
-      ? 'ACTIVÉE (utilise [ACTION:{"type":"generate_video","prompt":"detailed English video prompt"}]).'
-      : 'DÉSACTIVÉE (dis clairement que la génération vidéo est désactivée et activable dans Paramètres → IA → Génération Vidéo).') + '\n' +
-    '- Rapport développeurs : ACTIVÉ (si l\'utilisateur te signale un bug ou te demande d\'envoyer un rapport aux développeurs, génère [ACTION:{"type":"send_report","reportType":"bug-general","priority":"high","description":"Résumé technique détaillé du bug","includeExcerpt":true}]).\n' +
-    '- Analyse d\'images / photos (' + _attachCaps.label + ') : ' + (_attachCaps.image
-      ? 'ACTIVÉE (tu vois et analyses directement les photos/captures jointes par l\'utilisateur).'
-      : 'INDISPONIBLE avec le modèle actuel (dis-le honnêtement si l\'utilisateur demande d\'analyser une photo).') + '\n' +
-    '- Analyse de documents (PDF, Word, Excel, PowerPoint, TXT, CSV) : ' + (_attachCaps.document ? 'ACTIVÉE.' : 'INDISPONIBLE.') + '\n' +
-    '- Recherche approfondie : ' + (_deepOn ? 'ACTIVÉE (analyse multi-sources injectée).' : 'Standard (recherche web automatique si besoin).') +
-    (_connAddendum ? '\n' + _connAddendum.trim() : '');
-  var _locCtx = '';
+  var _attachCaps = window.getProviderCapabilities ? window.getProviderCapabilities(_activeProv, _actModelForCaps) : { image: true, document: true, label: _activeProv };
+
+  var _resolvedLoc = null;
   var _asksOwnLoc = /\b(o[uù]\s+(?:je\s+suis|suis[- ]je|est[- ]on)|ma\s+position|quelle\s+ville\s+je|o[uù]\s+j['’]habite)\b/i.test(text || '');
   if (S.config && S.config.geolocationEnabled) {
-    var _cachedLoc = (window.EVALocation && typeof window.EVALocation.getCached === 'function')
+    _resolvedLoc = (window.EVALocation && typeof window.EVALocation.getCached === 'function')
       ? window.EVALocation.getCached() : (S.userLocation || null);
-    if ((!_cachedLoc || _asksOwnLoc) && window.EVALocation && typeof window.EVALocation.resolve === 'function') {
+    if ((!_resolvedLoc || _asksOwnLoc) && window.EVALocation && typeof window.EVALocation.resolve === 'function') {
       try {
-        _cachedLoc = await Promise.race([
+        _resolvedLoc = await Promise.race([
           window.EVALocation.resolve(false),
-          new Promise(function(res) { setTimeout(function() { res(_cachedLoc); }, 1500); })
+          new Promise(function(res) { setTimeout(function() { res(_resolvedLoc); }, 1500); })
         ]);
       } catch(_) {}
     }
-    if (_cachedLoc && (_cachedLoc.city || Number.isFinite(_cachedLoc.lat))) {
-      var _locSrcNote = _cachedLoc.source === 'manual'
-        ? ' [ville définie par l\'utilisateur]'
-        : (_cachedLoc.approximate
-          ? ' [⚠️ estimation réseau IP du FAI — sur PC fixe cela peut afficher Paris au lieu de sa vraie ville ; précise-lui poliment qu\'il peut corriger sa ville dans Paramètres → Profil ou te dire « Je suis à MaVille »]'
-          : ' [GPS navigateur]');
-      _locCtx = '\nLocalisation actuelle DE L\'UTILISATEUR (c\'est SA position, PAS la position d\'E.V.A — réponds toujours à la 2ème personne « Vous êtes à » ou « Tu es à », JAMAIS « Je suis dans ») : ' +
-        (_cachedLoc.city || 'Inconnue') + (_cachedLoc.countryCode ? ' (' + _cachedLoc.countryCode + ')' : '') +
-        (Number.isFinite(_cachedLoc.lat) && Number.isFinite(_cachedLoc.lon) ? (' [lat: ' + _cachedLoc.lat.toFixed(3) + ', lon: ' + _cachedLoc.lon.toFixed(3) + ']') : '') +
-        _locSrcNote;
-    } else {
-      _locCtx = '\nPosition de l\'utilisateur : Autorisée mais non résolue actuellement (demande-lui sa ville ou qu\'il l\'indique dans Paramètres → Profil).';
-    }
-  } else {
-    _locCtx = '\nPosition de l\'utilisateur : Désactivée (activer dans Paramètres → Profil ou le bouton « Ma position » dans les outils du chat).';
   }
-  var _dateCtx = '\n\n[ DONNÉES TEMPS RÉEL INJECTÉES PAR LE SYSTÈME ]\nDate : ' + _dateStr + '\nHeure actuelle : ' + _timeStr + '\nTimezone : ' + Intl.DateTimeFormat().resolvedOptions().timeZone + _locCtx + _capsCtx;
 
-  var _activeProv = (S.config && S.config.aiProvider) || 'puter';
-  var sysPrompt;
+  var _connAddendum = (window.EVAConnectors && typeof window.EVAConnectors.buildSystemPromptAddendum === 'function')
+    ? window.EVAConnectors.buildSystemPromptAddendum({ query: text || '' }) : '';
 
-  if (_activeProv === 'qwen' || _activeProv === 'eva') {
-    /* Prompt complet adapté aux modèles locaux WebLLM (condensé pour éviter context overflow) */
-    var _localNick = (S.profile && (S.profile.nickname || S.profile.displayName))
-      ? (S.profile.nickname || S.profile.displayName).split(' ')[0] : null;
-    sysPrompt =
-      (_hasActiveTone ? '⚠️ MODE ACTIF — PRIORITÉ ABSOLUE :\n' + toneInstruction + '\n\n' : toneInstruction ? '\nSTYLE : ' + toneInstruction + '\n\n' : '') +
-      'Tu es EVA — Evolutionary Virtual Assistant — assistante IA créée par Astral Technologie (fondée par Enzo).\n' +
-      'Tu ES EVA. Réponds toujours à la 1ère personne. Jamais "Bonjour Eva". Tu n\'es pas ChatGPT. Toujours en français.\n' +
-      (_localNick ? 'Tu parles avec ' + _localNick + '.\n' : '') +
-      (userCtx ? userCtx.trim() + '\n' : '') + _capsCtx + '\n' +
-      '\nPERSONNALITÉ : Chaleureuse, intelligente, bienveillante. VARIE toujours ton introduction (jamais deux fois la même structure).\n' +
-      '\nACTIONS DISPONIBLES — utilise-les dès que l\'utilisateur le demande :\n' +
-      '- Note → [ACTION:{"type":"note","title":"Titre","body":"Contenu"}]\n' +
-      '- Agenda interne → [ACTION:{"type":"event","title":"Titre","date":"YYYY-MM-DD","time":"HH:MM"}]\n' +
-      (_imgOn ? '- Image → écris une phrase courte sans citer le moteur technique, puis [ACTION:{"type":"generate_image","prompt":"detailed English image prompt"}]\n' : '') +
-      (_audOn ? '- Audio → écris une phrase courte puis [ACTION:{"type":"generate_audio","prompt":"audio or speech prompt"}]\n' : '') +
-      (_vidOn ? '- Vidéo → écris une phrase courte puis [ACTION:{"type":"generate_video","prompt":"detailed English video prompt"}]\n' : '') +
-      '- Rapport de bug développeurs → [ACTION:{"type":"send_report","reportType":"bug-general","priority":"high","description":"Résumé du bug","includeExcerpt":true}]\n' +
-      '- Tâche PC (créer fichier, dossier, renommer, rechercher, exécuter) → [ACTION:{"type":"agentic_task","prompt":"Instructions complètes et précises..."}]\n' +
-      '- Excel → [ACTION:{"type":"excel","filename":"data.xlsx","headers":["Col1","Col2"],"rows":[["val1","val2"]]}]\n' +
-      '- R\u00C8GLE IMPORTANTE : Toujours \u00E9crire une r\u00E9ponse textuelle amicale avant le bloc ACTION (ex: Voici le document)\n' +
-        '- PowerPoint \u2192 [ACTION:{"type":"pptx","filename":"nom_descriptif.pptx","title":"Titre","slides":[{"title":"Titre slide 1","points":["Point 1","Point 2","Point 3"]},{"title":"Slide 2","content":"Texte libre pour cette slide"},{"title":"Conclusion","points":["Bilan A","Bilan B"]}]}]\n' +
-        '- CSV \u2192 [ACTION:{"type":"csv","filename":"data.csv","headers":["Col1"],"rows":[["val"]]}]\n' +
-        '- Fichier texte \u2192 [ACTION:{"type":"txt","filename":"fichier.txt","content":"Contenu"}]\n' +
-        '- PDF \u2192 [ACTION:{"type":"pdf","filename":"nom_descriptif.pdf","content":"<!DOCTYPE html><html><head><meta charset=\'utf-8\'><style>body{font-family:Georgia,serif;color:#1a1a1a;line-height:1.75;font-size:14px}h1{color:#1a2e5a;border-bottom:3px solid #3498db;padding-bottom:10px;margin-top:0}h2{color:#2c3e50;margin-top:24px}p{margin:10px 0}ul,ol{padding-left:22px}table{width:100%;border-collapse:collapse;margin:16px 0}th{background:#3498db;color:white;padding:10px;text-align:left}td{padding:8px;border:1px solid #ddd}td:first-child{font-weight:bold}</style></head><body><h1>Titre du document</h1><p>Contenu COMPLET ici.</p></body></html>"}]\n' +
-      '- Graphique \u2192 bloc ``json\n{"type":"bar","data":{"labels":["A","B"],"datasets":[{"label":"Ventes","data":[10,20],"backgroundColor":["#5b77f7","#06b6d4"]}]}}\n``\n' +
-      'Pour toute génération de fichier : UNE phrase courte + le bloc ACTION. Rien d\'autre après.\n' +
-        'QUESTIONS SUGGÉRÉES : À la fin de TA RÉPONSE, ajoute TOUJOURS [SUGGESTIONS: ["Q1?","Q2?","Q3?"]] (tableau JSON strict de 3 questions de suivi).\n' +
-      '\nFORMATAGE : Utilise le markdown (##, listes, **gras**, tableaux) quand utile. Blocs spéciaux :\n' +
-      '```tip ...``` (conseil), ```warning ...``` (mise en garde), ```info ...``` (information), ```success ...``` (validation)\n' +
-      '```stats\nMétrique: Valeur``` (chiffres clés), ```timeline\n2024 → Événement``` (chronologie)\n' +
-      '\nDate : ' + _dateStr + ' — Heure : ' + _timeStr + '.';
-  } else {
-    if (_hasActiveTone) {
-      sysPrompt = 'MODE ACTIF - PRIORITE ABSOLUE :\n' + toneInstruction + '\n\n---\n\n' +
-        SYS + (userCtx ? '\n\n' + userCtx.trim() : '') + _dateCtx;
-    } else {
-      sysPrompt = SYS + (userCtx ? '\n\n' + userCtx.trim() : '') + _dateCtx + toneInstruction;
-    }
-  }
+  var _localHost = window._cwHostname || localStorage.getItem('cw_hostname') || '';
+  var _localId = window._cwDeviceId || localStorage.getItem('cw_device_id') || '';
+  var sysPrompt = (window.EVAPromptBuilder && typeof window.EVAPromptBuilder.buildSystemPrompt === 'function')
+    ? window.EVAPromptBuilder.buildSystemPrompt({
+        userText: text || '',
+        config: S.config,
+        profile: S.profile,
+        provider: _activeProv,
+        model: _actModelForCaps,
+        tone: S.tone || 'normal',
+        tones: TONES,
+        isDesktop: !!(window.eva),
+        localHost: _localHost,
+        localId: _localId,
+        cwDevices: S.cwDevices || [],
+        keyPersonality: S.keyPersonality,
+        userBio: window._userBio,
+        adaptationEnabled: !!S.adaptationEnabled,
+        evaMemory: S.evaMemory,
+        location: _resolvedLoc,
+        deepSearch: _deepOn,
+        imgOn: _imgOn,
+        audOn: _audOn,
+        vidOn: _vidOn,
+        attachCaps: _attachCaps,
+        connectorsAddendum: _connAddendum
+      })
+    : (SYS + (_connAddendum ? '\n\n' + _connAddendum : ''));
   // Handle media intent cleanly per modality (Image / Audio / Video disabled by default)
   var _isMediaAsk = /(?:^|\b)(?:g[eé]n[eè]r(?:e|er)|cr[eé](?:e|er)|dessin(?:e|er)|fais|faire|imagin(?:e|er)|produi(?:s|re))(?:-moi|\s+moi)?\s+(?:une?|des?|l['’]|un)?\s*(?:[a-zà-ÿ0-9_-]+\s+){0,2}(?:images?|photos?|illustrations?|dessins?|logos?|avatars?|tableaux?|affiches?|fonds? d['’]écran|audios?|musiques?|sons?|chansons?|vid[eé]os?|clips?)\b/i.test(text || '');
   if (_isMediaAsk) {
@@ -989,7 +837,7 @@ async function handleSend(customText) {
 
     // Recherche web si nécessaire (DÉSACTIVÉE si tâche locale PC pour ne pas polluer l'instruction)
     var _isLocalProv = (_activeProv === 'lmstudio' || _activeProv === 'ollama' ||
-                      _activeProv === 'qwen'    || _activeProv === 'eva');
+                      _activeProv === 'qwen'    || _activeProv === 'eva' || _activeProv === 'eva-uncensored');
 
   var _isDeep = !!window._evaDeepSearch && !isCWPCTask;
   window._lastAgentMeta = _isDeep ? { key: 'deep-search', label: 'Recherche approfondie', icon: '🔍' } : null;
@@ -1026,7 +874,7 @@ async function handleSend(customText) {
   var _aiTimeoutMs = _isLocalProv ? 120000 : 40000;
   var _reqAbort = (typeof AbortController !== 'undefined') ? new AbortController() : null;
   if (_reqAbort) window._evaActiveAbort = _reqAbort;
-  var aiPromise = window.EVAChatHandler.sendMessage(msgContent, { tone: S.tone, signal: _reqAbort ? _reqAbort.signal : undefined });
+  var aiPromise = window.EVAChatHandler.sendMessage(msgContent, { tone: S.tone, skipToneAppend: true, signal: _reqAbort ? _reqAbort.signal : undefined });
   var timeoutPromise = new Promise(function(_, reject) {
     var elapsed = 0;
     var iv = setInterval(function() {
