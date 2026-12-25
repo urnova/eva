@@ -23,17 +23,21 @@ async function parseJsonSafe(resp) {
 }
 
 function buildAstralConnectRecord(hubUser, nowIso) {
+  const gradeLevel = Math.max(0, Number(hubUser.gradeLevel || 0));
+  const isEmployee = !!(hubUser.isEmployee && gradeLevel > 0);
+  const mailAddr = String(hubUser.astralMailAddress || hubUser.mailAddress || '').trim();
   return {
     linked: true,
     astralUid: hubUser.uid || null,
     email: hubUser.email || null,
     displayName: hubUser.displayName || null,
     photoURL: hubUser.photoURL || null,
-    grade: String(hubUser.grade != null ? hubUser.grade : '0'),
-    gradeLevel: Number(hubUser.gradeLevel || 0),
-    roleTitle: hubUser.roleTitle || null,
-    employeeId: hubUser.employeeId || null,
-    isEmployee: !!hubUser.isEmployee,
+    grade: String(gradeLevel > 0 && hubUser.grade != null ? hubUser.grade : '0'),
+    gradeLevel,
+    roleTitle: isEmployee ? (hubUser.roleTitle || null) : null,
+    employeeId: isEmployee ? (hubUser.employeeId || null) : null,
+    isEmployee,
+    ...(/@astraltechnologie\.fr$/i.test(mailAddr) ? { astralMailAddress: mailAddr } : {}),
     discordLinked: !!hubUser.discordLinked,
     discordUsername: hubUser.discordUsername || null,
     verifiedAt: nowIso
@@ -151,15 +155,19 @@ export async function handleAstralAuthAction(req, _res, deps = {}) {
     }
 
     const astralConnect = buildAstralConnectRecord(hubUser, nowIso);
+    const isDowngradedToL0 = !astralConnect.isEmployee || astralConnect.gradeLevel <= 0;
 
     if (action === 'sso-link') {
       const userRef = dbApi.collection('users').doc(authUid);
       const userSnap = await userRef.get();
       const existingData = userSnap.exists ? (userSnap.data() || {}) : {};
-      const certifiedEmployeeActive = !!(existingData.astralEmployee && existingData.astralEmployee.certified && existingData.astralEmployee.displayName);
+      const certifiedEmployeeActive = !!(existingData.astralEmployee && existingData.astralEmployee.certified && Number(existingData.astralEmployee.gradeLevel || 0) > 0 && existingData.astralEmployee.displayName);
 
       const updatePayload = { astralConnect };
-      if (hubUser.isEmployee && hubUser.displayName) {
+      if (isDowngradedToL0) {
+        updatePayload.astralEmployee = null;
+        updatePayload.certifiedDisplayName = null;
+      } else if (hubUser.displayName) {
         updatePayload.certifiedDisplayName = String(hubUser.displayName);
         if (!certifiedEmployeeActive) {
           updatePayload.displayName = String(hubUser.displayName);
@@ -174,7 +182,8 @@ export async function handleAstralAuthAction(req, _res, deps = {}) {
         ssoToken: token,
         astralUid: hubUser.uid || null,
         email: hubUser.email || null,
-        gradeLevel: Number(hubUser.gradeLevel || 0),
+        gradeLevel: astralConnect.gradeLevel,
+        ...(isDowngradedToL0 ? { employeeSessionToken: null, employeeId: null } : {}),
         ssoUpdatedAt: nowIso
       }, { merge: true });
       return {
@@ -183,8 +192,9 @@ export async function handleAstralAuthAction(req, _res, deps = {}) {
           ok: true,
           action: 'sso-link',
           astralConnect,
-          mailSessionReady: true,
-          certifiedDisplayName: updatePayload.certifiedDisplayName || existingData.certifiedDisplayName || null
+          revoked: isDowngradedToL0,
+          mailSessionReady: astralConnect.gradeLevel >= 4 || !!astralConnect.astralMailAddress,
+          certifiedDisplayName: isDowngradedToL0 ? null : (updatePayload.certifiedDisplayName || existingData.certifiedDisplayName || null)
         }
       };
     }
@@ -210,15 +220,18 @@ export async function handleAstralAuthAction(req, _res, deps = {}) {
           voiceLang: 'fr-FR'
         },
         astralConnect,
-        ...(hubUser.isEmployee && hubUser.displayName ? { certifiedDisplayName: String(hubUser.displayName) } : {})
+        ...(astralConnect.isEmployee && hubUser.displayName ? { certifiedDisplayName: String(hubUser.displayName) } : {})
       }, { merge: true });
     } else {
       onboardingCompleted = existingData.onboardingCompleted !== false;
       const patch = { astralConnect };
       if (!existingData.photoURL && hubUser.photoURL) patch.photoURL = String(hubUser.photoURL);
-      if (hubUser.isEmployee && hubUser.displayName) {
+      if (isDowngradedToL0) {
+        patch.astralEmployee = null;
+        patch.certifiedDisplayName = null;
+      } else if (hubUser.displayName) {
         patch.certifiedDisplayName = String(hubUser.displayName);
-        if (!(existingData.astralEmployee && existingData.astralEmployee.certified)) {
+        if (!(existingData.astralEmployee && existingData.astralEmployee.certified && Number(existingData.astralEmployee.gradeLevel || 0) > 0)) {
           patch.displayName = String(hubUser.displayName);
         }
       }
@@ -229,14 +242,15 @@ export async function handleAstralAuthAction(req, _res, deps = {}) {
       ssoToken: token,
       astralUid: hubUser.uid || null,
       email: hubUser.email || firebaseUser.email || null,
-      gradeLevel: Number(hubUser.gradeLevel || 0),
+      gradeLevel: astralConnect.gradeLevel,
+      ...(isDowngradedToL0 ? { employeeSessionToken: null, employeeId: null } : {}),
       ssoUpdatedAt: nowIso
     }, { merge: true });
 
     const customToken = await authApi.createCustomToken(evaUid, {
       astralUid: hubUser.uid || null,
       astralGrade: astralConnect.grade,
-      astralIsEmployee: !!hubUser.isEmployee
+      astralIsEmployee: astralConnect.isEmployee
     });
 
     return {
@@ -294,6 +308,9 @@ export async function handleAstralAuthAction(req, _res, deps = {}) {
     }
 
     const astralEmployee = buildAstralEmployeeRecord(empData, hubData, employeeId, nowIso);
+    if (Number(astralEmployee.gradeLevel || 0) <= 0) {
+      throw createAstralApiError(403, 'GRADE_INSUFFICIENT', 'Compte repassé en Level 0 : accès employé révoqué.');
+    }
     const empSessionToken = astralEmployee.sessionToken || null;
     const publicAstralEmployee = Object.assign({}, astralEmployee);
     delete publicAstralEmployee.sessionToken;
@@ -375,6 +392,33 @@ export async function handleAstralAuthAction(req, _res, deps = {}) {
       };
     }
 
+    const newGradeLevel = Number(empUser.gradeLevel != null ? empUser.gradeLevel : (currentEmp && currentEmp.gradeLevel) || 0);
+    if (newGradeLevel <= 0 || empUser.isEmployee === false || empUser.revoked === true) {
+      await userRef.set({
+        astralEmployee: null,
+        certifiedDisplayName: null,
+        ...(data.astralConnect ? {
+          astralConnect: Object.assign({}, data.astralConnect, {
+            grade: '0',
+            gradeLevel: 0,
+            isEmployee: false,
+            roleTitle: null,
+            employeeId: null
+          })
+        } : {})
+      }, { merge: true });
+      await userRef.collection('astralPrivate').doc('session').set({
+        employeeSessionToken: null,
+        employeeId: null,
+        gradeLevel: 0,
+        revokedAt: nowIso
+      }, { merge: true });
+      return {
+        status: 200,
+        body: { ok: true, valid: false, revoked: true, astralEmployee: null }
+      };
+    }
+
     const refreshed = Object.assign({}, currentEmp || {}, {
       certified: true,
       uid: empUser.uid || (currentEmp && currentEmp.uid) || null,
@@ -382,7 +426,7 @@ export async function handleAstralAuthAction(req, _res, deps = {}) {
       displayName: empUser.displayName || (currentEmp && currentEmp.displayName) || null,
       photoURL: empUser.photoURL || (currentEmp && currentEmp.photoURL) || null,
       grade: String(empUser.grade != null ? empUser.grade : (currentEmp && currentEmp.grade) || '2'),
-      gradeLevel: Number(empUser.gradeLevel != null ? empUser.gradeLevel : (currentEmp && currentEmp.gradeLevel) || 2),
+      gradeLevel: newGradeLevel,
       roleTitle: empUser.roleTitle || (currentEmp && currentEmp.roleTitle) || 'Employé Astral',
       discordUsername: empUser.discordUsername || (currentEmp && currentEmp.discordUsername) || null,
       lastCheckedAt: nowIso

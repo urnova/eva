@@ -1480,26 +1480,28 @@ function renderSettings(section) {
       'Identité Astral Hub liée par e-mail, accréditation employé <strong>R-TOTP 60 s</strong> et clé développeur interne.' +
       '</div>' +
 
-      /* 1. Hero Accréditation Globale */
-      '<div style="padding:14px 16px;background:linear-gradient(145deg,rgba(15,23,42,0.88),rgba(8,14,28,0.92));border:1px solid rgba(0,212,255,0.22);border-radius:14px;margin-bottom:14px;box-shadow:0 8px 24px rgba(0,0,0,0.25);">' +
+      /* 1. Hero Accréditation Globale (strictement aligné sur l'état réel vérifié — zéro statut contradictoire Level 0) */
+      '<div style="padding:14px 16px;background:linear-gradient(145deg,rgba(15,23,42,0.88),rgba(8,14,28,0.92));border:1px solid ' + (aSum.isVerifiedInternalAstral ? 'rgba(16,185,129,0.28)' : 'rgba(255,255,255,0.12)') + ';border-radius:14px;margin-bottom:14px;box-shadow:0 8px 24px rgba(0,0,0,0.25);">' +
         '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px;">' +
           '<div>' +
             '<div style="font-size:0.7em;text-transform:uppercase;letter-spacing:0.8px;color:var(--text-muted);">Statut du compte</div>' +
             '<div style="font-size:0.86em;font-weight:700;color:var(--text);margin-top:2px;">' + esc(acctEmail) + '</div>' +
           '</div>' +
           '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">' +
-            '<span style="display:inline-flex;align-items:center;gap:5px;font-size:0.74em;font-weight:700;padding:3px 10px;border-radius:999px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.14);color:' + activeRoleColor + ';">' + activeRoleName + '</span>' +
+            '<span style="display:inline-flex;align-items:center;gap:5px;font-size:0.74em;font-weight:700;padding:3px 10px;border-radius:999px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.14);color:' + activeRoleColor + ';">' + (devKey ? activeRoleName : 'Compte standard') + '</span>' +
             (aSum.hasCertifiedEmployee
-              ? '<span style="display:inline-flex;align-items:center;gap:5px;font-size:0.74em;font-weight:700;padding:3px 10px;border-radius:999px;background:rgba(16,185,129,0.14);border:1px solid rgba(16,185,129,0.45);color:#34d399;">' + svgShield + ' Certifié ' + esc(aSum.employeeId || '') + '</span>'
-              : '<span style="display:inline-flex;align-items:center;gap:5px;font-size:0.72em;font-weight:600;padding:3px 10px;border-radius:999px;background:rgba(245,158,11,0.1);border:1px solid rgba(245,158,11,0.3);color:#fbbf24;">⏳ R-TOTP requis</span>') +
+              ? '<span style="display:inline-flex;align-items:center;gap:5px;font-size:0.74em;font-weight:700;padding:3px 10px;border-radius:999px;background:rgba(16,185,129,0.14);border:1px solid rgba(16,185,129,0.45);color:#34d399;">' + svgShield + ' Certifié ' + esc(aSum.employeeId || '') + ' (L' + aSum.gradeLevel + ')</span>'
+              : ((devKey || aSum.connectIsEmployee)
+                ? '<span style="display:inline-flex;align-items:center;gap:5px;font-size:0.72em;font-weight:600;padding:3px 10px;border-radius:999px;background:rgba(245,158,11,0.1);border:1px solid rgba(245,158,11,0.3);color:#fbbf24;">R-TOTP requis</span>'
+                : '')) +
           '</div>' +
         '</div>' +
 
         '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px;padding-top:10px;border-top:1px solid rgba(255,255,255,0.07);font-size:0.74em;">' +
           '<div style="padding:8px 10px;border-radius:10px;background:rgba(255,255,255,0.025);border:1px solid rgba(255,255,255,0.06);">' +
             '<div style="color:var(--text-muted);font-size:0.9em;margin-bottom:2px;">Astral Connect (E-mail)</div>' +
-            '<div style="color:' + (aSum.hasAstralConnect ? '#38bdf8' : '#cbd5e1') + ';font-weight:600;display:flex;align-items:center;justify-content:space-between;gap:6px;">' +
-              '<span>' + (aSum.hasAstralConnect ? esc(connObj.roleTitle || 'Synchronisé ✓') : 'Associé par e-mail') + '</span>' +
+            '<div style="color:' + (aSum.isEmployee ? '#38bdf8' : '#cbd5e1') + ';font-weight:600;display:flex;align-items:center;justify-content:space-between;gap:6px;">' +
+              '<span>' + (aSum.isEmployee ? esc(aSum.roleTitle || 'Employé vérifié') : (aSum.hasAstralConnect ? 'Lié (standard)' : 'Non lié')) + '</span>' +
               '<button type="button" onclick="_linkAstralConnect()" style="background:rgba(0,212,255,0.12);border:1px solid rgba(0,212,255,0.3);color:var(--cyan);border-radius:6px;padding:2px 7px;font-size:0.86em;font-weight:600;cursor:pointer;white-space:nowrap;">' + (aSum.hasAstralConnect ? 'Actualiser' : 'Sync') + '</button>' +
             '</div>' +
           '</div>' +
@@ -1508,7 +1510,7 @@ function renderSettings(section) {
             '<div style="color:' + (aSum.hasCertifiedEmployee ? '#34d399' : '#94a3b8') + ';font-weight:600;">' +
               (aSum.hasCertifiedEmployee
                 ? esc(aSum.certifiedDisplayName || aSum.roleTitle) + ' · Certifié'
-                : 'En attente de code') +
+                : ((devKey || aSum.connectIsEmployee) ? 'En attente de code' : 'Non applicable')) +
             '</div>' +
           '</div>' +
           '<div style="padding:8px 10px;border-radius:10px;background:rgba(255,255,255,0.025);border:1px solid rgba(255,255,255,0.06);">' +
@@ -1526,15 +1528,15 @@ function renderSettings(section) {
           '<div style="display:flex;align-items:center;gap:7px;font-size:0.86em;font-weight:700;color:var(--cyan);">' + svgShield + ' <span>Vérification Employé Astral (R-TOTP)</span></div>' +
           (aSum.hasCertifiedEmployee
             ? '<span style="font-size:0.68em;font-weight:700;letter-spacing:0.5px;padding:2px 8px;border-radius:999px;background:rgba(16,185,129,0.14);border:1px solid rgba(16,185,129,0.4);color:#34d399;">CERTIFIÉ PERMANENT</span>'
-            : '<span style="font-size:0.68em;font-weight:700;letter-spacing:0.5px;padding:2px 8px;border-radius:999px;background:rgba(0,212,255,0.1);border:1px solid rgba(0,212,255,0.28);color:#7dd3fc;">CODE ROTATIF 60S</span>') +
+            : '<span style="font-size:0.68em;font-weight:700;letter-spacing:0.5px;padding:2px 8px;border-radius:999px;background:rgba(0,212,255,0.1);border:1px solid rgba(0,212,255,0.28);color:#7dd3fc;">ÉQUIPE ASTRAL (L1+)</span>') +
         '</div>' +
         '<div style="font-size:0.73em;color:var(--text-muted);margin-bottom:12px;line-height:1.45;">' +
-          'Une fois validé par code rotatif 60 s, votre accès employé reste actif en permanence sur ce compte (même après connexion Astral Connect).' +
+          'Réservé aux membres de l\'équipe Astral disposant d\'un grade supérieur à Level 0. Une rétrogradation en Level 0 révoque automatiquement cet accès.' +
         '</div>' +
         '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-bottom:10px;">' +
           '<div class="form-field" style="margin:0;">' +
             '<label class="form-label" style="font-size:0.72em;">Identifiant employé</label>' +
-            '<input type="text" class="form-input" id="sAstralEmployeeId" placeholder="AAAA-0000" maxlength="9" value="' + esc(empObj.employeeId || connObj.employeeId || '') + '" autocomplete="off" spellcheck="false" style="text-transform:uppercase;font-family:monospace;letter-spacing:1.5px;font-weight:600;" oninput="_onAstralEmpIdInput(this)">' +
+            '<input type="text" class="form-input" id="sAstralEmployeeId" placeholder="AAAA-0000" maxlength="9" value="' + esc(aSum.isEmployee ? (aSum.employeeId || '') : '') + '" autocomplete="off" spellcheck="false" style="text-transform:uppercase;font-family:monospace;letter-spacing:1.5px;font-weight:600;" oninput="_onAstralEmpIdInput(this)">' +
           '</div>' +
           '<div class="form-field" style="margin:0;">' +
             '<label class="form-label" style="font-size:0.72em;">Code rotatif 6 chiffres</label>' +
@@ -1544,28 +1546,30 @@ function renderSettings(section) {
         '<div id="sAstralTotpStatus" style="display:none;margin:8px 0 10px;padding:8px 11px;border-radius:9px;font-size:0.77em;line-height:1.4;"></div>' +
         '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">' +
           '<button type="button" class="btn btn-primary" id="btnVerifyAstralTotp" onclick="_submitAstralRTotp()">' + svgShield + (aSum.hasCertifiedEmployee ? ' Re-vérifier' : ' Vérifier R-TOTP') + '</button>' +
-          (empObj.employeeId ? '<button type="button" class="btn btn-secondary" onclick="_unlinkAstralTarget(\'employee\')">Dissocier</button>' : '') +
+          (aSum.hasCertifiedEmployee ? '<button type="button" class="btn btn-secondary" onclick="_unlinkAstralTarget(\'employee\')">Dissocier</button>' : '') +
         '</div>' +
       '</div>' +
 
-      /* 3. Carte Astral Mail & Charte Commune (Astral Hub) */
-      '<div style="padding:16px;background:rgba(167,139,250,0.04);border:1px solid rgba(167,139,250,0.24);border-radius:14px;margin-bottom:14px;">' +
-        '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;flex-wrap:wrap;">' +
-          '<div style="display:flex;align-items:center;gap:7px;font-size:0.86em;font-weight:700;color:#c4b5fd;">' +
-            '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><polyline points="22,6 12,13 2,6"/></svg>' +
-            '<span>Astral Mail &amp; Charte Commune</span>' +
-          '</div>' +
-          '<span style="font-size:0.68em;font-weight:700;letter-spacing:0.4px;padding:2px 8px;border-radius:999px;background:rgba(167,139,250,0.14);border:1px solid rgba(167,139,250,0.38);color:#c4b5fd;">ASTRAL HUB</span>' +
-        '</div>' +
-        '<div style="font-size:0.73em;color:var(--text-muted);margin-bottom:10px;line-height:1.45;">' +
-          'Messagerie officielle <strong>@astraltechnologie.fr</strong>, templates brandés et logos communs (Astral &amp; E.V.A) reliés directement à Astral Hub.' +
-        '</div>' +
-        '<div id="sAstralMailStatusLine" style="font-size:0.74em;color:#cbd5e1;margin-bottom:10px;">Boîte intégrée dans l\'onglet <strong>Mails</strong>' + (aSum.gradeLevel >= 4 ? ' (accès Level 4+ actif)' : ' (accès selon grade Level 4+ ou adresse @astraltechnologie.fr)') + '.</div>' +
-        '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">' +
-          '<button type="button" class="btn btn-primary" onclick="if(typeof closeSettingsModal===\'function\')closeSettingsModal();if(typeof setView===\'function\')setView(\'mail\');if(window.EVAMail&&window.EVAMail.setProvider)window.EVAMail.setProvider(\'astral\');">Ouvrir Astral Mail</button>' +
-          '<button type="button" class="btn btn-secondary" onclick="_linkAstralConnect()">Synchroniser session mail</button>' +
-        '</div>' +
-      '</div>' +
+      /* 3. Carte Astral Mail — visible UNIQUEMENT si grade Level 4+ vérifié ou adresse @astraltechnologie.fr attribuée */
+      (aSum.hasAstralMailbox
+        ? '<div style="padding:16px;background:rgba(167,139,250,0.04);border:1px solid rgba(167,139,250,0.24);border-radius:14px;margin-bottom:14px;">' +
+            '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;flex-wrap:wrap;">' +
+              '<div style="display:flex;align-items:center;gap:7px;font-size:0.86em;font-weight:700;color:#c4b5fd;">' +
+                '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><polyline points="22,6 12,13 2,6"/></svg>' +
+                '<span>Astral Mail &amp; Charte Commune</span>' +
+              '</div>' +
+              '<span style="font-size:0.68em;font-weight:700;letter-spacing:0.4px;padding:2px 8px;border-radius:999px;background:rgba(167,139,250,0.14);border:1px solid rgba(167,139,250,0.38);color:#c4b5fd;">ASTRAL HUB</span>' +
+            '</div>' +
+            '<div style="font-size:0.73em;color:var(--text-muted);margin-bottom:10px;line-height:1.45;">' +
+              'Messagerie officielle <strong>' + esc(aSum.assignedAstralMail || '@astraltechnologie.fr') + '</strong>, templates brandés et logos communs reliés à Astral Hub.' +
+            '</div>' +
+            '<div id="sAstralMailStatusLine" style="font-size:0.74em;color:#cbd5e1;margin-bottom:10px;">Boîte intégrée active dans l\'onglet <strong>Mails</strong>' + (aSum.gradeLevel >= 4 ? ' (accès Level 4+)' : '') + '.</div>' +
+            '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">' +
+              '<button type="button" class="btn btn-primary" onclick="if(typeof closeSettingsModal===\'function\')closeSettingsModal();if(typeof setView===\'function\')setView(\'mail\');if(window.EVAMail&&window.EVAMail.setProvider)window.EVAMail.setProvider(\'astral\');">Ouvrir Astral Mail</button>' +
+              '<button type="button" class="btn btn-secondary" onclick="_linkAstralConnect()">Synchroniser session mail</button>' +
+            '</div>' +
+          '</div>'
+        : '') +
 
       /* 4. Carte Clé Développeur Firebase (toujours masquée par défaut + bouton œil) */
       '<div style="padding:16px;background:var(--surface2);border:1px solid var(--border);border-radius:14px;">' +

@@ -177,35 +177,56 @@
     var conn = p.astralConnect || null;
 
     var empExpired = _isEmpSessionExpired(emp);
-    var hasCertifiedEmployee = !!(emp && emp.certified && !empExpired);
+    var empHasExplicitGrade = !!(emp && emp.gradeLevel !== undefined && emp.gradeLevel !== null);
+    var empGradeLevel = empHasExplicitGrade ? Number(emp.gradeLevel || 0) : 0;
+    var connGradeLevel = conn ? Number(conn.gradeLevel || 0) : 0;
+    var hasCertifiedEmployee = !!(emp && emp.certified && !emp.revoked && !empExpired && (!empHasExplicitGrade || empGradeLevel > 0));
     var hasAstralConnect = !!(conn && conn.linked);
-    var connectIsEmployee = !!(hasAstralConnect && conn.isEmployee);
+    var connectIsEmployee = !!(hasAstralConnect && conn.isEmployee && connGradeLevel > 0);
 
     var gradeLevel = hasCertifiedEmployee
-      ? Number(emp.gradeLevel || 0)
-      : (hasAstralConnect ? Number(conn.gradeLevel || 0) : 0);
-    var grade = hasCertifiedEmployee
-      ? String(emp.grade || '')
-      : (hasAstralConnect ? String(conn.grade || '') : '');
-    var roleTitle = hasCertifiedEmployee
-      ? (emp.roleTitle || 'Employé Astral')
-      : (hasAstralConnect ? (conn.roleTitle || '') : '');
-    var employeeId = (hasCertifiedEmployee && emp.employeeId) ||
-      (emp && emp.employeeId) ||
-      (hasAstralConnect && conn.employeeId) || null;
-    var certifiedDisplayName = (hasCertifiedEmployee && emp.displayName) ||
-      (connectIsEmployee && conn.displayName) ||
-      p.certifiedDisplayName || null;
-    var isCertifiedPseudoLocked = !!(certifiedDisplayName && (hasCertifiedEmployee || connectIsEmployee));
+      ? (empHasExplicitGrade ? empGradeLevel : Math.max(0, connGradeLevel))
+      : (hasAstralConnect ? Math.max(0, connGradeLevel) : 0);
+    var isInternalAccredited = (hasCertifiedEmployee || connectIsEmployee) && gradeLevel > 0;
+    var grade = isInternalAccredited
+      ? (hasCertifiedEmployee ? String(emp.grade || '') : String(conn.grade || ''))
+      : '0';
+    var roleTitle = isInternalAccredited
+      ? (hasCertifiedEmployee ? (emp.roleTitle || 'Employé Astral') : (conn.roleTitle || ''))
+      : '';
+    var employeeId = isInternalAccredited
+      ? ((hasCertifiedEmployee && emp.employeeId) || (connectIsEmployee && conn.employeeId) || null)
+      : null;
+    var certifiedDisplayName = isInternalAccredited
+      ? ((hasCertifiedEmployee && emp.displayName) || (connectIsEmployee && conn.displayName) || p.certifiedDisplayName || null)
+      : null;
+    var isCertifiedPseudoLocked = !!(certifiedDisplayName && isInternalAccredited);
 
-    var discordUsername = (hasCertifiedEmployee && emp.discordUsername) ||
-      (hasAstralConnect && conn.discordUsername) || null;
+    var discordUsername = isInternalAccredited
+      ? ((hasCertifiedEmployee && emp.discordUsername) || (hasAstralConnect && conn.discordUsername) || null)
+      : null;
+
+    var hasDevKey = !!(p.devKey || (p.role && p.role !== 'user') || p.devKeyLabel);
+    var isVerifiedInternalAstral = !!(hasDevKey && isInternalAccredited && gradeLevel > 0);
+    var assignedMail = String(
+      p.astralMailAddress ||
+      (conn && (conn.astralMailAddress || conn.mailAddress)) ||
+      (emp && (emp.astralMailAddress || emp.mailAddress)) ||
+      ''
+    ).trim();
+    var hasAstralMailbox = !!(
+      (isInternalAccredited && gradeLevel >= 4) ||
+      /@astraltechnologie\.fr$/i.test(assignedMail)
+    );
 
     return {
       hasCertifiedEmployee: hasCertifiedEmployee,
       hasAstralConnect: hasAstralConnect,
       connectIsEmployee: connectIsEmployee,
-      isEmployee: hasCertifiedEmployee || connectIsEmployee,
+      isEmployee: isInternalAccredited,
+      isVerifiedInternalAstral: isVerifiedInternalAstral,
+      hasAstralMailbox: hasAstralMailbox,
+      assignedAstralMail: /@astraltechnologie\.fr$/i.test(assignedMail) ? assignedMail : '',
       isSessionExpired: !!(emp && emp.certified === false && emp.expiredAt) || empExpired,
       isCertifiedPseudoLocked: isCertifiedPseudoLocked,
       certifiedDisplayName: certifiedDisplayName,
@@ -216,7 +237,7 @@
       discordUsername: discordUsername,
       expiresAt: emp ? (emp.expiresAt || null) : null,
       verifiedAt: (emp && emp.verifiedAt) || (conn && conn.verifiedAt) || null,
-      hasDevKey: !!(p.devKey || (p.role && p.role !== 'user') || p.devKeyLabel),
+      hasDevKey: hasDevKey,
       devRole: p.role || 'user',
       devLabel: p.devKeyLabel || null,
       devColor: p.devKeyColor || null,
@@ -226,11 +247,12 @@
 
   function buildAstralPromptContext(profile, keyPersonality) {
     var sum = getAstralIdentitySummary(profile);
-    var lines = [];
-
-    if (sum.hasCertifiedEmployee || sum.hasAstralConnect || sum.hasDevKey) {
-      lines.push('[ IDENTITÉ & ACCRÉDITATION ASTRAL DE L\'UTILISATEUR ]');
+    // Règle stricte : un utilisateur standard (Level 0 / sans clé dev + accès employé vérifié grade > 0)
+    // ne doit recevoir AUCUNE mention de grade, d'accréditation ni d'outils internes Astral.
+    if (!sum.isVerifiedInternalAstral) {
+      return '';
     }
+    var lines = ['[ IDENTITÉ & ACCRÉDITATION ASTRAL DE L\'UTILISATEUR ]'];
 
     if (sum.hasCertifiedEmployee) {
       lines.push(
@@ -240,10 +262,10 @@
         (sum.roleTitle ? ' Rôle Astral Hub : ' + sum.roleTitle + (sum.grade ? ' (Grade ' + sum.grade + ')' : '') + '.' : '') +
         (sum.discordUsername ? ' Discord lié : ' + sum.discordUsername + '.' : '')
       );
-    } else if (sum.hasAstralConnect) {
+    } else if (sum.connectIsEmployee) {
       lines.push(
-        '- Astral Connect SSO : Compte Astral Hub lié' +
-        (sum.connectIsEmployee ? ' (Employé Astral certifié' + (sum.employeeId ? ' ' + sum.employeeId : '') + ')' : '') +
+        '- Employé Astral (SSO vérifié) :' +
+        (sum.employeeId ? ' ' + sum.employeeId : '') +
         (sum.roleTitle ? ' · Grade : ' + sum.roleTitle + (sum.grade ? ' (' + sum.grade + ')' : '') : '') +
         (sum.certifiedDisplayName ? ' · Pseudo officiel verrouillé : ' + sum.certifiedDisplayName : '') + '.'
       );
