@@ -142,8 +142,8 @@ function renderSettings(section) {
     };
     window._evaBrandIcon = _brandIcon;
     var provDefs = {
-      eva:              { label:'EVA IA', icon:'', tag:'LOCAL', tagColor:'#a855f7', desc:'Suite locale officielle EVA IA par Astral Technologie (GGUF Q8_0/Q6_K & ONNX WebGPU q4f16). 100 % local, 100 % privé. Installation prochainement.', models:[{id:'EVA-Rapide',label:'EVA-Rapide — 0.8B · Ultra-rapide (Prochainement)'},{id:'EVA-Equilibre',label:'EVA-Equilibre — 2B · Équilibré (Prochainement)'},{id:'EVA-Expert',label:'EVA-Expert — 4B · Meilleure qualité (Prochainement)'}], modelKey:'evaModel' },
-      'eva-uncensored': { label:'EVA IA Uncensored', icon:'', tag:'LOCAL', tagColor:'#ef4444', desc:'Suite locale officielle EVA IA NON CENSURÉE (sans filtre). Astral Technologie ne fait que mettre à disposition un outil local et décline toute responsabilité quant aux réponses générées.', models:[{id:'EVA-Rapide-Uncensored',label:'EVA-Rapide-Uncensored — 0.8B · Sans filtre (Prochainement)'},{id:'EVA-Equilibre-Uncensored',label:'EVA-Equilibre-Uncensored — 2B · Sans filtre (Prochainement)'},{id:'EVA-Expert-Uncensored',label:'EVA-Expert-Uncensored — 4B · Sans filtre (Prochainement)'}], modelKey:'evaUncensoredModel' },
+      eva:              { label:'EVA IA', icon:'', tag:'LOCAL', tagColor:'#a855f7', desc:'Suite locale officielle Cosmos Noble par Astral Technologie (GGUF Q8_0/Q6_K & ONNX WebGPU q4f16). 100 % local, 100 % privé. Installation prochainement.', models:[{id:'EVA-Vesper',label:'EVA Vesper — 2B · Équilibré (Prochainement)'},{id:'EVA-Solstice',label:'EVA Solstice — 4B · Meilleure qualité (Prochainement)'}], modelKey:'evaModel' },
+      'eva-uncensored': { label:'EVA IA Uncensored', icon:'', tag:'LOCAL', tagColor:'#ef4444', desc:'Suite locale officielle Cosmos Noble NON CENSURÉE (sans filtre). Astral Technologie ne fait que mettre à disposition un outil local et décline toute responsabilité quant aux réponses générées.', models:[{id:'EVA-Vesper-Uncensored',label:'EVA Vesper Uncensored — 2B · Sans filtre (Prochainement)'},{id:'EVA-Solstice-Uncensored',label:'EVA Solstice Uncensored — 4B · Sans filtre (Prochainement)'}], modelKey:'evaUncensoredModel' },
       puter:    { label:'Puter Cloud', icon:'☁️', tag:'GRATUIT', tagColor:'#06b6d4', desc:'Accès gratuit via Puter.com. Modèles GPT-4o disponibles. Quota : ~50 à 100 messages par jour et par compte.', models:[{id:'gpt-4o-mini',label:'GPT-4o Mini — Rapide'},{id:'gpt-4o',label:'GPT-4o — Expert'}], modelKey:'puterModel' },
       gemini:       { label:'Google Gemini', icon:'💎', tag:'GRATUIT', tagColor:'#38bdf8', desc:'API officielle Google Gemini (3.8 Flash, 2.5 Flash, Pro). Nécessite une clé gratuite Google AI Studio (aistudio.google.com).', models:[{id:'gemini-2.5-flash',label:'Gemini 2.5 Flash — Rapide & Gratuit'},{id:'gemini-3.8-flash',label:'Gemini 3.8 Flash — Nouvelle génération'},{id:'gemini-2.5-flash-lite',label:'Gemini 2.5 Flash-Lite — Ultra-rapide'},{id:'gemini-2.5-pro',label:'Gemini 2.5 Pro — Raisonnement'}], modelKey:'geminiModel' },
       pollinations: { label:'Pollinations', icon:'🌸', tag:'GRATUIT', tagColor:'#06b6d4', desc:'Gratuit sans compte avec openai-fast / openai. Ajoutez une clé Pollinations (enter.pollinations.ai) pour débloquer DeepSeek V4, Grok, Musique et Vidéo.', models:[{id:'openai-fast',label:'GPT-5 Nano — Rapide & Sans clé'},{id:'openai',label:'GPT-5.4 Nano — Polyvalent'},{id:'deepseek-v4',label:'DeepSeek V4 (Clé Pollinations)'},{id:'grok',label:'Grok 4.20 (Clé Pollinations)'},{id:'llama',label:'Llama 3.3 70B (Clé Pollinations)'},{id:'mistral-large-3',label:'Mistral Large 3 (Clé Pollinations)'}], modelKey:'pollinationsModel' },
@@ -189,7 +189,7 @@ function renderSettings(section) {
           '<span style="font-size:0.52em;font-weight:800;letter-spacing:0.06em;background:linear-gradient(135deg,#a855f7,#6366f1);color:#fff;border-radius:4px;padding:2px 7px;position:absolute;top:10px;right:10px;">LOCAL</span>' +
           '<div style="margin-bottom:6px;display:flex;align-items:center;justify-content:center;height:32px;"><img src="/assets/images/eva-icon.png" alt="EVA IA" style="height:28px;width:28px;border-radius:7px;object-fit:contain;" onerror="this.style.display=\'none\'"></div>' +
           '<div style="font-weight:700;font-size:0.86em;margin-bottom:4px;color:var(--text);">EVA IA</div>' +
-          '<div style="font-size:0.65em;color:var(--text-muted);line-height:1.45;">0.8B · 2B · 4B (GGUF / WebGPU)<br><span style="color:#fbbf24;font-weight:600;">Prochainement</span></div>' +
+          '<div style="font-size:0.65em;color:var(--text-muted);line-height:1.45;">Vesper 2B · Solstice 4B (GGUF / WebGPU)<br><span style="color:#fbbf24;font-weight:600;">Prochainement</span></div>' +
         '</div>' +
 
         /* EVA IA Uncensored [LOCAL] — même charte sobre & cohérente, accent rouge propre */
@@ -202,7 +202,7 @@ function renderSettings(section) {
             '</span>' +
           '</div>' +
           '<div style="font-weight:700;font-size:0.86em;margin-bottom:4px;color:var(--text);">EVA IA <span style="color:#f87171;">Uncensored</span></div>' +
-          '<div style="font-size:0.65em;color:var(--text-muted);line-height:1.45;">Sans filtre · 0.8B / 2B / 4B<br><span style="color:#fca5a5;font-weight:600;">Non censuré</span> · <span style="color:#fbbf24;font-weight:600;">Prochainement</span></div>' +
+          '<div style="font-size:0.65em;color:var(--text-muted);line-height:1.45;">Sans filtre · Vesper 2B / Solstice 4B<br><span style="color:#fca5a5;font-weight:600;">Non censuré</span> · <span style="color:#fbbf24;font-weight:600;">Prochainement</span></div>' +
         '</div>' +
 
       '</div>' +
@@ -279,7 +279,8 @@ function renderSettings(section) {
 
       /* === AVERTISSEMENT QWEN === */
       '<div id="qwenWarningBox" style="'+(cur==='qwen'?'':'display:none;')+'background:rgba(245,158,11,0.1);border:1px solid rgba(245,158,11,0.4);border-radius:10px;padding:10px 14px;margin-bottom:16px;font-size:0.72em;color:#fbbf24;line-height:1.5;">' +
-        '⚠️ <strong>Mode local WebGPU (@mlc-ai/web-llm 0.2.87)</strong> — Les modèles Qwen 3.5 / 3 et DeepSeek-R1 sont vérifiés et compatibles raisonnement (<code>&lt;think&gt;</code>). Préférez <strong>Qwen 3.5 4B</strong> (recommandé) ou <strong>Qwen 3.5 2B</strong>.' +
+        '⚠️ <strong>Mode local WebGPU (@mlc-ai/web-llm 0.2.87)</strong> — Les modèles Qwen 3.5 / 3 et DeepSeek-R1 sont vérifiés et compatibles raisonnement (<code>&lt;think&gt;</code>). Préférez <strong>Qwen 3.5 4B</strong> (recommandé) ou <strong>Qwen 3.5 2B</strong>.<br>' +
+        '<span style="color:#fde68a;">Ces modèles tiers s\'exécutent localement sous votre responsabilité : Astral Technologie n\'est pas responsable du contenu généré.</span>' +
       '</div>' +
 
       /* === CONFIG DYNAMIQUE === */
@@ -292,7 +293,7 @@ function renderSettings(section) {
             '<div style="font-size:0.78em;font-weight:700;color:#c084fc;font-family:Orbitron,monospace;letter-spacing:0.04em;">⚡ EVA IA — LOCAL</div>' +
             '<span style="font-size:0.62em;font-weight:800;padding:2px 8px;border-radius:999px;background:rgba(245,158,11,0.16);border:1px solid rgba(245,158,11,0.4);color:#fbbf24;">PROCHAINEMENT</span>' +
           '</div>' +
-          '<div style="font-size:0.72em;color:#e2d4f8;line-height:1.6;">100 % local · 100 % privé · Double format <strong>GGUF (PC)</strong> &amp; <strong>ONNX WebGPU q4f16 (Navigateur)</strong>.<br>Bases d\'installation prêtes : <code>EVA-Rapide (0.8B)</code>, <code>EVA-Equilibre (2B)</code> et <code>EVA-Expert (4B)</code> seront téléchargeables dès publication des fichiers finaux par la Division LLM.</div>' +
+          '<div style="font-size:0.72em;color:#e2d4f8;line-height:1.6;">100 % local · 100 % privé · Double format <strong>GGUF (PC)</strong> &amp; <strong>ONNX WebGPU q4f16 (Navigateur)</strong>.<br>Gamme <strong>Cosmos Noble V1.2</strong> prête : <code>EVA Vesper (2B)</code> et <code>EVA Solstice (4B)</code> seront téléchargeables dès publication des fichiers finaux par la Division LLM.</div>' +
         '</div>' +
       '</div>' +
 
@@ -303,7 +304,7 @@ function renderSettings(section) {
             '<div style="font-size:0.78em;font-weight:800;color:#f87171;font-family:Orbitron,monospace;letter-spacing:0.04em;">⚠ EVA IA UNCENSORED — LOCAL</div>' +
             '<span style="font-size:0.62em;font-weight:800;padding:2px 8px;border-radius:999px;background:rgba(245,158,11,0.16);border:1px solid rgba(245,158,11,0.4);color:#fbbf24;">PROCHAINEMENT</span>' +
           '</div>' +
-          '<div style="font-size:0.72em;color:#fecaca;line-height:1.6;"><strong>Modèles NON CENSURÉS (sans filtre)</strong> exécutés 100 % en local : <code>EVA-Rapide-Uncensored (0.8B)</code>, <code>EVA-Equilibre-Uncensored (2B)</code> et <code>EVA-Expert-Uncensored (4B)</code>.<br><strong>Exclusion de responsabilité :</strong> Astral Technologie n\'est pas responsable des réponses générées. Seul l\'utilisateur est responsable du contenu qu\'il génère — nous ne faisons que mettre à disposition un outil. Un bandeau rouge permanent restera affiché dans le chat.</div>' +
+          '<div style="font-size:0.72em;color:#fecaca;line-height:1.6;"><strong>Modèles NON CENSURÉS (sans filtre)</strong> exécutés 100 % en local : <code>EVA Vesper Uncensored (2B)</code> et <code>EVA Solstice Uncensored (4B)</code>.<br><strong>Exclusion de responsabilité :</strong> Astral Technologie n\'est pas responsable des réponses générées. Seul l\'utilisateur est responsable du contenu qu\'il génère — nous ne faisons que mettre à disposition un outil. Un bandeau rouge permanent restera affiché dans le chat.</div>' +
         '</div>' +
       '</div>' +
 
@@ -384,6 +385,7 @@ function renderSettings(section) {
       '<div class="form-field" id="apiKeyFieldLMStudio" style="'+(cur==='lmstudio'?'':'display:none')+'">' +
         '<label class="form-label">URL LM Studio</label>' +
         '<input type="text" class="form-input" id="sLMStudioURL" placeholder="http://localhost:1234" value="'+esc(cfg.lmstudioUrl||'http://localhost:1234')+'">' +
+        '<div style="margin-top:8px;padding:8px 10px;border-radius:8px;background:rgba(245,158,11,0.08);border:1px solid rgba(245,158,11,0.32);font-size:0.68em;color:#fde68a;line-height:1.45;">Vous faites tourner vos propres modèles locaux : <strong>Astral Technologie n\'est pas responsable</strong> des réponses ou du contenu généré.</div>' +
       '</div>' +
 
       /* Ollama */
@@ -392,6 +394,7 @@ function renderSettings(section) {
         '<input type="text" class="form-input" id="sOllamaURL" placeholder="http://localhost:11434" value="'+esc(cfg.ollamaUrl||'http://localhost:11434')+'">' +
         '<label class="form-label" style="margin-top:8px">Modèle Ollama</label>' +
         '<input type="text" class="form-input" id="sOllamaModel" placeholder="ex: qwen3:4b, deepseek-r1:7b, llama3.2..." value="'+esc(cfg.ollamaModel||'')+'" oninput="if(window._refreshReasoningControls)window._refreshReasoningControls(\'ollama\');">' +
+        '<div style="margin-top:8px;padding:8px 10px;border-radius:8px;background:rgba(245,158,11,0.08);border:1px solid rgba(245,158,11,0.32);font-size:0.68em;color:#fde68a;line-height:1.45;">Vous faites tourner vos propres modèles locaux : <strong>Astral Technologie n\'est pas responsable</strong> des réponses ou du contenu généré.</div>' +
       '</div>' +
       '</div>' + /* fin aiDynConfig */
 
@@ -893,8 +896,8 @@ function renderSettings(section) {
       ollama: 'ollamaModel'
     };
     var _defaultModelByProv = {
-      eva: 'EVA-Equilibre',
-      'eva-uncensored': 'EVA-Equilibre-Uncensored',
+      eva: 'EVA-Vesper',
+      'eva-uncensored': 'EVA-Vesper-Uncensored',
       puter: 'gpt-4o-mini',
       pollinations: 'openai',
       gemini: 'gemini-2.5-flash',

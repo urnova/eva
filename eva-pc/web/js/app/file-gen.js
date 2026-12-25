@@ -479,8 +479,14 @@ window.evaProcessConnectorActions = async function(userText, cleanContent) {
         skipHistory: true,
         skipDelay: true
       });
-      if (synthRes && synthRes.success && synthRes.content && synthRes.content.trim()) {
-        out = synthRes.content.replace(/\[ACTION:[\s\S]*?\]/g, '').trim();
+      if (synthRes && synthRes.success) {
+        if (synthRes.thinking && typeof window.setRealThinking === 'function') {
+          var _effMapFg = { low: 'Faible', medium: 'Moyen', high: 'Élevé' };
+          window.setRealThinking(synthRes.thinking, synthRes.reasoningEffortUsed ? _effMapFg[synthRes.reasoningEffortUsed] : '', true);
+        }
+        if (synthRes.content && synthRes.content.trim()) {
+          out = synthRes.content.replace(/\[ACTION:[\s\S]*?\]/g, '').trim();
+        }
       }
     } catch(_) {}
   } else if ((disabledNotes.length || authNotes.length || window._evaPendingConfirmCards.length) && hollowPromise) {

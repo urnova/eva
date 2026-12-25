@@ -233,13 +233,19 @@ var _lastUserMsg = ''; /* Mémorise le dernier message user pour l'analyse conte
 var _realThinkingText = '';
 var _realThinkingEffort = '';
 
-window.setRealThinking = function(rawThinking, effortLabel) {
+window.setRealThinking = function(rawThinking, effortLabel, append) {
   if (!rawThinking || !String(rawThinking).trim()) return;
   var txt = String(rawThinking).replace(/\r\n/g, '\n').trim();
-  _realThinkingText = txt;
+  if (append && _realThinkingText) {
+    if (_realThinkingText.indexOf(txt) === -1) {
+      _realThinkingText = _realThinkingText + '\n\n' + txt;
+    }
+  } else {
+    _realThinkingText = txt;
+  }
   if (effortLabel) _realThinkingEffort = String(effortLabel);
-  var lines = txt.split('\n').filter(function(l){ return l.trim().length > 2; });
-  var preview = lines.length ? lines[lines.length - 1].trim().replace(/^[-*•#]\s*/, '').slice(0, 72) : txt.slice(0, 72);
+  var lines = _realThinkingText.split('\n').filter(function(l){ return l.trim().length > 2; });
+  var preview = lines.length ? lines[lines.length - 1].trim().replace(/^[-*•#]\s*/, '').slice(0, 72) : _realThinkingText.slice(0, 72);
   var lb = document.getElementById('thinkLabel');
   var dt = document.getElementById('thinkDetail');
   var ic = document.getElementById('thinkIcon');
@@ -313,12 +319,15 @@ function showTyping(userMsg) {
 
 /* Met à jour l'indicateur de réflexion avec une vraie phase en cours */
 window.setThinkingPhase = function(iconSvg, label, detail) {
-  var ic = document.getElementById('thinkIcon');
-  var lb = document.getElementById('thinkLabel');
-  var dt = document.getElementById('thinkDetail');
-  if (ic && iconSvg) ic.innerHTML = iconSvg;
-  if (lb && label)   lb.textContent = label;
-  if (dt !== null && detail !== undefined) dt.textContent = detail || '';
+  var isGeneric = /^(r[eé]flexion|r[eé]fl[eé]chis|analyse\.\.\.)/i.test(String(label || '').trim());
+  if (!(_realThinkingText && isGeneric)) {
+    var ic = document.getElementById('thinkIcon');
+    var lb = document.getElementById('thinkLabel');
+    var dt = document.getElementById('thinkDetail');
+    if (ic && iconSvg) ic.innerHTML = iconSvg;
+    if (lb && label)   lb.textContent = label;
+    if (dt !== null && detail !== undefined) dt.textContent = detail || '';
+  }
   if (label) _thinkHistory.push({ label: label, detail: detail || '', ts: Date.now() });
 
   // Mode Jarvis : relayer la phase de réflexion à l'overlay en temps réel

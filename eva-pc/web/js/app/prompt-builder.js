@@ -265,7 +265,9 @@
     if (needs.chart) {
       fmtLine += ' Graphique chat: ```chart\n{"type":"bar","data":{"labels":["A","B"],"datasets":[{"label":"X","data":[1,2]}]}}\n``` (≠ fichier Excel).';
     } else {
-      fmtLine += ' Blocs EVA disponibles si utiles: ```info/tip/warning/success, ```stats, ```timeline, ```chart.';
+      fmtLine += isUncensored
+        ? ' Blocs EVA disponibles si utiles: ```info/tip/success, ```stats, ```timeline, ```chart.'
+        : ' Blocs EVA disponibles si utiles: ```info/tip/warning/success, ```stats, ```timeline, ```chart.';
     }
     if (!isLocal && userText.length > 4) {
       fmtLine += ' Finis par [SUGGESTIONS:["Q1?","Q2?","Q3?"]] (3 questions courtes de suivi).';

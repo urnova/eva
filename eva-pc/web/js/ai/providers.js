@@ -18,19 +18,12 @@ function getReasoningCapabilities(provider, modelId) {
   const p = String(provider || 'pollinations').toLowerCase();
   const m = String(modelId || '').toLowerCase();
 
-  // EVA IA & EVA IA Uncensored (Astral official local models — ready for V1.1)
+  // EVA IA & EVA IA Uncensored (Astral Cosmos Noble V1.2 — Vesper 2B & Solstice 4B)
   if (p === 'eva' || p === 'eva-uncensored') {
-    if (m.includes('rapide') || m.includes('0.8b')) {
-      return {
-        supportsToggle: false, forcedEnabled: false, defaultEnabled: false,
-        supportsEffort: false, defaultEffort: 'high', mode: 'none',
-        note: 'Modèle 0.8B léger : pas de mode raisonnement étendu.'
-      };
-    }
     return {
       supportsToggle: true, forcedEnabled: false, defaultEnabled: true,
       supportsEffort: true, defaultEffort: 'high', mode: 'both',
-      note: 'Raisonnement local Astral (<think>) configurable (faible / moyen / élevé).'
+      note: 'Raisonnement local Astral (<think>) : Off (0) / Faible (256) / Moyen (768) / Élevé (1536 tok).'
     };
   }
 
@@ -257,6 +250,12 @@ function _claudeBudgetForEffort(effort) {
   if (effort === 'low') return 1024;
   if (effort === 'medium') return 4096;
   return 10240;
+}
+
+function _evaLocalBudgetForEffort(effort) {
+  if (effort === 'low') return 256;
+  if (effort === 'medium') return 768;
+  return 1536;
 }
 
 // ═══ SANITIZE LLM OUTPUT (préfixes parasites style "cyan actif") ═══
@@ -1085,64 +1084,66 @@ class OllamaProvider {
 //
 // ═══════════════════════════════════════════════════════════════
 
-// ═══ EVA V1 STABLE LOCAL CATALOG (bases d'installation — statut Prochainement) ═══
+// ═══ EVA COSMOS NOBLE V1.2 LOCAL CATALOG (bases d'installation — statut Prochainement) ═══
 const EVA_LOCAL_CATALOG = {
   standard: [
     {
-      id: 'EVA-Rapide',
-      size: '0.8B',
-      ggufQuant: 'Q8_0',
-      webgpuQuant: 'q4f16',
-      uncensored: false,
-      comingSoon: true,
-      label: 'EVA-Rapide — 0.8B · Ultra-rapide (Prochainement)'
-    },
-    {
-      id: 'EVA-Equilibre',
+      id: 'EVA-Vesper',
+      name: 'EVA Vesper',
       size: '2B',
+      ggufFile: 'EVA-Vesper-Q8_0.gguf',
       ggufQuant: 'Q8_0',
+      ggufBytes: 2012011904,
+      ggufSha256: 'bf53c81a6e3200b4c93323abd5bfa44e7e26f28e9a1c731a8595a8f2a9a8f547',
       webgpuQuant: 'q4f16',
+      onnxMB: 1527.2,
       uncensored: false,
       comingSoon: true,
-      label: 'EVA-Equilibre — 2B · Équilibré (Prochainement)'
+      label: 'EVA Vesper — 2B · Équilibré (Prochainement)'
     },
     {
-      id: 'EVA-Expert',
+      id: 'EVA-Solstice',
+      name: 'EVA Solstice',
       size: '4B',
+      ggufFile: 'EVA-Solstice-Q6_K.gguf',
       ggufQuant: 'Q6_K',
+      ggufBytes: 3464055072,
+      ggufSha256: 'e4889458d26f5b52668c30777902b6c39d6301a621287288fe5771a9d4ff37db',
       webgpuQuant: 'q4f16',
+      onnxMB: 2881.5,
       uncensored: false,
       comingSoon: true,
-      label: 'EVA-Expert — 4B · Meilleure qualité (Prochainement)'
+      label: 'EVA Solstice — 4B · Meilleure qualité (Prochainement)'
     }
   ],
   uncensored: [
     {
-      id: 'EVA-Rapide-Uncensored',
-      size: '0.8B',
-      ggufQuant: 'Q8_0',
-      webgpuQuant: 'q4f16',
-      uncensored: true,
-      comingSoon: true,
-      label: 'EVA-Rapide-Uncensored — 0.8B · Sans filtre (Prochainement)'
-    },
-    {
-      id: 'EVA-Equilibre-Uncensored',
+      id: 'EVA-Vesper-Uncensored',
+      name: 'EVA Vesper Uncensored',
       size: '2B',
+      ggufFile: 'EVA-Vesper-Uncensored-Q8_0.gguf',
       ggufQuant: 'Q8_0',
+      ggufBytes: 2012011936,
+      ggufSha256: '0442aa61d3511675a7346d57406bed18fa30d8cc8a50d854984efdfece412dfa',
       webgpuQuant: 'q4f16',
+      onnxMB: 1527.2,
       uncensored: true,
       comingSoon: true,
-      label: 'EVA-Equilibre-Uncensored — 2B · Sans filtre (Prochainement)'
+      label: 'EVA Vesper Uncensored — 2B · Sans filtre (Prochainement)'
     },
     {
-      id: 'EVA-Expert-Uncensored',
+      id: 'EVA-Solstice-Uncensored',
+      name: 'EVA Solstice Uncensored',
       size: '4B',
+      ggufFile: 'EVA-Solstice-Uncensored-Q6_K.gguf',
       ggufQuant: 'Q6_K',
+      ggufBytes: 3464055072,
+      ggufSha256: 'b94770e23ea4d5d152da70660c2250853d4bff7a573668166fe2309e23403108',
       webgpuQuant: 'q4f16',
+      onnxMB: 2881.5,
       uncensored: true,
       comingSoon: true,
-      label: 'EVA-Expert-Uncensored — 4B · Sans filtre (Prochainement)'
+      label: 'EVA Solstice Uncensored — 4B · Sans filtre (Prochainement)'
     }
   ]
 };
@@ -1168,13 +1169,13 @@ class EvaProvider {
 
   _getModelConfig(modelKey) {
     const list = this.isUncensored ? EVA_LOCAL_CATALOG.uncensored : EVA_LOCAL_CATALOG.standard;
-    return list.find((m) => m.id === modelKey) || list[1] || list[0];
+    return list.find((m) => m.id === modelKey) || list[0];
   }
 
   async _ensureReady(silent = false) {
     const selectedModelKey = this.isUncensored
-      ? (this.config.evaUncensoredModel || 'EVA-Equilibre-Uncensored')
-      : (this.config.evaModel || 'EVA-Equilibre');
+      ? (this.config.evaUncensoredModel || 'EVA-Vesper-Uncensored')
+      : (this.config.evaModel || 'EVA-Vesper');
     const modelInfo = this._getModelConfig(selectedModelKey);
     if (modelInfo && modelInfo.comingSoon) {
       throw new Error(
@@ -1241,20 +1242,22 @@ class EvaProvider {
     }
     const provKey = this.isUncensored ? 'eva-uncensored' : 'eva';
     const selectedModelKey = this.isUncensored
-      ? (this.config.evaUncensoredModel || 'EVA-Equilibre-Uncensored')
-      : (this.config.evaModel || 'EVA-Equilibre');
+      ? (this.config.evaUncensoredModel || 'EVA-Vesper-Uncensored')
+      : (this.config.evaModel || 'EVA-Vesper');
     const rPrefs = _resolveReasoningPrefs(provKey, selectedModelKey, this.config, reqOpts);
+    const localBudget = rPrefs.enabled ? _evaLocalBudgetForEffort(rPrefs.effort) : 0;
     try {
       await this._ensureReady(false);
       if (this._useNativePC && window.eva?.system?.llmChat) {
         const nativeMsgs = _formatNativeMessages(messages, systemPrompt);
         const r = await window.eva.system.llmChat(nativeMsgs, {
           sessionId: 'local-eva-chat',
-          maxTokens: rPrefs.enabled ? 3584 : 2048,
+          maxTokens: rPrefs.enabled ? Math.max(2048, localBudget + 1024) : 2048,
           temperature: rPrefs.enabled ? 0.6 : 0.7,
+          repeatPenalty: 1.05,
           stopTriggers: [],
           timeoutMs: 90000,
-          reasoning: { enabled: rPrefs.enabled, effort: rPrefs.effort }
+          reasoning: { enabled: rPrefs.enabled, effort: rPrefs.effort, budgetTokens: localBudget }
         });
         const msgObj = r?.choices?.[0]?.message || {};
         const ext = _extractThinking(msgObj.content || '', msgObj.reasoning_content || msgObj.thinking || '');
@@ -1272,10 +1275,10 @@ class EvaProvider {
       const payload = {
         messages: formattedMessages,
         temperature: rPrefs.enabled ? 0.6 : 0.7,
-        max_tokens: rPrefs.enabled ? 3584 : 2048
+        max_tokens: rPrefs.enabled ? Math.max(2048, localBudget + 1024) : 2048
       };
       if (rPrefs.caps.supportsToggle) {
-        payload.extra_body = { enable_thinking: rPrefs.enabled, reasoning_effort: rPrefs.effort };
+        payload.extra_body = { enable_thinking: rPrefs.enabled, reasoning_effort: rPrefs.effort, thinking_budget: localBudget };
       }
       const response = await this.engine.chat.completions.create(payload);
       const msgObj = response?.choices?.[0]?.message || {};
@@ -1299,8 +1302,8 @@ async function preloadLocalModel(providerName, config = {}) {
   try {
     if (providerName === 'eva' || providerName === 'eva-uncensored') {
       const list = providerName === 'eva-uncensored' ? EVA_LOCAL_CATALOG.uncensored : EVA_LOCAL_CATALOG.standard;
-      const key = providerName === 'eva-uncensored' ? (config.evaUncensoredModel || 'EVA-Equilibre-Uncensored') : (config.evaModel || 'EVA-Equilibre');
-      const info = list.find((m) => m.id === key) || list[1] || list[0];
+      const key = providerName === 'eva-uncensored' ? (config.evaUncensoredModel || 'EVA-Vesper-Uncensored') : (config.evaModel || 'EVA-Vesper');
+      const info = list.find((m) => m.id === key) || list[0];
       if (info && info.comingSoon) return { success: false, reason: 'coming-soon' };
     }
     if (!['eva', 'eva-uncensored', 'qwen'].includes(providerName)) return { success: false, reason: 'not-local-provider' };
