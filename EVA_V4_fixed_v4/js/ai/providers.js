@@ -223,17 +223,17 @@ function _extractThinking(rawText, apiThinking) {
   if (apiThinking && String(apiThinking).trim()) {
     parts.push(String(apiThinking).trim());
   }
-  const blockRe = /<think>([\s\S]*?)<\/think>/gi;
+  const blockRe = /<(think|thought|reasoning)>([\s\S]*?)<\/\1>/gi;
   let match;
   while ((match = blockRe.exec(content)) !== null) {
-    if (match[1] && match[1].trim()) parts.push(match[1].trim());
+    if (match[2] && match[2].trim()) parts.push(match[2].trim());
   }
-  if (/<think>/i.test(content)) {
-    content = content.replace(/<think>[\s\S]*?<\/think>/gi, '');
-    const unclosed = content.match(/<think>([\s\S]*)$/i);
+  if (/<(think|thought|reasoning)>/i.test(content)) {
+    content = content.replace(/<(think|thought|reasoning)>([\s\S]*?)<\/\1>/gi, '');
+    const unclosed = content.match(/<(think|thought|reasoning)>([\s\S]*)$/i);
     if (unclosed) {
-      if (unclosed[1] && unclosed[1].trim()) parts.push(unclosed[1].trim());
-      content = content.replace(/<think>[\s\S]*$/i, '');
+      if (unclosed[2] && unclosed[2].trim()) parts.push(unclosed[2].trim());
+      content = content.replace(/<(think|thought|reasoning)>([\s\S]*)$/i, '');
     }
   }
   const thinking = parts.length ? parts.join('\n\n') : null;

@@ -250,9 +250,63 @@ window.evaProcessConnectorActions = async function(userText, cleanContent) {
 
   /* Secours d'intention lecture + écriture si l'IA a répondu sans générer le tag [ACTION:...] */
   var uTxt = String(userText || '').trim();
-  var wantsCalReadCtx = /\b(agenda|calendrier|rendez[-\s]?vous|rdv|planning|emploi du temps|r[ée]union|evenement|[ée]v[ée]nement)s?\b/i.test(uTxt);
-  var wantsSendMailCtx = /\b(envoi(?:e|er)?|[ée]cri(?:s|re)|r[ée]dige|envo[iy])\b/i.test(uTxt) && (/\b(mails?|e-?mails?|gmail|message)\b/i.test(uTxt) || /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/.test(uTxt));
-  var wantsReadInboxCtx = /\b(bo[îi]te\s+de\s+r[ée]ception|mes\s+(?:derniers\s+)?mails|re[çc]us?|non[\s-]?lus?|montre[^\n]{0,25}mails?|liste[^\n]{0,25}mails?|consulte[^\n]{0,25}mails?)\b/i.test(uTxt);
+  var _truncateWord = function(str, max) {
+    var s = String(str || '').replace(/\s+/g, ' ').trim();
+    if (s.length <= max) return s;
+    var cut = s.slice(0, max);
+    var sp = cut.lastIndexOf(' ');
+    return (sp > max * 0.5 ? cut.slice(0, sp) : cut).trim();
+  };
+  var _MAIL_STOPWORDS = /^(refuser|accepter|dire|demander|expliquer|annoncer|rappeler|r[ée]pondre|voir|faire|envoyer|[ée]crire|r[ée]diger|trouver|prendre|obtenir|annuler|confirmer|relancer|remercier|pr[ée]venir|informer|avertir|contacter|l['’]?envoyer|moi|toi|lui|elle|nous|vous|eux|mon|ma|mes|ton|ta|tes|son|sa|ses|notre|nos|votre|vos|leur|leurs|un|une|des|le|la|les|ce|cette|ces|cet|exemple|mod[eè]le|template|brouillon|texte|mail|e-?mail|message|client|patron|coll[eè]gue|manager|quelqu|personne)$/i;
+  var _extractMailRecipient = function(txt) {
+    var em = txt.match(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/);
+    if (em) return em[0];
+    var re = /(?:^|\s)(?:à|au|pour)\s+([A-Za-zÀ-ÿ][A-Za-zÀ-ÿ0-9'_-]{1,38})(?=$|[\s,.!?])/gi;
+    var m;
+    while ((m = re.exec(txt)) !== null) {
+      var cand = (m[1] || '').trim();
+      var prep = (m[0] || '').trim().split(/\s+/)[0].toLowerCase();
+      if (!cand || _MAIL_STOPWORDS.test(cand)) continue;
+      if (prep === 'pour' && /(?:er|ir|re)$/i.test(cand) && cand[0] === cand[0].toLowerCase()) continue;
+      return cand;
+    }
+    return '';
+  };
+  var _extractDraftEmail = function(llmText, fallbackSubj) {
+    var t = String(llmText || '').replace(/\[SUGGESTIONS:[\s\S]*$/i, '').trim();
+    var objMatch = t.match(/(?:^|\n)\s*\*{0,2}(?:objet|sujet|subject)\s*\*{0,2}\s*:\s*\*{0,2}\s*([^\n*]+)\*{0,2}/i);
+    var subject = objMatch ? objMatch[1].trim() : '';
+    var body = '';
+    if (objMatch) {
+      var afterObj = t.slice(objMatch.index + objMatch[0].length).replace(/^\s*(?:\n---\n|\n\*{0,2}(?:message|corps|body)\*{0,2}\s*:?\s*)?/i, '').trim();
+      body = afterObj.replace(/\n{3,}/g, '\n\n').trim();
+      // Retirer les phrases d'intro/conclusion hors mail si bloc ``` ou ---
+      var fence = body.match(/```(?:text|texte|mail|email)?\s*\n([\s\S]*?)```/i);
+      if (fence) body = fence[1].trim();
+    } else {
+      var greetMatch = t.match(/(?:^|\n)\s*((?:bonjour|bonsoir|madame|monsieur|ch[eè]r|hello|hi|salut)\b[\s\S]*)/i);
+      if (greetMatch) body = greetMatch[1].trim();
+    }
+    if (body && window.EVAConnectors && typeof window.EVAConnectors.applyUserMailSignature === 'function') {
+      body = window.EVAConnectors.applyUserMailSignature(body);
+    }
+    return {
+      subject: _truncateWord(subject || fallbackSubj || 'Message', 90),
+      body: body || ''
+    };
+  };
+
+  var uTxtNoEmails = uTxt.replace(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g, ' ');
+  var isExampleMailAsk = /\b(exemples?|mod[eè]les?|templates?|illustration|comment\s+[ée]crire|sans\s+(?:l['’])?envoyer|ne\s+l['’]?envoie\s+pas|fictif|d['’]exemple)\b/i.test(uTxtNoEmails);
+  var _hasExplicitMailAddr = /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/.test(uTxt);
+  var _extractedToForIntent = _extractMailRecipient(uTxt);
+  var wantsCalReadCtx = /\b(agenda|calendrier|rendez[-\s]?vous|rdv|planning|emploi du temps|r[ée]union|evenement|[ée]v[ée]nement)s?\b/i.test(uTxtNoEmails);
+  var wantsCalLookupForMail = /\b(agenda|calendrier|planning|emploi du temps|prochain\s+(?:rdv|rendez[-\s]?vous|[ée]v[ée]nement)|disponibilit[ée]s?|mon\s+(?:rdv|rendez[-\s]?vous|planning))\b/i.test(uTxtNoEmails);
+  var wantsSendMailCtx = !isExampleMailAsk && (
+    (/\b(envoi(?:e|er|y)|send)\b/i.test(uTxtNoEmails) && (/\b(mails?|e-?mails?|gmail|message)\b/i.test(uTxtNoEmails) || _hasExplicitMailAddr)) ||
+    (/\b([ée]cri(?:s|re)|r[ée]dige)\b/i.test(uTxtNoEmails) && /\b(mails?|e-?mails?|gmail)\b/i.test(uTxtNoEmails) && (_hasExplicitMailAddr || !!_extractedToForIntent))
+  );
+  var wantsReadInboxCtx = !isExampleMailAsk && /\b(bo[îi]te\s+de\s+r[ée]ception|mes\s+(?:derniers\s+)?mails|re[çc]us?|non[\s-]?lus?|montre[^\n]{0,25}mails?|liste[^\n]{0,25}mails?|consulte[^\n]{0,25}mails?)\b/i.test(uTxtNoEmails);
 
   /* Ne jamais renvoyer toute la boîte mail reçue si l'utilisateur voulait seulement consulter l'agenda ou envoyer un mail */
   if (actions.length > 1 && !wantsReadInboxCtx) {
@@ -308,21 +362,16 @@ window.evaProcessConnectorActions = async function(userText, cleanContent) {
         query: fileGuess,
         userText: uTxt
       });
-    } else if (wantsSendMail && wantsCalReadCtx && !wantsCreateCal) {
+    } else if (wantsSendMail && wantsCalLookupForMail && !wantsCreateCal) {
       actions.push({ type: 'gws_calendar', op: 'list', userText: uTxt, _prepareMailTo: mailAddrMatch ? mailAddrMatch[0] : (toNameMatch ? toNameMatch[1] : '') });
     } else if (wantsSendMail) {
-      var bodyGuess = uTxt
-        .replace(/^(?:envoi(?:e|er)?|[ée]cri(?:s|re)|r[ée]dige|envo[iy])\s+(?:un\s+(?:e-?)?mail\s+(?:disant|avec)?\s*)?/i, '')
-        .replace(/\s*(?:par\s+)?(?:e-?)?mail\s+(?:[àa]\s*)?[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/i, '')
-        .replace(/\s*[àa]\s*[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/i, '')
-        .trim();
-      if (bodyGuess) bodyGuess = bodyGuess.charAt(0).toUpperCase() + bodyGuess.slice(1);
+      var draftParsed = _extractDraftEmail(_rawOut, 'Message');
       actions.push({
         type: 'gws_gmail',
         op: 'send',
-        to: mailAddrMatch ? mailAddrMatch[0] : (toNameMatch ? toNameMatch[1] : ''),
-        subject: bodyGuess ? bodyGuess.slice(0, 48) : 'Message',
-        body: bodyGuess || 'Bonjour,'
+        to: _extractedToForIntent || '',
+        subject: draftParsed.subject || 'Message',
+        body: draftParsed.body || ''
       });
     } else if (wantsCreateCal) {
       actions.push({
@@ -333,7 +382,7 @@ window.evaProcessConnectorActions = async function(userText, cleanContent) {
     } else {
       var personalScope = /\b(mon|mes|notre|voir|montre|affiche|regarde|consulte|liste|check|quel|quels|quelles|aujourd|demain|semaine|hier|récen|recen|non\s*lus?|dernier|derniers|trouve|ouvre)\b/i.test(uTxt);
       var isTutorial = /\b(comment|pourquoi|tuto|c'est quoi|explique)\b/i.test(uTxt);
-      if (personalScope && !isTutorial) {
+      if (personalScope && !isTutorial && !isExampleMailAsk) {
         if (wantsCalReadCtx) {
           actions.push({ type: 'gws_calendar', op: 'list', userText: uTxt });
         }
@@ -535,7 +584,13 @@ window.evaProcessConnectorActions = async function(userText, cleanContent) {
     if (fallbackLines.length) out = fallbackLines.join('\n');
   }
 
-  if (window._evaPendingConfirmCards.length && !out.trim()) {
+  // Supprimer la duplication texte + carte Mail quand une carte d'envoi interactive est prête
+  var hasPendingMailCard = window._evaPendingConfirmCards.some(function(c) {
+    return c && (c.service === 'gmail' || c.service === 'astral_mail') && c.cardKind === 'mail_send';
+  });
+  if (hasPendingMailCard) {
+    out = 'Voici le brouillon prêt à vérifier et envoyer :';
+  } else if (window._evaPendingConfirmCards.length && !out.trim()) {
     out = 'Voici l\'action préparée pour confirmation juste ci-dessous :';
   }
   if (disabledNotes.length) {

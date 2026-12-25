@@ -1437,17 +1437,31 @@
     var senderChoices = (!isDelete && mailAccs.length > 1)
       ? mailAccs.map(function(a) { return { email: a.email, accountId: a.accountId, isPrimary: !!a.isPrimary }; })
       : null;
+    var rawBody = applyUserMailSignature(action.body || '');
     var mailConfirmOpts = {
       service: 'gmail',
+      cardKind: isDelete ? 'mail_delete' : 'mail_send',
       badge: '✉️ Agent Gmail',
       badgeCls: 'agent-gmail',
       senderChoices: senderChoices,
       selectedSender: writeAcc.email || '',
-      summary: isDelete ? ('Supprimer cet e-mail (' + (action.id || '?') + ')') : ('E-mail prêt vers ' + toLabel + (mailAccs.length <= 1 && writeAcc.email ? (' (via ' + writeAcc.email + ')') : '')),
-      details: isDelete ? 'Suppression définitive — confirmation humaine requise.' : ('Objet : ' + (action.subject || 'Message de E.V.A') + '\nMessage :\n' + (action.body || '')),
+      to: finalTo,
+      toLabel: toLabel,
+      subject: action.subject || 'Message',
+      body: rawBody,
+      accountId: action.accountId || writeAcc.accountId || '',
+      accountEmail: action.accountEmail || writeAcc.email || '',
+      messageId: action.id || '',
+      summary: isDelete ? ('Supprimer cet e-mail (' + (action.id || '?') + ')') : ('E-mail prêt vers ' + (toLabel || '(destinataire à confirmer)') + (mailAccs.length <= 1 && writeAcc.email ? (' (via ' + writeAcc.email + ')') : '')),
+      details: isDelete ? 'Suppression définitive — confirmation humaine requise.' : '',
       confirmLabel: isDelete ? '🗑️ Confirmer la suppression' : '✉️ Envoyer cet e-mail',
-      onConfirm: async function() {
-        var chosenEmail = (mailConfirmOpts && mailConfirmOpts.selectedSender) || writeAcc.email;
+      onConfirm: async function(cardRef) {
+        var curTo = (cardRef && cardRef.to !== undefined ? String(cardRef.to).trim() : finalTo);
+        var curSubj = (cardRef && cardRef.subject !== undefined ? String(cardRef.subject).trim() : (action.subject || 'Message'));
+        var curBody = (cardRef && cardRef.body !== undefined ? String(cardRef.body) : rawBody);
+        var resolvedEdited = resolveContactRecipient(curTo || '');
+        var sendTo = (resolvedEdited && resolvedEdited.email) || curTo;
+        var chosenEmail = (cardRef && cardRef.selectedSender) || (mailConfirmOpts && mailConfirmOpts.selectedSender) || writeAcc.email;
         var chosenAcc = mailAccs.find(function(a) { return String(a.email || '').toLowerCase() === String(chosenEmail || '').toLowerCase(); }) || writeAcc;
         if (isDelete && action.id) {
           if (!confirm('DOUBLE CONFIRMATION : Déplacer ce message Gmail vers la corbeille ?')) throw new Error('Annulé par l\'utilisateur');
@@ -1459,18 +1473,18 @@
           });
           return 'E-mail mis à la corbeille ✓';
         }
-        if (!finalTo || finalTo.indexOf('@') === -1) {
-          throw new Error('Adresse e-mail introuvable pour « ' + (action.to || '') + ' ». Ajoutez ce contact dans Mails → Contacts.');
+        if (!sendTo || sendTo.indexOf('@') === -1) {
+          throw new Error('Adresse e-mail invalide ou introuvable pour « ' + (curTo || '') + ' ».');
         }
         await callGmailBackend({
           op: 'send',
           accountId: chosenAcc.accountId,
           accountEmail: chosenAcc.email,
-          to: finalTo,
-          subject: action.subject || 'Message',
-          body: action.body || ''
+          to: sendTo,
+          subject: curSubj || 'Message',
+          body: curBody || ''
         });
-        return 'E-mail envoyé à ' + toLabel + (chosenAcc.email ? (' (depuis ' + chosenAcc.email + ')') : '') + ' ✓';
+        return 'E-mail envoyé à ' + sendTo + (chosenAcc.email ? (' (depuis ' + chosenAcc.email + ')') : '') + ' ✓';
       }
     };
     if (!action._structured) renderConfirmationCard(mailConfirmOpts);
@@ -1518,30 +1532,44 @@
       ? (resolvedTo.contact.name + ' <' + resolvedTo.email + '>')
       : (finalTo || '(destinataire à confirmer)');
     var tpl = String(action.template || 'custom');
+    var astralBody = applyUserMailSignature(action.body || action.text || '');
     var mailConfirmOpts = {
       service: 'astral_mail',
+      cardKind: 'mail_send',
       badge: 'Astral Mail',
       badgeCls: 'agent-gmail',
+      to: finalTo,
+      toLabel: toLabel,
+      subject: action.subject || 'Message E.V.A',
+      body: astralBody,
+      template: tpl,
+      priority: action.priority || 'normal',
+      identityId: action.identityId || '',
+      ctaLabel: action.ctaLabel || '',
+      ctaUrl: action.ctaUrl || '',
       summary: 'E-mail Astral Mail prêt vers ' + toLabel + ' (modèle : ' + tpl + ')',
-      details: 'Objet : ' + (action.subject || 'Message E.V.A') +
-        (action.identityId ? ('\nIdentité : ' + action.identityId) : '') +
-        '\nMessage :\n' + (action.body || action.text || ''),
+      details: action.identityId ? ('Identité : ' + action.identityId) : '',
       confirmLabel: 'Envoyer via Astral Mail',
-      onConfirm: async function() {
-        if (!finalTo || finalTo.indexOf('@') === -1) {
-          throw new Error('Adresse e-mail introuvable pour « ' + (action.to || '') + ' ».');
+      onConfirm: async function(cardRef) {
+        var curTo = (cardRef && cardRef.to !== undefined ? String(cardRef.to).trim() : finalTo);
+        var curSubj = (cardRef && cardRef.subject !== undefined ? String(cardRef.subject).trim() : (action.subject || 'Message E.V.A'));
+        var curBody = (cardRef && cardRef.body !== undefined ? String(cardRef.body) : astralBody);
+        var resolvedEdited = resolveContactRecipient(curTo || '');
+        var sendTo = (resolvedEdited && resolvedEdited.email) || curTo;
+        if (!sendTo || sendTo.indexOf('@') === -1) {
+          throw new Error('Adresse e-mail introuvable pour « ' + (curTo || '') + ' ».');
         }
         await w.EVAAstralMail.send({
-          to: finalTo,
-          subject: action.subject || 'Message E.V.A',
-          text: action.body || action.text || '',
+          to: sendTo,
+          subject: curSubj || 'Message E.V.A',
+          text: curBody || '',
           template: tpl,
           priority: action.priority || 'normal',
           identityId: action.identityId || undefined,
           ctaLabel: action.ctaLabel || undefined,
           ctaUrl: action.ctaUrl || undefined
         });
-        return 'E-mail Astral Mail envoyé à ' + toLabel + ' ✓';
+        return 'E-mail Astral Mail envoyé à ' + sendTo + ' ✓';
       }
     };
     if (!action._structured) renderConfirmationCard(mailConfirmOpts);
@@ -1886,18 +1914,86 @@
     return null;
   }
 
-  /* ── UI Cards (Confirmation / Gmail List / Onboarding) ── */
-  function renderConfirmationCard(opts) {
-    var list = document.getElementById('messagesList');
-    if (!list) return;
+  /* ── Signature utilisateur (jamais E.V.A / Astral Technologie par défaut) ── */
+  function getUserMailSignature() {
+    var prof = (w.S && w.S.profile) || {};
+    var usr = (w.S && w.S.user) || {};
+    var raw = String(prof.mailSignature || prof.certifiedDisplayName || prof.displayName || prof.nickname || usr.displayName || '').trim();
+    if (!raw || /^(e\.?v\.?a|eva\s*astral)/i.test(raw)) return '';
+    return raw;
+  }
+
+  function applyUserMailSignature(body) {
+    var txt = String(body || '');
+    var sig = getUserMailSignature();
+    if (!txt) return sig ? ('Bonjour,\n\n\n\nCordialement,\n' + sig) : '';
+    var evaSigRe = /((?:cordialement|bien\s+cordialement|salutations|sinc[eè]rement|merci|best\s+regards|regards|a\s+bient[oô]t|à\s+bient[oô]t)[,\s]*\n+)\s*(?:e\.?v\.?a(?:\s*[—\-·,]?\s*astral\s+technologie)?|astral\s+technologie)\s*\.?\s*$/i;
+    if (evaSigRe.test(txt)) {
+      return txt.replace(evaSigRe, function(_, lead) {
+        return lead + (sig || '[Votre nom]');
+      });
+    }
+    return txt;
+  }
+
+  function _serializeCard(opts, cardId) {
+    return {
+      id: cardId,
+      type: opts.type || 'confirm',
+      service: opts.service || '',
+      cardKind: opts.cardKind || '',
+      badge: opts.badge || 'Connecteur',
+      badgeCls: opts.badgeCls || '',
+      summary: opts.summary || '',
+      details: opts.details || '',
+      to: opts.to || '',
+      subject: opts.subject || '',
+      body: opts.body || '',
+      template: opts.template || '',
+      priority: opts.priority || '',
+      identityId: opts.identityId || '',
+      accountId: opts.accountId || '',
+      accountEmail: opts.accountEmail || '',
+      messageId: opts.messageId || '',
+      senderChoices: Array.isArray(opts.senderChoices) ? opts.senderChoices : null,
+      selectedSender: opts.selectedSender || '',
+      confirmLabel: opts.confirmLabel || '✓ Confirmer',
+      status: opts.status || 'pending',
+      statusMsg: opts.statusMsg || '',
+      emails: Array.isArray(opts.emails) ? opts.emails : null,
+      createdAt: opts.createdAt || Date.now()
+    };
+  }
+
+  /* ── UI Cards (Confirmation / Gmail List / Onboarding / Persistence) ── */
+  function renderConfirmationCard(opts, persistCtx) {
+    opts = opts || {};
+    var list = (persistCtx && persistCtx.container) || document.getElementById('messagesList');
+    if (!list) return null;
+
+    var isLiveNew = !persistCtx;
+    var cardId = opts.id || ('card_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7));
+    opts.id = cardId;
+    var convIdRef = (persistCtx && persistCtx.convId) || (w.S && w.S.convId) || '';
+    var msgIdRef = (persistCtx && persistCtx.msgId) || '';
+    var serial = _serializeCard(opts, cardId);
+    if (isLiveNew) {
+      if (!Array.isArray(w._evaPendingActionCards)) w._evaPendingActionCards = [];
+      w._evaPendingActionCards.push(serial);
+    }
+
+    var isMailEditable = opts.cardKind === 'mail_send';
+    var st = opts.status || 'pending';
     var div = document.createElement('div');
-    div.className = 'message eva';
+    div.className = 'message eva eva-action-card-wrap';
+    div.dataset.cardId = cardId;
+
     var senderSelectHtml = '';
-    if (Array.isArray(opts.senderChoices) && opts.senderChoices.length > 1) {
+    if (Array.isArray(opts.senderChoices) && opts.senderChoices.length > 1 && st === 'pending') {
       senderSelectHtml =
-        '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;padding:7px 10px;background:rgba(0,212,255,0.06);border:1px solid rgba(0,212,255,0.22);border-radius:9px;">' +
-          '<label style="font-size:0.75em;font-weight:700;color:#67e8f9;">Expéditeur :</label>' +
-          '<select class="gws-sender-select" style="flex:1;min-width:180px;background:#111216;color:#f4f4f8;border:1px solid rgba(255,255,255,0.16);border-radius:7px;padding:5px 8px;font-size:0.78em;">' +
+        '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:9px;padding:7px 10px;background:rgba(0,212,255,0.06);border:1px solid rgba(0,212,255,0.22);border-radius:9px;">' +
+          '<label style="font-size:0.74em;font-weight:700;color:#67e8f9;">Expéditeur :</label>' +
+          '<select class="gws-sender-select" style="flex:1;min-width:170px;background:#111216;color:#f4f4f8;border:1px solid rgba(255,255,255,0.16);border-radius:7px;padding:5px 8px;font-size:0.78em;">' +
             opts.senderChoices.map(function(ch) {
               var sel = String(ch.email || '').toLowerCase() === String(opts.selectedSender || '').toLowerCase() ? ' selected' : '';
               return '<option value="' + _esc(ch.email) + '"' + sel + '>' + _esc(ch.email) + (ch.isPrimary ? ' (Principal)' : '') + '</option>';
@@ -1905,48 +2001,165 @@
           '</select>' +
         '</div>';
     }
+
+    var mailFieldsHtml = '';
+    if (isMailEditable) {
+      var roAttr = st !== 'pending' ? ' disabled' : '';
+      var inpSt = 'width:100%;box-sizing:border-box;background:#111216;color:#f4f4f8;border:1px solid rgba(255,255,255,0.13);border-radius:8px;padding:6px 9px;font-size:0.79em;font-family:inherit;';
+      mailFieldsHtml =
+        '<div style="display:flex;flex-direction:column;gap:7px;margin-bottom:10px;">' +
+          '<label style="font-size:0.72em;color:#9a9aa8;">Destinataire<input type="text" class="gws-mail-to" value="' + _esc(opts.to || '') + '" placeholder="prenom@exemple.com"' + roAttr + ' style="' + inpSt + 'margin-top:3px;"></label>' +
+          '<label style="font-size:0.72em;color:#9a9aa8;">Objet<input type="text" class="gws-mail-subject" value="' + _esc(opts.subject || '') + '"' + roAttr + ' style="' + inpSt + 'margin-top:3px;"></label>' +
+          '<label style="font-size:0.72em;color:#9a9aa8;">Message<textarea class="gws-mail-body" rows="6"' + roAttr + ' style="' + inpSt + 'margin-top:3px;resize:vertical;line-height:1.45;">' + _esc(opts.body || '') + '</textarea></label>' +
+        '</div>';
+    }
+
+    var displayTitle = st === 'cancelled'
+      ? (isMailEditable ? 'Envoi annulé' : 'Action annulée')
+      : (st === 'sent'
+        ? (isMailEditable ? 'E-mail envoyé' : 'Action effectuée')
+        : (opts.summary || 'Confirmation requise'));
+    var statusPillHtml = st === 'cancelled'
+      ? '<span class="gws-status-pill" style="margin-left:8px;font-size:0.68em;font-weight:700;padding:2px 8px;border-radius:999px;background:rgba(239,68,68,0.14);border:1px solid rgba(239,68,68,0.38);color:#fca5a5;">Annulé</span>'
+      : (st === 'sent'
+        ? '<span class="gws-status-pill" style="margin-left:8px;font-size:0.68em;font-weight:700;padding:2px 8px;border-radius:999px;background:rgba(16,185,129,0.14);border:1px solid rgba(16,185,129,0.4);color:#4ade80;">Envoyé</span>'
+        : '');
+
+    var actionsHtml = st === 'pending'
+      ? '<button type="button" class="btn btn-primary gws-yes" style="padding:7px 14px;font-size:0.78em;">' + _esc(opts.confirmLabel || '✓ Confirmer') + '</button>' +
+        '<button type="button" class="btn btn-secondary gws-no" style="padding:7px 14px;font-size:0.78em;">✕ Annuler</button>'
+      : (st === 'cancelled'
+        ? '<span style="color:#9a9aa8;font-size:0.79em;">' + _esc(opts.statusMsg || 'Envoi annulé par l\'utilisateur.') + '</span>'
+        : '<span style="color:#4ade80;font-size:0.79em;font-weight:700;">' + _esc(opts.statusMsg || 'Action validée ✓') + '</span>');
+
     div.innerHTML =
-      '<div class="msg-content" style="max-width:520px;">' +
+      '<div class="msg-content" style="max-width:560px;width:100%;">' +
         '<div class="eva-agent-badge ' + _esc(opts.badgeCls || '') + '">' + _esc(opts.badge || 'Connecteur') + '</div>' +
-        '<div class="msg-bubble" style="background:#18181c;border:1px solid rgba(0,212,255,0.28);border-radius:14px;padding:14px 16px;">' +
-          '<div style="font-weight:700;font-size:0.9em;color:#ededf2;margin-bottom:6px;">' + _esc(opts.summary) + '</div>' +
-          senderSelectHtml +
-          (opts.details ? '<div style="font-size:0.78em;color:#9a9aa8;white-space:pre-wrap;margin-bottom:12px;">' + _esc(opts.details) + '</div>' : '') +
-          '<div style="display:flex;gap:8px;flex-wrap:wrap;" class="gws-confirm-actions">' +
-            '<button type="button" class="btn btn-primary gws-yes" style="padding:7px 14px;font-size:0.78em;">' + _esc(opts.confirmLabel || '✓ Confirmer') + '</button>' +
-            '<button type="button" class="btn btn-secondary gws-no" style="padding:7px 14px;font-size:0.78em;">✕ Annuler</button>' +
+        '<div class="msg-bubble" style="background:#18181c;border:1px solid ' + (st === 'cancelled' ? 'rgba(239,68,68,0.28)' : (st === 'sent' ? 'rgba(16,185,129,0.34)' : 'rgba(0,212,255,0.28)')) + ';border-radius:14px;padding:14px 16px;">' +
+          '<div class="gws-card-title-row" style="display:flex;align-items:center;flex-wrap:wrap;gap:4px;margin-bottom:8px;">' +
+            '<span class="gws-card-title" style="font-weight:700;font-size:0.9em;color:#ededf2;">' + _esc(displayTitle) + '</span>' +
+            statusPillHtml +
           '</div>' +
+          senderSelectHtml +
+          mailFieldsHtml +
+          (opts.details ? '<div style="font-size:0.78em;color:#9a9aa8;white-space:pre-wrap;margin-bottom:10px;">' + _esc(opts.details) + '</div>' : '') +
+          '<div style="display:flex;gap:8px;flex-wrap:wrap;" class="gws-confirm-actions">' + actionsHtml + '</div>' +
         '</div>' +
       '</div>';
     list.appendChild(div);
-    list.scrollTop = list.scrollHeight;
+    if (isLiveNew && list.scrollHeight !== undefined) list.scrollTop = list.scrollHeight;
+
+    var _savePatch = function(patch) {
+      Object.assign(serial, patch);
+      var targetMsgId = msgIdRef || (isLiveNew && w._lastSavedEvaMsgId) || '';
+      var targetConvId = convIdRef || (w.S && w.S.convId) || '';
+      if (targetConvId && targetMsgId && typeof w.updateConvActionCardState === 'function') {
+        w.updateConvActionCardState(targetConvId, targetMsgId, cardId, patch);
+      }
+    };
+
     var senderSel = div.querySelector('.gws-sender-select');
     if (senderSel) {
-      senderSel.onchange = function() { opts.selectedSender = senderSel.value; };
+      senderSel.onchange = function() { opts.selectedSender = senderSel.value; serial.selectedSender = senderSel.value; };
     }
+    var toInp = div.querySelector('.gws-mail-to');
+    var subjInp = div.querySelector('.gws-mail-subject');
+    var bodyInp = div.querySelector('.gws-mail-body');
     var yesBtn = div.querySelector('.gws-yes');
     var noBtn = div.querySelector('.gws-no');
     var box = div.querySelector('.gws-confirm-actions');
-    yesBtn.onclick = async function() {
-      yesBtn.disabled = true; noBtn.disabled = true;
-      yesBtn.textContent = '⏳ Exécution...';
-      try {
-        var msg = await opts.onConfirm();
-        box.innerHTML = '<span style="color:#4ade80;font-size:0.8em;font-weight:700;">' + _esc(msg || 'Action validée ✓') + '</span>';
-      } catch(e) {
-        box.innerHTML = '<span style="color:#f87171;font-size:0.8em;">Erreur : ' + _esc(e.message) + '</span>';
-      }
+    var titleEl = div.querySelector('.gws-card-title');
+    var titleRow = div.querySelector('.gws-card-title-row');
+    var bubbleEl = div.querySelector('.msg-bubble');
+
+    var _setBadge = function(kind, text) {
+      if (!titleRow) return;
+      var old = titleRow.querySelector('.gws-status-pill');
+      if (old) old.remove();
+      var sp = document.createElement('span');
+      sp.className = 'gws-status-pill';
+      sp.style.cssText = kind === 'sent'
+        ? 'margin-left:8px;font-size:0.68em;font-weight:700;padding:2px 8px;border-radius:999px;background:rgba(16,185,129,0.14);border:1px solid rgba(16,185,129,0.4);color:#4ade80;'
+        : 'margin-left:8px;font-size:0.68em;font-weight:700;padding:2px 8px;border-radius:999px;background:rgba(239,68,68,0.14);border:1px solid rgba(239,68,68,0.38);color:#fca5a5;';
+      sp.textContent = text;
+      titleRow.appendChild(sp);
     };
-    noBtn.onclick = function() {
-      box.innerHTML = '<span style="color:#9a9aa8;font-size:0.8em;">Action annulée par l\'utilisateur.</span>';
-    };
+
+    if (yesBtn && noBtn && box) {
+      yesBtn.onclick = async function() {
+        var curTo = toInp ? toInp.value.trim() : opts.to;
+        var curSubj = subjInp ? subjInp.value.trim() : opts.subject;
+        var curBody = bodyInp ? bodyInp.value : opts.body;
+        opts.to = curTo; opts.subject = curSubj; opts.body = curBody;
+        yesBtn.disabled = true; noBtn.disabled = true;
+        yesBtn.textContent = '⏳ Exécution...';
+        try {
+          var msg = await opts.onConfirm({ to: curTo, subject: curSubj, body: curBody, selectedSender: opts.selectedSender });
+          var doneTitle = isMailEditable ? 'E-mail envoyé' : 'Action effectuée';
+          if (titleEl) titleEl.textContent = doneTitle;
+          _setBadge('sent', 'Envoyé');
+          if (bubbleEl) bubbleEl.style.borderColor = 'rgba(16,185,129,0.34)';
+          if (toInp) toInp.disabled = true;
+          if (subjInp) subjInp.disabled = true;
+          if (bodyInp) bodyInp.disabled = true;
+          box.innerHTML = '<span style="color:#4ade80;font-size:0.8em;font-weight:700;">' + _esc(msg || 'Action validée ✓') + '</span>';
+          _savePatch({ status: 'sent', statusMsg: msg || 'Action validée ✓', summary: doneTitle, to: curTo, subject: curSubj, body: curBody, selectedSender: opts.selectedSender || '' });
+        } catch(e) {
+          yesBtn.disabled = false; noBtn.disabled = false;
+          yesBtn.textContent = opts.confirmLabel || '✓ Confirmer';
+          var errEl = box.querySelector('.gws-err-inline');
+          if (!errEl) {
+            errEl = document.createElement('div');
+            errEl.className = 'gws-err-inline';
+            errEl.style.cssText = 'width:100%;color:#f87171;font-size:0.78em;margin-top:4px;';
+            box.appendChild(errEl);
+          }
+          errEl.textContent = 'Erreur : ' + (e.message || e);
+        }
+      };
+      noBtn.onclick = function() {
+        var cancelTitle = isMailEditable ? 'Envoi annulé' : 'Action annulée';
+        var cancelMsg = isMailEditable ? 'Brouillon refusé — aucun e-mail envoyé.' : 'Action annulée par l\'utilisateur.';
+        if (titleEl) titleEl.textContent = cancelTitle;
+        _setBadge('cancelled', 'Annulé');
+        if (bubbleEl) bubbleEl.style.borderColor = 'rgba(239,68,68,0.28)';
+        if (toInp) toInp.disabled = true;
+        if (subjInp) subjInp.disabled = true;
+        if (bodyInp) bodyInp.disabled = true;
+        box.innerHTML = '<span style="color:#9a9aa8;font-size:0.8em;">' + _esc(cancelMsg) + '</span>';
+        _savePatch({
+          status: 'cancelled',
+          statusMsg: cancelMsg,
+          summary: cancelTitle,
+          to: toInp ? toInp.value.trim() : (opts.to || ''),
+          subject: subjInp ? subjInp.value.trim() : (opts.subject || ''),
+          body: bodyInp ? bodyInp.value : (opts.body || '')
+        });
+      };
+    }
+    return div;
   }
 
-  function renderGmailListCard(emails) {
-    var list = document.getElementById('messagesList');
-    if (!list) return;
+  function renderGmailListCard(emails, persistCtx) {
+    var list = (persistCtx && persistCtx.container) || document.getElementById('messagesList');
+    if (!list) return null;
+    emails = Array.isArray(emails) ? emails : [];
+    if (!persistCtx) {
+      if (!Array.isArray(w._evaPendingActionCards)) w._evaPendingActionCards = [];
+      w._evaPendingActionCards.push({
+        id: 'glist_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        type: 'gmail_list',
+        service: 'gmail',
+        badge: '✉️ Gmail · ' + emails.length + ' message(s)',
+        badgeCls: 'agent-gmail',
+        emails: emails.slice(0, 12).map(function(m) {
+          return { subject: String(m.subject || ''), from: String(m.from || ''), snippet: String(m.snippet || '').slice(0, 220) };
+        }),
+        createdAt: Date.now()
+      });
+    }
     var div = document.createElement('div');
-    div.className = 'message eva';
+    div.className = 'message eva eva-action-card-wrap';
     var itemsHtml = emails.length
       ? emails.map(function(m) {
           return '<div style="padding:8px 10px;border-bottom:1px solid rgba(255,255,255,0.06);">' +
@@ -1957,12 +2170,63 @@
         }).join('')
       : '<div style="padding:10px;font-size:0.8em;color:#9a9aa8;">Aucun message trouvé pour cette requête.</div>';
     div.innerHTML =
-      '<div class="msg-content" style="max-width:560px;">' +
+      '<div class="msg-content" style="max-width:560px;width:100%;">' +
         '<div class="eva-agent-badge agent-gmail">✉️ Gmail · ' + emails.length + ' message(s)</div>' +
         '<div class="msg-bubble" style="background:#18181c;border:1px solid rgba(255,255,255,0.09);border-radius:14px;overflow:hidden;">' + itemsHtml + '</div>' +
       '</div>';
     list.appendChild(div);
-    list.scrollTop = list.scrollHeight;
+    if (!persistCtx && list.scrollHeight !== undefined) list.scrollTop = list.scrollHeight;
+    return div;
+  }
+
+  function renderPersistedCard(card, ctx) {
+    if (!card || !ctx || !ctx.container) return null;
+    if (card.type === 'gmail_list') {
+      return renderGmailListCard(card.emails || [], ctx);
+    }
+    var onConfirmFn = async function(edited) {
+      if (card.service === 'gmail') {
+        var mailAccs = getActiveTokensForSection('gmail');
+        var chosenAcc = mailAccs.find(function(a) {
+          return String(a.email || '').toLowerCase() === String((edited && edited.selectedSender) || card.selectedSender || card.accountEmail || '').toLowerCase();
+        }) || mailAccs[0];
+        if (!chosenAcc) throw new Error('Compte Gmail non connecté.');
+        if (card.cardKind === 'mail_delete' && card.messageId) {
+          if (!confirm('DOUBLE CONFIRMATION : Déplacer ce message Gmail vers la corbeille ?')) throw new Error('Annulé par l\'utilisateur');
+          await callGmailBackend({ op: 'trash', accountId: chosenAcc.accountId, accountEmail: chosenAcc.email, messageId: card.messageId });
+          return 'E-mail mis à la corbeille ✓';
+        }
+        var resTo = resolveContactRecipient((edited && edited.to) || card.to || '');
+        var finalTo = (resTo && resTo.email) || (edited && edited.to) || card.to || '';
+        if (!finalTo || finalTo.indexOf('@') === -1) throw new Error('Adresse e-mail invalide.');
+        await callGmailBackend({
+          op: 'send',
+          accountId: chosenAcc.accountId,
+          accountEmail: chosenAcc.email,
+          to: finalTo,
+          subject: (edited && edited.subject) || card.subject || 'Message',
+          body: (edited && edited.body) || card.body || ''
+        });
+        return 'E-mail envoyé à ' + finalTo + ' ✓';
+      }
+      if (card.service === 'astral_mail') {
+        if (!w.EVAAstralMail) throw new Error('Module Astral Mail indisponible.');
+        var resA = resolveContactRecipient((edited && edited.to) || card.to || '');
+        var toA = (resA && resA.email) || (edited && edited.to) || card.to || '';
+        if (!toA || toA.indexOf('@') === -1) throw new Error('Adresse e-mail invalide.');
+        await w.EVAAstralMail.send({
+          to: toA,
+          subject: (edited && edited.subject) || card.subject || 'Message E.V.A',
+          text: (edited && edited.body) || card.body || '',
+          template: card.template || 'custom',
+          priority: card.priority || 'normal',
+          identityId: card.identityId || undefined
+        });
+        return 'E-mail Astral Mail envoyé à ' + toA + ' ✓';
+      }
+      throw new Error('Reconnectez ou relancez l\'action pour exécuter ce connecteur.');
+    };
+    return renderConfirmationCard(Object.assign({}, card, { onConfirm: onConfirmFn }), ctx);
   }
 
   function showOnboardingModal() {
@@ -2312,7 +2576,10 @@
     handleGithubQuery: handleGithubQuery,
     handleConnectorAction: handleConnectorAction,
     runActionStructured: runActionStructured,
+    getUserMailSignature: getUserMailSignature,
+    applyUserMailSignature: applyUserMailSignature,
     renderConfirmationCard: renderConfirmationCard,
+    renderPersistedCard: renderPersistedCard,
     addCustomMcp: addCustomMcp,
     testCustomMcp: testCustomMcp,
     toggleCustomMcp: toggleCustomMcp,

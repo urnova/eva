@@ -954,6 +954,28 @@ function buildMsgDom(msg) {
   if (msg.timestamp && msg.timestamp.toDate) {
     time = msg.timestamp.toDate().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});
   } else if (msg.time) { time = msg.time; }
+  if (isEva && msg.thinking && String(msg.thinking).trim()) {
+    var tpSaved = document.createElement('div');
+    tpSaved.className = 'eva-thought-panel';
+    var thHdr = document.createElement('button');
+    thHdr.type = 'button';
+    thHdr.className = 'eva-thought-trigger';
+    var effLblSaved = msg.reasoningEffort ? (' · ' + msg.reasoningEffort) : '';
+    thHdr.innerHTML =
+      '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="rgba(56,189,248,0.8)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v4l2.5 1.5"/></svg>' +
+      '<span class="eva-thought-label">' + esc('Réflexion' + effLblSaved) + '</span>' +
+      '<svg class="eva-thought-chev" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="6 9 12 15 18 9"/></svg>';
+    var thRail = document.createElement('div');
+    thRail.className = 'eva-thought-rail';
+    var thTxt = document.createElement('div');
+    thTxt.className = 'eva-thought-text';
+    thTxt.textContent = String(msg.thinking);
+    thRail.appendChild(thTxt);
+    thHdr.addEventListener('click', function() { tpSaved.classList.toggle('open'); });
+    tpSaved.appendChild(thHdr);
+    tpSaved.appendChild(thRail);
+    msgContent.appendChild(tpSaved);
+  }
   msgContent.appendChild(bubble);
   if (time) {
     var td = document.createElement('div');
@@ -972,6 +994,20 @@ function buildMsgDom(msg) {
     msgContent.appendChild(userActs);
   }
   div.appendChild(ava); div.appendChild(msgContent);
+  if (isEva && Array.isArray(msg.actionCards) && msg.actionCards.length && window.EVAConnectors && typeof window.EVAConnectors.renderPersistedCard === 'function') {
+    var wrapFrag = document.createDocumentFragment();
+    wrapFrag.appendChild(div);
+    msg.actionCards.forEach(function(card) {
+      try {
+        window.EVAConnectors.renderPersistedCard(card, {
+          container: wrapFrag,
+          convId: (window.S && window.S.convId) || '',
+          msgId: msg.id || ''
+        });
+      } catch(_) {}
+    });
+    return wrapFrag;
+  }
   return div;
 }
 

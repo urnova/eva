@@ -9,19 +9,20 @@ function renderMsgs() {
   if (!list) return;
   list.innerHTML = '';
   _renderedMsgOffset = Math.max(0, S.messages.length - MSG_PAGE);
-  /* Bouton "Charger les messages précédents" si historique tronqué */
-  if (_renderedMsgOffset > 0) {
-    var loadBtn = document.createElement('div');
-    loadBtn.id = 'loadOlderBtn';
-    loadBtn.style.cssText = 'text-align:center;padding:8px 0 4px;';
-    loadBtn.innerHTML = '<button onclick="loadOlderMsgs()" style="background:rgba(0,195,230,0.1);border:1px solid rgba(0,195,230,0.3);color:#00c3e6;border-radius:20px;padding:4px 18px;font-size:0.78em;cursor:pointer;font-family:inherit;">⬆ Charger les messages précédents ('+_renderedMsgOffset+')</button>';
-    list.appendChild(loadBtn);
-  }
-  var frag = document.createDocumentFragment();
+    if (_renderedMsgOffset > 0) {
+      var loadBtn = document.createElement('div');
+      loadBtn.id = 'loadOlderBtn';
+      loadBtn.style.cssText = 'text-align:center;padding:8px 0 4px;';
+      loadBtn.innerHTML = '<button onclick="loadOlderMsgs()" style="background:rgba(0,195,230,0.1);border:1px solid rgba(0,195,230,0.3);color:#00c3e6;border-radius:20px;padding:4px 18px;font-size:0.78em;cursor:pointer;font-family:inherit;">⬆ Charger les messages précédents ('+_renderedMsgOffset+')</button>';
+      list.appendChild(loadBtn);
+    }
+    var frag = document.createDocumentFragment();
     for (var i = _renderedMsgOffset; i < S.messages.length; i++) {
       var _md = buildMsgDom(S.messages[i]);
-      _md.dataset.msgIdx = i;
-      _md.style.animation = 'none'; /* Disable animation for history to prevent lag */
+      if (_md && _md.dataset) {
+        _md.dataset.msgIdx = i;
+        _md.style.animation = 'none'; /* Disable animation for history to prevent lag */
+      }
       frag.appendChild(_md);
     }
     list.appendChild(frag);
@@ -36,7 +37,7 @@ function loadOlderMsgs() {
   var frag = document.createDocumentFragment();
   for (var i = newOffset; i < _renderedMsgOffset; i++) {
     var _md2 = buildMsgDom(S.messages[i]);
-    _md2.dataset.msgIdx = i;
+    if (_md2 && _md2.dataset) _md2.dataset.msgIdx = i;
     frag.appendChild(_md2);
   }
   _renderedMsgOffset = newOffset;
@@ -950,12 +951,15 @@ async function handleSend(customText) {
       window.setRealThinking(result.thinking, result.reasoningEffortUsed ? _effLblMap[result.reasoningEffortUsed] : '');
     }
 
+    window._evaPendingActionCards = [];
     var cleanContent = parseEvaActions(result.content, { collectConnectorActions: true });
     if (typeof window.evaProcessConnectorActions === 'function') {
       try {
         cleanContent = await window.evaProcessConnectorActions(text || '', cleanContent);
       } catch(_ce) { console.warn('[CONNECTORS]', _ce); }
     }
+    window._evaPendingThinking = _realThinkingText || (result.thinking || '');
+    window._evaPendingThinkingEffort = _realThinkingEffort || '';
     hideTyping();
     if (hasCW && (!cleanContent || cleanContent.trim().length < 5)) {
       cleanContent = "Je m'en occupe tout de suite ! Je lance l'exécution sur votre PC via CloudWorks.";

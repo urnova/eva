@@ -479,7 +479,17 @@ async function saveConvMsg(userMsg, evaMsg) {
     var msgs = ref.collection('messages');
     var attMeta = (window.S && window.S.documents ? window.S.documents.map(function(d){ return { name: d.name, ext: d.ext, size: d.size }; }) : []);
     await msgs.add({ role: 'user', content: userMsg, attachments: attMeta.length ? attMeta : null, timestamp: window.timestamp() });
-    await msgs.add({ role: 'eva', content: evaMsg, timestamp: window.timestamp() });
+    var pendingCards = Array.isArray(window._evaPendingActionCards) ? window._evaPendingActionCards.splice(0) : [];
+    var evaDocPayload = { role: 'eva', content: evaMsg, timestamp: window.timestamp() };
+    if (pendingCards.length) evaDocPayload.actionCards = pendingCards;
+    if (window._evaPendingThinking && String(window._evaPendingThinking).trim()) {
+      evaDocPayload.thinking = String(window._evaPendingThinking).slice(0, 6000);
+      if (window._evaPendingThinkingEffort) evaDocPayload.reasoningEffort = String(window._evaPendingThinkingEffort);
+    }
+    window._evaPendingThinking = '';
+    window._evaPendingThinkingEffort = '';
+    var evaRef = await msgs.add(evaDocPayload);
+    if (evaRef && evaRef.id) window._lastSavedEvaMsgId = evaRef.id;
     if (S.convId) delete _convMsgCache[S.convId];
     if (window._pendingDocArtifacts && window._pendingDocArtifacts.length) {
       while (window._pendingDocArtifacts.length) {
@@ -558,3 +568,33 @@ async function saveCustomMsg(msgData) {
   }
 }
 window.saveCustomMsg = saveCustomMsg;
+
+async function updateConvActionCardState(convId, msgId, cardId, patch) {
+  if (!S.user || !convId || !msgId || !cardId) return;
+  try {
+    var msgRef = db.collection('users').doc(S.user.uid)
+      .collection('conversations').doc(convId)
+      .collection('messages').doc(msgId);
+    var snap = await msgRef.get();
+    if (!snap || !snap.exists) return;
+    var data = snap.data() || {};
+    var cards = Array.isArray(data.actionCards) ? data.actionCards.slice() : [];
+    var updated = false;
+    for (var i = 0; i < cards.length; i++) {
+      if (cards[i] && cards[i].id === cardId) {
+        cards[i] = Object.assign({}, cards[i], patch || {});
+        updated = true;
+        break;
+      }
+    }
+    if (!updated) return;
+    await msgRef.update({ actionCards: cards });
+    if (_convMsgCache[convId] && Array.isArray(_convMsgCache[convId].list)) {
+      var cached = _convMsgCache[convId].list.find(function(m) { return m.id === msgId; });
+      if (cached) cached.actionCards = cards;
+    }
+  } catch(e) {
+    console.warn('[EVA] updateConvActionCardState:', e);
+  }
+}
+window.updateConvActionCardState = updateConvActionCardState;

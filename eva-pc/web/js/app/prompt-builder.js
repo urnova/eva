@@ -255,6 +255,14 @@
     if (typeof opts.connectorsAddendum === 'string' && opts.connectorsAddendum.trim()) {
       actionLines.push(opts.connectorsAddendum.trim());
     }
+    if (needs.mail) {
+      var _sigName = (profile && (profile.mailSignature || profile.displayName || profile.nickname)) || '';
+      actionLines.push(
+        '- Signature e-mail: signe toujours au nom de l\'utilisateur' +
+        (_sigName ? ' (« ' + _cleanText(_sigName, 60) + ' »)' : '') +
+        ', JAMAIS « E.V.A » ni « Astral Technologie ». Pour un simple exemple de mail demandé en texte, ne génère PAS de balise [ACTION:gws_gmail].'
+      );
+    }
 
     if (actionLines.length) {
       blocks.push('[OUTILS]\n' + actionLines.join('\n'));
