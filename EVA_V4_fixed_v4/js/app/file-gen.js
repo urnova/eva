@@ -272,26 +272,56 @@ window.evaProcessConnectorActions = async function(userText, cleanContent) {
     }
     return '';
   };
+  var _stripEmailMarkdown = function(raw) {
+    var lines = String(raw || '').replace(/\r\n/g, '\n').split('\n');
+    var cleaned = [];
+    for (var i = 0; i < lines.length; i++) {
+      var ln = lines[i];
+      // Retirer les chevrons de citation Markdown "> ..." et lignes ">" seules
+      ln = ln.replace(/^\s*>\s?/, '');
+      // Retirer les marqueurs d'en-tête Markdown / métadonnées dupliquées
+      if (/^\s*\*{0,2}(?:destinataire|à|a|to|de|from|exp[ée]diteur|pi[eè]ces?\s+jointes?|attachments?)\s*\*{0,2}\s*:/i.test(ln) && cleaned.length === 0) {
+        continue;
+      }
+      if (/^\s*\*{0,2}(?:objet|sujet|subject)\s*\*{0,2}\s*:/i.test(ln) && cleaned.length === 0) {
+        continue;
+      }
+      if (/^\s*(?:---+|___+|\*\*\*+)\s*$/.test(ln)) continue;
+      // Nettoyer inline Markdown (**gras**, *italique*, `code`, [texte](url))
+      ln = ln.replace(/\[([^\]]+)\]\((https?:\/\/[^)]+)\)/g, '$1 ($2)');
+      ln = ln.replace(/\*\*([^*]+)\*\*/g, '$1');
+      ln = ln.replace(/(^|[^*])\*([^*\n]+)\*/g, '$1$2');
+      ln = ln.replace(/`([^`]+)`/g, '$1');
+      cleaned.push(ln.replace(/\s+$/, ''));
+    }
+    var out = cleaned.join('\n').trim();
+    // Supprimer un éventuel bloc de méta-commentaire IA après le corps
+    out = out.replace(/\n{2,}(?:dis[-\s]?moi\s+si|n['’]h[ée]site\s+pas\s+à\s+me\s+(?:dire|pr[ée]ciser|donner)|souhaites?[-\s]?tu\s+que\s+je|veux[-\s]?tu\s+que\s+je|pr[ée]cise[-\s]?moi\s+le\s+destinataire)[\s\S]*$/i, '').trim();
+    return out.replace(/\n{3,}/g, '\n\n').trim();
+  };
   var _extractDraftEmail = function(llmText, fallbackSubj) {
     var t = String(llmText || '').replace(/\[SUGGESTIONS:[\s\S]*$/i, '').trim();
     var fullFence = t.match(/```(?:text|texte|mail|email)?\s*\n([\s\S]*?)```/i);
-    if (fullFence && fullFence[1] && /(?:^|\n)\s*\*{0,2}(?:objet|sujet|subject|bonjour|bonsoir|madame|monsieur)\b/i.test(fullFence[1])) {
+    if (fullFence && fullFence[1] && /(?:^|\n)\s*>?\s*\*{0,2}(?:objet|sujet|subject|bonjour|bonsoir|madame|monsieur)\b/i.test(fullFence[1])) {
       t = fullFence[1].trim();
     }
-    var objMatch = t.match(/(?:^|\n)\s*\*{0,2}(?:objet|sujet|subject)\s*\*{0,2}\s*:\s*\*{0,2}\s*([^\n*]+)\*{0,2}/i);
-    var subject = objMatch ? objMatch[1].trim() : '';
+    // Normaliser les lignes quotées "> " avant d'extraire Objet / Corps
+    var tUnq = t.split('\n').map(function(l) { return l.replace(/^\s*>\s?/, ''); }).join('\n');
+    var objMatch = tUnq.match(/(?:^|\n)\s*\*{0,2}(?:objet|sujet|subject)\s*\*{0,2}\s*:\s*\*{0,2}\s*([^\n*]+)\*{0,2}/i);
+    var subject = objMatch ? objMatch[1].replace(/[`*]/g, '').trim() : '';
     var body = '';
     if (objMatch) {
-      var afterObj = t.slice(objMatch.index + objMatch[0].length).replace(/^\s*(?:\n---\n|\n\*{0,2}(?:message|corps|body)\*{0,2}\s*:?\s*)?/i, '').trim();
-      body = afterObj.replace(/\n{3,}/g, '\n\n').trim();
-      // Retirer les phrases d'intro/conclusion hors mail si bloc ``` ou ---
-      var fence = body.match(/```(?:text|texte|mail|email)?\s*\n([\s\S]*?)```/i);
-      if (fence) body = fence[1].trim();
+      var afterObj = tUnq.slice(objMatch.index + objMatch[0].length).replace(/^\s*(?:\n---\n|\n\*{0,2}(?:message|corps|body)\*{0,2}\s*:?\s*)?/i, '').trim();
+      var fence = afterObj.match(/```(?:text|texte|mail|email)?\s*\n([\s\S]*?)```/i);
+      body = fence ? fence[1] : afterObj;
       body = body.replace(/\s*```\s*$/, '').trim();
     } else {
-      var greetMatch = t.match(/(?:^|\n)\s*((?:bonjour|bonsoir|madame|monsieur|ch[eè]r|hello|hi|salut)\b[\s\S]*)/i);
+      var greetMatch = tUnq.match(/(?:^|\n)\s*((?:bonjour|bonsoir|madame|monsieur|ch[eè]r|hello|hi|salut)\b[\s\S]*)/i);
       if (greetMatch) body = greetMatch[1].replace(/\s*```\s*$/, '').trim();
     }
+    body = _stripEmailMarkdown(body);
+    // Retirer un éventuel résidu "Destinataire : [À définir]" en tête même après une ligne vide
+    body = body.replace(/^(?:\s*(?:destinataire|à|a|to|pi[eè]ce\s+jointe)\s*:[^\n]*\n+)+/i, '').trim();
     if (body && window.EVAConnectors && typeof window.EVAConnectors.applyUserMailSignature === 'function') {
       body = window.EVAConnectors.applyUserMailSignature(body);
     }

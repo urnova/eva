@@ -4809,3 +4809,330 @@ html.eva-pwa .sb-footer {
 }
 .eva-live-wx-pill[hidden] { display: none !important; }
 .eva-live-wx-ic { font-size: 1.15em; }
+
+/* ── Carte Composeur E-mail & Pièce jointe Drive (V1 Polish) ── */
+.eva-action-card-wrap {
+  margin-top: -6px;
+}
+.eva-mail-wrap {
+  max-width: 600px;
+  width: 100%;
+}
+.eva-mail-card {
+  background: linear-gradient(180deg, rgba(22, 23, 29, 0.96), rgba(16, 17, 22, 0.98)) !important;
+  border: 1px solid rgba(0, 212, 255, 0.24) !important;
+  border-radius: 16px !important;
+  padding: 0 !important;
+  overflow: hidden;
+  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+.eva-mail-card.is-sent {
+  border-color: rgba(16, 185, 129, 0.38) !important;
+}
+.eva-mail-card.is-cancelled {
+  border-color: rgba(239, 68, 68, 0.28) !important;
+  opacity: 0.88;
+}
+.eva-mail-hdr {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 16px;
+  background: rgba(255, 255, 255, 0.025);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+}
+.eva-mail-hdr-l {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+.eva-mail-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: rgba(0, 212, 255, 0.12);
+  color: #22d3ee;
+  flex-shrink: 0;
+}
+.eva-mail-card.is-sent .eva-mail-icon {
+  background: rgba(16, 185, 129, 0.14);
+  color: #4ade80;
+}
+.eva-mail-card.is-cancelled .eva-mail-icon {
+  background: rgba(239, 68, 68, 0.12);
+  color: #f87171;
+}
+.eva-mail-hdr .gws-card-title {
+  font-size: 0.86em;
+  font-weight: 700;
+  color: #f4f4f8;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.gws-status-pill {
+  font-size: 0.67em;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  padding: 3px 9px;
+  border-radius: 999px;
+  flex-shrink: 0;
+  text-transform: uppercase;
+}
+.gws-status-pill.is-draft {
+  background: rgba(0, 212, 255, 0.1);
+  border: 1px solid rgba(0, 212, 255, 0.28);
+  color: #67e8f9;
+}
+.gws-status-pill.is-sent {
+  background: rgba(16, 185, 129, 0.14);
+  border: 1px solid rgba(16, 185, 129, 0.38);
+  color: #4ade80;
+}
+.gws-status-pill.is-cancelled {
+  background: rgba(239, 68, 68, 0.13);
+  border: 1px solid rgba(239, 68, 68, 0.34);
+  color: #fca5a5;
+}
+.eva-mail-fields {
+  display: flex;
+  flex-direction: column;
+}
+.eva-mail-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 16px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  transition: background 0.15s ease;
+}
+.eva-mail-row:focus-within {
+  background: rgba(0, 212, 255, 0.035);
+}
+.eva-mail-lbl {
+  width: 44px;
+  font-size: 0.74em;
+  font-weight: 600;
+  color: #8b8f9e;
+  flex-shrink: 0;
+}
+.eva-mail-from-val {
+  font-size: 0.8em;
+  color: #cbd5e1;
+}
+.eva-mail-inp,
+.eva-mail-select {
+  flex: 1;
+  min-width: 0;
+  background: transparent;
+  border: none;
+  outline: none;
+  box-shadow: none;
+  color: #f4f4f8;
+  font-size: 0.82em;
+  font-family: inherit;
+  padding: 3px 0;
+}
+.eva-mail-select {
+  cursor: pointer;
+  color-scheme: dark;
+}
+.eva-mail-select option {
+  background: #14151a;
+  color: #f4f4f8;
+}
+.eva-mail-inp::placeholder {
+  color: #5b6070;
+}
+.eva-mail-inp.is-subject {
+  font-weight: 600;
+  color: #ffffff;
+}
+.eva-mail-inp:disabled,
+.eva-mail-select:disabled,
+.eva-mail-textarea:disabled {
+  color: #a1a5b4;
+  cursor: default;
+}
+.eva-mail-body-wrap {
+  padding: 12px 16px 10px;
+}
+.eva-mail-textarea {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 140px;
+  background: transparent;
+  border: none;
+  outline: none;
+  resize: vertical;
+  color: #e4e6ef;
+  font-size: 0.83em;
+  font-family: inherit;
+  line-height: 1.55;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.14) transparent;
+}
+.eva-mail-textarea::-webkit-scrollbar { width: 6px; }
+.eva-mail-textarea::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.14); border-radius: 99px; }
+
+.gws-drive-chip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 2px 16px 12px;
+  padding: 9px 11px;
+  border-radius: 11px;
+  background: rgba(56, 189, 248, 0.06);
+  border: 1px solid rgba(56, 189, 248, 0.22);
+}
+.gws-drive-chip-ic {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: rgba(56, 189, 248, 0.14);
+  color: #38bdf8;
+  flex-shrink: 0;
+}
+.gws-drive-chip-info {
+  flex: 1;
+  min-width: 0;
+}
+.gws-drive-chip-name {
+  font-size: 0.8em;
+  font-weight: 700;
+  color: #f1f5f9;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.gws-drive-chip-sub {
+  font-size: 0.69em;
+  color: #7dd3fc;
+  opacity: 0.85;
+}
+.gws-drive-chip-open {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 9px;
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.06);
+  color: #e2e8f0;
+  text-decoration: none;
+  font-size: 0.72em;
+  font-weight: 600;
+  transition: background 0.15s ease;
+  flex-shrink: 0;
+}
+.gws-drive-chip-open:hover {
+  background: rgba(56, 189, 248, 0.2);
+  color: #fff;
+}
+.gws-drive-chip-rm {
+  background: transparent;
+  border: none;
+  color: #64748b;
+  font-size: 1.15em;
+  line-height: 1;
+  cursor: pointer;
+  padding: 2px 5px;
+  border-radius: 6px;
+}
+.gws-drive-chip-rm:hover {
+  background: rgba(239, 68, 68, 0.16);
+  color: #fca5a5;
+}
+.gws-drive-warn {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 2px 16px 12px;
+  padding: 9px 11px;
+  border-radius: 10px;
+  background: rgba(245, 158, 11, 0.09);
+  border: 1px solid rgba(245, 158, 11, 0.28);
+  color: #fcd34d;
+  font-size: 0.75em;
+  line-height: 1.4;
+}
+.gws-drive-warn svg { flex-shrink: 0; margin-top: 1px; }
+.eva-mail-note {
+  margin: 0 16px 10px;
+  font-size: 0.74em;
+  color: #9a9aa8;
+}
+.eva-mail-footer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 11px 16px;
+  background: rgba(255, 255, 255, 0.02);
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+.eva-mail-send-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 16px;
+  border: none;
+  border-radius: 9px;
+  background: linear-gradient(135deg, #00d4ff, #0ea5e9);
+  color: #06131c;
+  font-size: 0.8em;
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+  transition: transform 0.12s ease, filter 0.15s ease;
+}
+.eva-mail-send-btn:hover:not(:disabled) {
+  filter: brightness(1.08);
+  transform: translateY(-1px);
+}
+.eva-mail-send-btn:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+.eva-mail-cancel-btn {
+  padding: 8px 14px;
+  border-radius: 9px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: transparent;
+  color: #cbd5e1;
+  font-size: 0.8em;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+.eva-mail-cancel-btn:hover:not(:disabled) {
+  background: rgba(239, 68, 68, 0.12);
+  border-color: rgba(239, 68, 68, 0.3);
+  color: #fca5a5;
+}
+.eva-mail-status-txt {
+  font-size: 0.78em;
+  font-weight: 600;
+}
+.eva-mail-status-txt.is-sent { color: #4ade80; }
+.eva-mail-status-txt.is-cancelled { color: #9a9aa8; }
+.gws-err-inline {
+  width: 100%;
+  color: #f87171;
+  font-size: 0.76em;
+  margin-top: 2px;
+}
+@media (max-width: 640px) {
+  .eva-mail-hdr, .eva-mail-row, .eva-mail-body-wrap, .eva-mail-footer { padding-left: 12px; padding-right: 12px; }
+  .gws-drive-chip, .gws-drive-warn { margin-left: 12px; margin-right: 12px; }
+  .gws-drive-chip-open span { display: none; }
+}
+
