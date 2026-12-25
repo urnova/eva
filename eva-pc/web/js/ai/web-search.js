@@ -39,14 +39,17 @@ var DATE_TRIGGERS = [
 /* ── Extraction de ville (sans /i sur les majuscules pour ne pas confondre "est" et "Estonie") ── */
 var CITY_PATTERNS = [
   /(?:à|a|sur|pour|chez)\s+(?:la\s+ville\s+de\s+)?([A-ZÀÂÄÉÈÊËÎÏÔÖÙÛÜÇ][a-zàâäéèêëîïôöùûüçœ'\-]+(?:\s+[A-ZÀÂÄÉÈÊËÎÏÔÖÙÛÜÇa-zàâäéèêëîïôöùûüçœ'\-]+){0,2})/,
-  /\bm[eé]t[eé]o\s+(?:à|a|de|du|d'|pour|sur)\s+([A-Za-zÀ-ÖØ-öø-ÿ'\-]{2,30}(?:\s+[A-Za-zÀ-ÖØ-öø-ÿ'\-]{2,20})?)/i,
-  /\b([A-ZÀÂÄÉÈÊËÎÏÔÖÙÛÜÇ][a-zàâäéèêëîïôöùûüçœ\-]{2,})\b(?=.*\b(?:m[eé]t[eé]o|temps|weather|temp[eé]rature)\b)/,
-  /\b(?:m[eé]t[eé]o|temps|weather|temp[eé]rature)\b.*\b(?:à|a|en|sur|pour|de)\s+([A-ZÀÂÄÉÈÊËÎÏÔÖÙÛÜÇ][a-zàâäéèêëîïôöùûüçœ\-]{2,})\b/
+  /\b[Mm][eé]t[eé]o\s+(?:à|a|de|du|d'|pour|sur|en|chez)\s+([A-Za-zÀ-ÖØ-öø-ÿ'\-]{2,30}(?:\s+[A-Za-zÀ-ÖØ-öø-ÿ'\-]{2,20})?)/i,
+  /\b[Mm][eé]t[eé]o\s+([A-ZÀÂÄÉÈÊËÎÏÔÖÙÛÜÇ][a-zàâäéèêëîïôöùûüçœ'\-]{2,30}(?:\s+[A-ZÀÂÄÉÈÊËÎÏÔÖÙÛÜÇ][a-zàâäéèêëîïôöùûüçœ'\-]{2,20})?)/,
+  /\b(?:[Mm][eé]t[eé]o|temps|weather|temp[eé]rature)\b.*\b(?:à|a|en|sur|pour|de|du|d')\s+([A-ZÀÂÄÉÈÊËÎÏÔÖÙÛÜÇ][a-zàâäéèêëîïôöùûüçœ\-]{2,})\b/,
+  /(?:^|\s)([A-ZÀÂÄÉÈÊËÎÏÔÖÙÛÜÇ][a-zàâäéèêëîïôöùûüçœ\-]{2,})\s+(?:[Mm][eé]t[eé]o|[Ww]eather)\b/
 ];
 
 var CITY_STOPWORDS = new Set([
   'la','le','les','un','une','des','ce','cette','ces','mon','ma','mes','son','sa','ses','du','au','aux','de','en','dans','sur','sous','pour','par','avec','sans','vers','chez',
   'est','sont','etait','était','sera','etre','être','fait','faire','fais','dit','dis','va','vas','aller','niveau','moment','etat','état','point',
+  'donne','donne-moi','donnes','donner','affiche','affiche-moi','montre','montre-moi','dis-moi','peux','peux-tu','pourrais','pouvez','trouve','trouve-moi','cherche','regarde','verifie','vérifie','fais-moi','mets','mets-moi','envoie','envoie-moi','indique','indique-moi','veux','voudrais','aimerais','avoir','savoir','connaitre','connaître','donnez','donnez-moi','donne-nous',
+  'actuel','actuelle','local','locale','maintenant','direct','reel','réel','stp','svp','merci','hey','hello','hi','coucou','bonsoir','yo','ok','okay',
   'meteo','météo','temps','weather','temperature','température','quel','quelle','quels','quelles','comment','pourquoi','quand','ou','où','ici','la-bas','là-bas','dehors','moi','nous','toi','vous',
   'aujourd','aujourdhui','aujourd\'hui','demain','hier','matin','soir','midi','nuit','semaine','weekend','week-end','jour','mois','annee','année',
   'bien','mal','beau','chaud','froid','pluie','neige','vent','soleil','orage','nuage','bruine','france','bonjour','salut','eva','éva'
@@ -56,6 +59,7 @@ function _cleanCandidateCity(raw) {
   if (!raw) return null;
   var cleaned = String(raw).trim().replace(/^['"\s,.;:!?]+|['"\s,.;:!?]+$/g, '');
   if (!cleaned || cleaned.length < 2) return null;
+  if (/(?:-(?:moi|nous|toi|vous|lui|leur|en|y))$/i.test(cleaned)) return null;
   var tokens = cleaned.split(/\s+/).filter(Boolean);
   while (tokens.length > 0 && CITY_STOPWORDS.has(tokens[0].toLowerCase())) tokens.shift();
   while (tokens.length > 0 && CITY_STOPWORDS.has(tokens[tokens.length - 1].toLowerCase())) tokens.pop();
@@ -627,6 +631,10 @@ async function search(userMessage) {
       return context;
     }
     var weatherData = await fetchWeather(targetCity, defLoc.countryCode, explicitCity ? null : defLoc.coords);
+    // Si une ville extraite par erreur échoue au géocodage, retomber sur la position réelle de l'utilisateur
+    if (!weatherData && explicitCity && (defLoc.city || defLoc.coords)) {
+      weatherData = await fetchWeather(defLoc.city, defLoc.countryCode, defLoc.coords);
+    }
     if (weatherData) {
       context += '\n' + weatherData;
       return context;
