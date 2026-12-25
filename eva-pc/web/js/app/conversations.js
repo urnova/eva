@@ -4,6 +4,8 @@ var _convsRecentUnsub = null;
 var _convsPinnedMap = {};
 var _convsRecentMap = {};
 var _convsLoadedDispatched = false;
+var _convMsgCache = {};
+var _loadConvSeq = 0;
 
 function _convTsMs(v) {
   if (!v) return 0;
@@ -18,6 +20,7 @@ function _cleanupConvsSync() {
   if (_convsRecentUnsub) { try { _convsRecentUnsub(); } catch(_) {} _convsRecentUnsub = null; }
   _convsPinnedMap = {};
   _convsRecentMap = {};
+  _convMsgCache = {};
   _convsSyncUid = null;
 }
 
@@ -229,49 +232,140 @@ async function newConv() {
   updateModelSelectUI();
 }
 
-async function loadConv(id) {
-  S.convId = id;
-  var expWrap = document.getElementById('hdrExportWrap');
-  if (expWrap) expWrap.style.display = id ? '' : 'none';
-  setView('chat');
-  closeSidebar();
-  try {
-    var conv = S.convs.find(function(c){return c.id===id;});
-    if (conv) document.getElementById('convTitleHeader').textContent = conv.title || 'Conversation';
-    /* Restaurer le modele de la conversation sans ecraser le fournisseur global configure */
-    S.conv = {};
-    var activeProv = (S.config && S.config.aiProvider) || 'puter';
-    if (conv && conv.aiProvider && conv.aiProvider === activeProv) S.conv.provider = conv.aiProvider;
-    if (conv && conv.aiModel && (!conv.aiProvider || conv.aiProvider === activeProv)) S.conv.model = conv.aiModel;
-    var restProv = S.conv.provider || activeProv;
-    var mk = {eva:'evaModel',puter:'puterModel',pollinations:'pollinationsModel',gemini:'geminiModel',openai:'openaiModel',claude:'claudeModel',qwen:'qwenModel'}[restProv];
-    if (mk && S.conv.model) S.config[mk] = S.conv.model;
-    if (window.EVAChatHandler) {
-      window.EVAChatHandler.initChatHandler(Object.assign({aiProvider:restProv},S.config));
-    }
-    updateProviderLabel(restProv);
-    updateModelSelectUI();
-      var _ml = document.getElementById('messagesList');
-      if (_ml) _ml.innerHTML = '<div style="text-align:center;padding:40px;color:var(--text-muted);font-family:monospace;font-size:13px;">Chargement de la conversation...</div>';
-      var snap = await db.collection('users').doc(S.user.uid)
-      .collection('conversations').doc(id)
-      .collection('messages').orderBy('timestamp','asc').limit(100).get();
-    S.messages = [];
-    var ctx = [];
+function _snapToMsgs(snap) {
+  var list = [];
+  var ctx = [];
+  if (snap && typeof snap.forEach === 'function') {
     snap.forEach(function(d) {
       var m = Object.assign({id:d.id}, d.data());
-      S.messages.push(m);
+      list.push(m);
       if (m.role === 'eva' || m.role === 'assistant') {
         ctx.push({role: 'assistant', content: m.content});
       } else if (m.role === 'user') {
         ctx.push({role: 'user', content: m.content});
       }
     });
-    if (window.EVAChatHandler) window.EVAChatHandler.setContext(ctx);
-    renderMsgs();
-    document.getElementById('chatWelcome').style.display = 'none';
-  } catch(e) { console.error('loadConv:',e); }
+  }
+  return { list: list, ctx: ctx };
+}
+
+function _applyLoadedConv(id, parsed) {
+  _convMsgCache[id] = parsed;
+  S.messages = parsed.list.slice();
+  if (window.EVAChatHandler) window.EVAChatHandler.setContext(parsed.ctx.slice());
+  var wEl = document.getElementById('chatWelcome');
+  if (wEl) wEl.style.display = 'none';
+  if (typeof renderMsgs === 'function') renderMsgs();
+}
+
+function _raceTimeout(promise, ms) {
+  return new Promise(function(resolve, reject) {
+    var done = false;
+    var t = setTimeout(function() {
+      if (done) return;
+      done = true;
+      reject(new Error('TIMEOUT_CONV_LOAD'));
+    }, ms);
+    Promise.resolve(promise).then(function(val) {
+      if (done) return;
+      done = true;
+      clearTimeout(t);
+      resolve(val);
+    }, function(err) {
+      if (done) return;
+      done = true;
+      clearTimeout(t);
+      reject(err);
+    });
+  });
+}
+
+async function loadConv(id) {
+  if (!id || !S.user || !S.user.uid) return;
+  var mySeq = ++_loadConvSeq;
+  var prevProv = (S.conv && S.conv.provider) || (S.config && S.config.aiProvider) || '';
+  S.convId = id;
+  var expWrap = document.getElementById('hdrExportWrap');
+  if (expWrap) expWrap.style.display = id ? '' : 'none';
+  setView('chat');
+  closeSidebar();
+
+  var wEl = document.getElementById('chatWelcome');
+  if (wEl) wEl.style.display = 'none';
+
+  var conv = S.convs.find(function(c){return c.id===id;});
+  if (conv) {
+    var hdr = document.getElementById('convTitleHeader');
+    if (hdr) hdr.textContent = conv.title || 'Conversation';
+  }
+  /* Restaurer le modele de la conversation sans ecraser le fournisseur global configure */
+  S.conv = {};
+  var activeProv = (S.config && S.config.aiProvider) || 'puter';
+  if (conv && conv.aiProvider && conv.aiProvider === activeProv) S.conv.provider = conv.aiProvider;
+  if (conv && conv.aiModel && (!conv.aiProvider || conv.aiProvider === activeProv)) S.conv.model = conv.aiModel;
+  var restProv = S.conv.provider || activeProv;
+  var mk = {eva:'evaModel','eva-uncensored':'evaUncensoredModel',puter:'puterModel',pollinations:'pollinationsModel',gemini:'geminiModel',openai:'openaiModel',claude:'claudeModel',qwen:'qwenModel'}[restProv];
+  if (mk && S.conv.model) S.config[mk] = S.conv.model;
+  if (window.EVAChatHandler && restProv !== prevProv) {
+    window.EVAChatHandler.initChatHandler(Object.assign({aiProvider:restProv}, S.config));
+  }
+  if (typeof updateProviderLabel === 'function') updateProviderLabel(restProv);
+  if (typeof updateModelSelectUI === 'function') updateModelSelectUI();
   renderConvs();
+
+  var msgsRef = db.collection('users').doc(S.user.uid)
+    .collection('conversations').doc(id)
+    .collection('messages').orderBy('timestamp','asc').limit(100);
+
+  // 1. Affichage instantané depuis le cache mémoire si disponible
+  var showedInstant = false;
+  if (_convMsgCache[id] && Array.isArray(_convMsgCache[id].list)) {
+    _applyLoadedConv(id, _convMsgCache[id]);
+    showedInstant = true;
+  } else {
+    var _ml = document.getElementById('messagesList');
+    if (_ml) {
+      _ml.innerHTML = '<div style="display:flex;align-items:center;justify-content:center;gap:10px;padding:44px 16px;color:var(--text-muted);font-size:0.84em;">' +
+        '<span class="typing-dots-ring"><span class="typing-dot-d2"></span><span class="typing-dot-d2"></span><span class="typing-dot-d2"></span></span>' +
+        '<span>Chargement de la conversation…</span></div>';
+    }
+    // 2. Lecture rapide du cache local IndexedDB (évite d'attendre le réseau / verrou multi-onglet)
+    try {
+      var cacheSnap = await _raceTimeout(msgsRef.get({ source: 'cache' }), 1200);
+      if (mySeq !== _loadConvSeq) return;
+      if (cacheSnap && cacheSnap.size > 0) {
+        _applyLoadedConv(id, _snapToMsgs(cacheSnap));
+        showedInstant = true;
+      }
+    } catch(_) {}
+  }
+
+  // 3. Synchronisation serveur bornée (8 s) — jamais de chargement infini
+  try {
+    var snap = await _raceTimeout(msgsRef.get({ source: 'server' }), 8000);
+    if (mySeq !== _loadConvSeq) return;
+    _applyLoadedConv(id, _snapToMsgs(snap));
+  } catch(e) {
+    if (mySeq !== _loadConvSeq) return;
+    if (!showedInstant) {
+      // Dernier essai par défaut sans option source si le mock ou le SDK ne gère pas {source:'server'}
+      try {
+        var fallbackSnap = await _raceTimeout(msgsRef.get(), 4000);
+        if (mySeq !== _loadConvSeq) return;
+        _applyLoadedConv(id, _snapToMsgs(fallbackSnap));
+      } catch(e2) {
+        if (mySeq !== _loadConvSeq) return;
+        console.error('loadConv:', e2 || e);
+        var _mlErr = document.getElementById('messagesList');
+        if (_mlErr) {
+          _mlErr.innerHTML = '<div style="text-align:center;padding:44px 16px;color:var(--text-muted);font-size:0.84em;">' +
+            '<div style="margin-bottom:10px;">Le chargement a pris trop de temps.</div>' +
+            '<button type="button" class="btn btn-secondary" style="font-size:0.85em;padding:7px 14px;" onclick="loadConv(\'' + String(id).replace(/'/g, '') + '\')">Réessayer</button>' +
+          '</div>';
+        }
+      }
+    }
+  }
 }
 
 async function delConv(id) {
@@ -280,6 +374,7 @@ async function delConv(id) {
     await db.collection('users').doc(S.user.uid).collection('conversations').doc(id).delete();
     delete _convsPinnedMap[id];
     delete _convsRecentMap[id];
+    delete _convMsgCache[id];
     if (S.convId === id) newConv();
     S.convs = (S.convs || []).filter(function(c){ return c.id !== id; });
     renderConvs();
@@ -385,6 +480,7 @@ async function saveConvMsg(userMsg, evaMsg) {
     var attMeta = (window.S && window.S.documents ? window.S.documents.map(function(d){ return { name: d.name, ext: d.ext, size: d.size }; }) : []);
     await msgs.add({ role: 'user', content: userMsg, attachments: attMeta.length ? attMeta : null, timestamp: window.timestamp() });
     await msgs.add({ role: 'eva', content: evaMsg, timestamp: window.timestamp() });
+    if (S.convId) delete _convMsgCache[S.convId];
     if (window._pendingDocArtifacts && window._pendingDocArtifacts.length) {
       while (window._pendingDocArtifacts.length) {
         var art = window._pendingDocArtifacts.shift();
@@ -433,6 +529,7 @@ async function saveEvaOnlyMsg(evaMsg) {
     }
     var msgs = ref.collection('messages');
     await msgs.add({role: 'eva', content: evaMsg, timestamp: window.timestamp()});
+    if (S.convId) delete _convMsgCache[S.convId];
 
     S.convs.sort(function(a, b) {
       if (a.isPinned && !b.isPinned) return -1;

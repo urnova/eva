@@ -4,7 +4,7 @@
    modulaire, compact, sans doublons ni contradictions, et piloté par
    le contexte réel (modèle cloud/local, ton, identité, mémoire, outils).
    ═══════════════════════════════════════════════════════════════════════ */
-(function(w) {
+(function (w) {
   'use strict';
 
   var TONE_DIRECTIVES = {
@@ -45,7 +45,7 @@
     var nodeMap = {};
     var lines = [];
     var nodes = evaMemory.nodes.slice(-maxNodes);
-    nodes.forEach(function(n) {
+    nodes.forEach(function (n) {
       if (!n) return;
       var lbl = n.id === 'utilisateur' ? 'Utilisateur' : _cleanText(n.label || n.id, 48);
       nodeMap[n.id] = lbl;
@@ -53,7 +53,7 @@
     });
     var links = Array.isArray(evaMemory.links) ? evaMemory.links.slice(-maxLinks) : [];
     var relLines = [];
-    links.forEach(function(l) {
+    links.forEach(function (l) {
       if (!l) return;
       var src = nodeMap[l.source] || l.source;
       var tgt = nodeMap[l.target] || l.target;
@@ -68,8 +68,8 @@
 
   function _buildCloudWorksSection(cwDevices, isDesktop, needsCw, localHost, localId) {
     var devs = Array.isArray(cwDevices) ? cwDevices : [];
-    var online = devs.filter(function(d) { return d && d.online; });
-    var offline = devs.filter(function(d) { return d && !d.online; });
+    var online = devs.filter(function (d) { return d && d.online; });
+    var offline = devs.filter(function (d) { return d && !d.online; });
 
     var envLine = isDesktop
       ? 'Plateforme: E.V.A Desktop (Windows)' + (localHost ? ' — machine "' + localHost + '"' : '') + (localId ? ' (deviceId:' + localId + ')' : '') + '.'
@@ -94,7 +94,7 @@
     } else {
       parts.push(
         'CloudWorks: ' + online.length + ' PC en ligne -> ' +
-        online.map(function(d) {
+        online.map(function (d) {
           var id = d.deviceId || d.id || '';
           return '"' + (d.deviceName || id) + '" (deviceId:"' + id + '")' + (d.llmModelInstalled === false ? ' [sans LLM local]' : '');
         }).join(', ') +
@@ -102,7 +102,7 @@
       );
     }
     if (offline.length && needsCw) {
-      parts.push('Hors ligne: ' + offline.map(function(d) { return d.deviceName || d.deviceId || d.id; }).join(', ') + '.');
+      parts.push('Hors ligne: ' + offline.map(function (d) { return d.deviceName || d.deviceId || d.id; }).join(', ') + '.');
     }
     if (needsCw && (online.length > 0 || isDesktop)) {
       parts.push(
@@ -174,7 +174,7 @@
     var dateStr = now.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
     var timeStr = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
     var tz = 'Europe/Paris';
-    try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || tz; } catch (_) {}
+    try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || tz; } catch (_) { }
     var rtLines = ['Date: ' + dateStr + ' | Heure: ' + timeStr + ' (' + tz + ')'];
 
     if (cfg.geolocationEnabled && opts.location) {
