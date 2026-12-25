@@ -28,7 +28,7 @@
       notesEvents: /\b(notes?|m[eé]mo(?:s|rise)?|rappel\w*|agenda|calendrier|rdv|rendez[-\s]?vous|[eé]v[eé]nements?|planning|planifi\w*|programme\w*)\b/i.test(t),
       cloudworks: /\b(pc|ordi(?:nateur)?|windows|desktop|bureau|cloud\s*works|capture|screenshot|powershell|terminal|script|verrouill\w*|lock|[eé]tein\w*|veille|shutdown|red[eé]marr\w*|dossier|fichiers?\s+(?:locaux|sur\s+(?:mon|le)\s+pc)|ouvre\w*|lance\w*|vscode|ide)\b/i.test(t),
       mail: /\b(mails?|e-?mails?|gmail|astral\s*mail|courriels?|bo[iî]te|message\s+[àa]|contacts?|r[eé]pond\w*\s+(?:au|à)\s+(?:mail|message))\b/i.test(t),
-      drive: /\b(drive|google\s+drive|documents?\s+cloud|partag\w*\s+(?:un|le|mon)\s+fichier)\b/i.test(t),
+      drive: /\b(drive|google\s+drive|documents?\s+cloud|partag\w*\s+(?:un|le|mon)\s+fichier)\b/i.test(t) || /\b[A-Za-z0-9_-]{2,}\.(?:pdf|docx?|xlsx?|pptx?|txt|csv|png|jpe?g|zip|yoti|json|xml|eml|html|py|js|mp3|mp4)\b/i.test(t),
       github: /\b(github|repo(?:sitory)?|d[eé]p[oô]ts?|pull\s*request|issue\w*|commit\w*)\b/i.test(t),
       social: /\b(slack|discord|webhook|salon|canal)\b/i.test(t),
       media: /(?:g[eé]n[eè]r|cr[eé]|dessin|fais|imagin|produi)\w*[^\n]{0,35}\b(images?|photos?|illustrations?|logos?|avatars?|affiches?|audios?|musiques?|sons?|vid[eé]os?|clips?)\b/i.test(t),
@@ -260,7 +260,8 @@
       actionLines.push(
         '- Signature e-mail: signe toujours au nom de l\'utilisateur' +
         (_sigName ? ' (« ' + _cleanText(_sigName, 60) + ' »)' : '') +
-        ', JAMAIS « E.V.A » ni « Astral Technologie ». Pour un simple exemple de mail demandé en texte, ne génère PAS de balise [ACTION:gws_gmail].'
+        ', JAMAIS « E.V.A » ni « Astral Technologie ». Pour un simple exemple de mail demandé en texte, ne génère PAS de balise [ACTION:gws_gmail].' +
+        (needs.drive ? ' Si l\'utilisateur joint un fichier Drive (ex: doc.pdf, RECOVERY.yoti), émets [ACTION:{"type":"gdrive_send","query":"nom_du_fichier","to":"...","subject":"...","body":"..."}] au lieu d\'écrire le mail en bloc ```text.' : '')
       );
     }
 

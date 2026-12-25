@@ -1770,42 +1770,68 @@
   }
 
   async function handleDriveSendAction(action) {
+    var qRaw = String(action.query || action.fileName || '').trim();
     var dRes = await handleConnectorAction({
       type: 'gdrive_query',
-      query: action.query || action.fileName || '',
+      query: qRaw,
       accountEmail: action.accountEmail,
       accountEmails: action.accountEmails,
       _structured: true
-    });
-    if (dRes && (dRes.disabled || dRes.needsAuth)) return dRes;
-    var files = (dRes && dRes.files) || [];
-    if (!files.length) {
-      return {
-        kind: 'drive',
-        data: dRes,
-        cardBlock: '```eva-drive\n' + _safeCardJson({
-          title: 'Google Drive — Aucun fichier trouvé',
-          account: (dRes && dRes.account) || '',
-          query: action.query || '',
-          files: []
-        }) + '\n```'
-      };
+    }).catch(function(e) { return { error: (e && e.message) || 'Erreur Drive' }; });
+
+    var files = (dRes && Array.isArray(dRes.files)) ? dRes.files : [];
+    // Si la recherche exacte "RECOVERY.yoti" ne trouve rien, réessayer sans extension ("RECOVERY")
+    if (!files.length && qRaw && qRaw.indexOf('.') > 0 && !(dRes && (dRes.disabled || dRes.needsAuth))) {
+      var stem = qRaw.replace(/\.[A-Za-z0-9]{1,8}$/, '').trim();
+      if (stem.length >= 2) {
+        var dRes2 = await handleConnectorAction({
+          type: 'gdrive_query',
+          query: stem,
+          accountEmail: action.accountEmail,
+          accountEmails: action.accountEmails,
+          _structured: true
+        }).catch(function() { return null; });
+        if (dRes2 && Array.isArray(dRes2.files) && dRes2.files.length) {
+          dRes = dRes2;
+          files = dRes2.files;
+        }
+      }
     }
-    var picked = files[0];
-    var fileLine = picked.name + (picked.webViewLink ? ('\nLien Google Drive : ' + picked.webViewLink) : '');
-    var msgBody = action.message || action.body || ('Bonjour,\n\nVoici le fichier demandé depuis Google Drive :\n' + fileLine);
-    if (picked.webViewLink && msgBody.indexOf(picked.webViewLink) === -1) {
-      msgBody += '\n\nFichier : ' + picked.name + '\n' + picked.webViewLink;
+
+    var driveNote = '';
+    var picked = files.length ? files[0] : null;
+    var msgBody = applyUserMailSignature(action.message || action.body || '');
+    if (picked) {
+      var fileLine = picked.name + (picked.webViewLink ? ('\nLien Google Drive : ' + picked.webViewLink) : '');
+      if (!msgBody) msgBody = 'Bonjour,\n\nVoici le fichier demandé depuis Google Drive :\n' + fileLine;
+      else if (picked.webViewLink && msgBody.indexOf(picked.webViewLink) === -1) {
+        msgBody += '\n\nDocument Google Drive : ' + picked.name + '\n' + picked.webViewLink;
+      }
+      driveNote = '📎 Fichier Google Drive joint : ' + picked.name + (picked.webViewLink ? ('\n' + picked.webViewLink) : '');
+    } else if (dRes && dRes.needsAuth) {
+      driveNote = '⚠ Google Drive n\'est pas connecté — reconnectez-le dans Paramètres → Connecteurs pour joindre « ' + (qRaw || 'le fichier') + ' ».';
+    } else if (dRes && dRes.disabled) {
+      driveNote = '⚠ Google Drive est désactivé dans Paramètres → Connecteurs.';
+    } else if (dRes && dRes.error) {
+      driveNote = '⚠ Erreur d\'accès Google Drive (' + dRes.error + ') pour « ' + (qRaw || 'le fichier') + ' ».';
+    } else if (qRaw) {
+      driveNote = '⚠ Fichier « ' + qRaw + ' » introuvable dans Google Drive (vous pouvez joindre ou coller le lien ci-dessous).';
     }
-    return await handleGmailAction({
+
+    var mailRes = await handleGmailAction({
       type: 'gws_gmail',
       op: 'send',
       to: action.to || '',
-      subject: action.subject || ('Partage : ' + picked.name),
+      subject: action.subject || (picked ? ('Transmission : ' + picked.name) : (qRaw ? ('Transmission : ' + qRaw) : 'Message')),
       body: msgBody,
       accountEmail: action.senderAccountEmail || '',
       _structured: true
     });
+    if (mailRes && mailRes.cardConfig && driveNote) {
+      mailRes.cardConfig.details = mailRes.cardConfig.details ? (driveNote + '\n' + mailRes.cardConfig.details) : driveNote;
+      if (picked && picked.webViewLink) mailRes.cardConfig.driveFile = { name: picked.name, url: picked.webViewLink };
+    }
+    return mailRes;
   }
 
   function _safeCardJson(obj) {
@@ -2183,6 +2209,21 @@
     if (!card || !ctx || !ctx.container) return null;
     if (card.type === 'gmail_list') {
       return renderGmailListCard(card.emails || [], ctx);
+    }
+    if (card.type === 'info_card') {
+      var infoDiv = document.createElement('div');
+      infoDiv.className = 'message eva eva-action-card-wrap';
+      infoDiv.innerHTML =
+        '<div class="msg-content" style="max-width:520px;width:100%;">' +
+          '<div class="eva-agent-badge ' + _esc(card.badgeCls || '') + '">' + _esc(card.badge || 'Action') + '</div>' +
+          '<div class="msg-bubble" style="background:#18181c;border:1px solid rgba(16,185,129,0.28);border-radius:14px;padding:12px 15px;">' +
+            '<div style="font-weight:700;font-size:0.88em;color:#ededf2;margin-bottom:4px;">' + _esc(card.summary || '') + '</div>' +
+            (card.details ? '<div style="font-size:0.78em;color:#b4b8c5;white-space:pre-wrap;line-height:1.45;margin-bottom:6px;">' + _esc(card.details) + '</div>' : '') +
+            '<div style="font-size:0.74em;color:#4ade80;font-weight:600;">' + _esc(card.statusMsg || 'Enregistré ✓') + '</div>' +
+          '</div>' +
+        '</div>';
+      ctx.container.appendChild(infoDiv);
+      return infoDiv;
     }
     var onConfirmFn = async function(edited) {
       if (card.service === 'gmail') {

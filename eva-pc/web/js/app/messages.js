@@ -967,6 +967,22 @@ async function handleSend(customText) {
     if (!cleanContent || !cleanContent.trim()) {
       cleanContent = (result.content && result.content.trim()) ? result.content.trim() : "C'est fait.";
     }
+    // Carte météo animée en contexte Chat (Web/PC) — TTS & mode vocal arrière-plan lisent uniquement la phrase naturelle
+    var _wxData = (window.EVAWebSearch && typeof window.EVAWebSearch.getLastWeather === 'function')
+      ? window.EVAWebSearch.getLastWeather() : null;
+    if (_wxData && window.EVAWebSearch && typeof window.EVAWebSearch.clearLastWeather === 'function') {
+      window.EVAWebSearch.clearLastWeather();
+    }
+    if (_wxData && !/```eva-weather/i.test(cleanContent)) {
+      if (window._isJarvisActive && window.eva && window.eva.overlay) {
+        var _wxShort = _wxData.city + ' : ' + _wxData.temp + '°C, ' + _wxData.condition + ', vent ' + _wxData.wind + ' km/h';
+        try { window.eva.overlay.setState('speaking', _wxShort); } catch(_) {}
+      }
+      if (typeof document !== 'undefined' && document.hidden && window.showEvaNotification) {
+        try { window.showEvaNotification('Météo · ' + _wxData.city, _wxData.temp + '°C — ' + _wxData.condition, 'weather'); } catch(_) {}
+      }
+      cleanContent = cleanContent + '\n\n```eva-weather\n' + JSON.stringify(_wxData) + '\n```';
+    }
     streamEvaMsg(cleanContent);
     if (Array.isArray(window._evaPendingConfirmCards) && window._evaPendingConfirmCards.length && window.EVAConnectors && window.EVAConnectors.renderConfirmationCard) {
       window._evaPendingConfirmCards.splice(0).forEach(function(cfgCard) {

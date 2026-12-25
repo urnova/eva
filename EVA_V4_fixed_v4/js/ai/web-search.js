@@ -424,8 +424,22 @@ async function _fetchWithTimeout(url, ms) {
   }
 }
 
+var _lastWeatherData = null;
+
+function _weatherKind(code, isDay) {
+  var c = Number(code);
+  if (c === 95 || c === 96 || c === 99) return 'storm';
+  if ((c >= 71 && c <= 77) || c === 85 || c === 86) return 'snow';
+  if ((c >= 51 && c <= 67) || (c >= 80 && c <= 82)) return 'rain';
+  if (c === 45 || c === 48) return 'fog';
+  if (c === 3) return 'cloudy';
+  if (c === 1 || c === 2) return isDay === false ? 'night' : 'partly';
+  if (c === 0) return isDay === false ? 'night' : 'sunny';
+  return isDay === false ? 'night' : 'partly';
+}
+
 /* ── Météo via Open-Meteo (gratuit, sans clé) ─────────────── */
-async function fetchWeather(city, preferredCountry, fallbackCoords) {
+async function fetchWeatherStructured(city, preferredCountry, fallbackCoords) {
   try {
     var loc = null;
     if (city) {
@@ -451,7 +465,7 @@ async function fetchWeather(city, preferredCountry, fallbackCoords) {
       'https://api.open-meteo.com/v1/forecast' +
       '?latitude=' + loc.latitude +
       '&longitude=' + loc.longitude +
-      '&current=temperature_2m,relative_humidity_2m,wind_speed_10m,precipitation,weather_code,apparent_temperature' +
+      '&current=temperature_2m,relative_humidity_2m,wind_speed_10m,precipitation,weather_code,apparent_temperature,is_day' +
       '&daily=temperature_2m_max,temperature_2m_min,precipitation_sum,weather_code' +
       '&timezone=auto&forecast_days=4',
       5000
@@ -460,34 +474,69 @@ async function fetchWeather(city, preferredCountry, fallbackCoords) {
     var w = await weatherRes.json();
     var c = w.current;
     var d = w.daily;
+    var isDay = c.is_day === undefined ? true : (Number(c.is_day) !== 0);
     var cond = WMO_CODES[c.weather_code] || 'Conditions inconnues';
-
-    var lines = [
-      'DONNÉES MÉTÉO EN TEMPS RÉEL pour ' + loc.name + ' (' + (loc.admin1 || loc.country) + ')' ,
-      'Date et heure : ' + currentDateTimeStr(),
-      'Conditions actuelles : ' + cond,
-      'Température : ' + Math.round(c.temperature_2m) + '°C (ressentie ' + Math.round(c.apparent_temperature) + '°C)',
-      'Humidité : ' + c.relative_humidity_2m + '%',
-      'Vent : ' + Math.round(c.wind_speed_10m) + ' km/h',
-      c.precipitation > 0 ? 'Précipitations : ' + c.precipitation + ' mm' : ''
-    ].filter(Boolean);
-
+    var forecast = [];
     if (d && d.time && d.time.length > 1) {
-      lines.push('Prévisions :');
       for (var i = 1; i < Math.min(4, d.time.length); i++) {
-        var dateLabel = new Date(d.time[i]).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
-        var dayLine = '- ' + dateLabel + ' : ' + (WMO_CODES[d.weather_code[i]] || '—') +
-          ', ' + Math.round(d.temperature_2m_min[i]) + '–' + Math.round(d.temperature_2m_max[i]) + '°C';
-        if (d.precipitation_sum[i] > 0) dayLine += ', ' + d.precipitation_sum[i] + 'mm de pluie';
-        lines.push(dayLine);
+        var dtObj = new Date(d.time[i]);
+        forecast.push({
+          dayLabel: dtObj.toLocaleDateString('fr-FR', { weekday: 'short' }).replace('.', ''),
+          fullDate: dtObj.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }),
+          min: Math.round(d.temperature_2m_min[i]),
+          max: Math.round(d.temperature_2m_max[i]),
+          weatherCode: d.weather_code[i],
+          condition: WMO_CODES[d.weather_code[i]] || '—',
+          kind: _weatherKind(d.weather_code[i], true),
+          precip: Number(d.precipitation_sum[i] || 0)
+        });
       }
     }
-
-    return lines.join('\n');
+    var payload = {
+      city: loc.name || city || 'Position',
+      region: loc.admin1 || loc.country || '',
+      country: loc.country || '',
+      temp: Math.round(c.temperature_2m),
+      feelsLike: Math.round(c.apparent_temperature),
+      humidity: Math.round(c.relative_humidity_2m),
+      wind: Math.round(c.wind_speed_10m),
+      precipitation: Number(c.precipitation || 0),
+      weatherCode: c.weather_code,
+      condition: cond,
+      kind: _weatherKind(c.weather_code, isDay),
+      isDay: isDay,
+      forecast: forecast,
+      updatedAt: Date.now()
+    };
+    _lastWeatherData = payload;
+    return payload;
   } catch (e) {
     console.warn('[EVA Search] Météo error:', e);
     return null;
   }
+}
+
+async function fetchWeather(city, preferredCountry, fallbackCoords) {
+  var data = await fetchWeatherStructured(city, preferredCountry, fallbackCoords);
+  if (!data) return null;
+  var lines = [
+    'DONNÉES MÉTÉO EN TEMPS RÉEL pour ' + data.city + (data.region ? ' (' + data.region + ')' : ''),
+    'Date et heure : ' + currentDateTimeStr(),
+    'Conditions actuelles : ' + data.condition,
+    'Température : ' + data.temp + '°C (ressentie ' + data.feelsLike + '°C)',
+    'Humidité : ' + data.humidity + '%',
+    'Vent : ' + data.wind + ' km/h',
+    data.precipitation > 0 ? 'Précipitations : ' + data.precipitation + ' mm' : ''
+  ].filter(Boolean);
+  if (data.forecast && data.forecast.length) {
+    lines.push('Prévisions :');
+    data.forecast.forEach(function(f) {
+      var dl = '- ' + f.fullDate + ' : ' + f.condition + ', ' + f.min + '–' + f.max + '°C';
+      if (f.precip > 0) dl += ', ' + f.precip + 'mm de pluie';
+      lines.push(dl);
+    });
+  }
+  return lines.join('\n');
 }
 
 /* ── Recherche DuckDuckGo + Wikipedia en parallèle (latence bornée sur réseau lent) ── */
@@ -561,6 +610,7 @@ async function fetchDDG(query) {
 
 /* ── Point d'entrée principal ────────────────────────────── */
 async function search(userMessage) {
+  _lastWeatherData = null;
   var now = currentDateTimeStr();
   var context = '[ DONNÉES TEMPS RÉEL INJECTÉES PAR LE SYSTÈME ]\nDate et heure actuelles : ' + now + '\n';
 
@@ -655,6 +705,9 @@ window.EVAWebSearch = {
   deepSearch:       deepSearch,
   extractCity:      extractCity,
   fetchWeather:     fetchWeather,
+  fetchWeatherStructured: fetchWeatherStructured,
+  getLastWeather:   function() { return _lastWeatherData; },
+  clearLastWeather: function() { _lastWeatherData = null; },
   resolveDefaultCityAndCountry: resolveDefaultCityAndCountry
 };
 

@@ -640,6 +640,59 @@ function renderMdDom(text, container) {
       return;
     }
 
+    /* ── Carte météo animée persistante (```eva-weather) ── */
+    if (part.t === 'code' && part.lang === 'eva-weather') {
+      var wxEl = document.createElement('div');
+      try {
+        var wx = JSON.parse(part.s);
+        var kindWx = String(wx.kind || 'partly').replace(/[^a-z]/g, '');
+        var _wxScene = function(k) {
+          if (k === 'sunny') return '<div class="wx-sun"><span class="wx-sun-rays"></span></div>';
+          if (k === 'night') return '<div class="wx-moon"></div><span class="wx-star s1"></span><span class="wx-star s2"></span><span class="wx-star s3"></span>';
+          if (k === 'rain') return '<div class="wx-cloud c1"></div><span class="wx-drop d1"></span><span class="wx-drop d2"></span><span class="wx-drop d3"></span><span class="wx-drop d4"></span>';
+          if (k === 'storm') return '<div class="wx-cloud c1 dark"></div><span class="wx-bolt"></span><span class="wx-drop d1"></span><span class="wx-drop d2"></span><span class="wx-drop d3"></span>';
+          if (k === 'snow') return '<div class="wx-cloud c1"></div><span class="wx-flake f1"></span><span class="wx-flake f2"></span><span class="wx-flake f3"></span><span class="wx-flake f4"></span>';
+          if (k === 'fog') return '<span class="wx-mist m1"></span><span class="wx-mist m2"></span><span class="wx-mist m3"></span>';
+          if (k === 'cloudy') return '<div class="wx-cloud c1"></div><div class="wx-cloud c2"></div>';
+          return '<div class="wx-sun small"></div><div class="wx-cloud c1"></div>';
+        };
+        var _wxEmoji = function(k) {
+          return { sunny:'☀️', partly:'⛅', cloudy:'☁️', rain:'🌧️', storm:'⛈️', snow:'❄️', fog:'🌫️', night:'🌙' }[k] || '🌤️';
+        };
+        var fcHtml = Array.isArray(wx.forecast) && wx.forecast.length
+          ? '<div class="wx-forecast">' + wx.forecast.slice(0, 3).map(function(f) {
+              return '<div class="wx-fc-day">' +
+                '<span class="wx-fc-lbl">' + _escMd(f.dayLabel || '') + '</span>' +
+                '<span class="wx-fc-ic">' + _wxEmoji(f.kind) + '</span>' +
+                '<span class="wx-fc-temp"><strong>' + Number(f.max) + '°</strong> ' + Number(f.min) + '°</span>' +
+              '</div>';
+            }).join('') + '</div>'
+          : '';
+        wxEl.className = 'eva-weather-card wx-' + kindWx;
+        wxEl.innerHTML =
+          '<div class="wx-bg-anim" aria-hidden="true">' + _wxScene(kindWx) + '</div>' +
+          '<div class="wx-top">' +
+            '<div>' +
+              '<div class="wx-city">' + _escMd(wx.city || 'Position') + (wx.region ? ' <span class="wx-region">' + _escMd(wx.region) + '</span>' : '') + '</div>' +
+              '<div class="wx-cond">' + _escMd(wx.condition || '') + '</div>' +
+            '</div>' +
+            '<div class="wx-temp">' + Number(wx.temp) + '<span class="wx-deg">°C</span></div>' +
+          '</div>' +
+          '<div class="wx-meta">' +
+            '<span>Ressenti ' + Number(wx.feelsLike) + '°</span>' +
+            '<span>Vent ' + Number(wx.wind) + ' km/h</span>' +
+            '<span>Humidité ' + Number(wx.humidity) + '%</span>' +
+            (Number(wx.precipitation) > 0 ? ('<span>Pluie ' + Number(wx.precipitation) + ' mm</span>') : '') +
+          '</div>' +
+          fcHtml;
+      } catch (_we) {
+        wxEl.className = 'eva-agent-card';
+        wxEl.innerHTML = '<div class="eva-agent-empty">Carte météo indisponible</div>';
+      }
+      container.appendChild(wxEl);
+      return;
+    }
+
     /* ── Cartes persistantes E.V.A (Agenda / Mail / Drive) ── */
     if (part.t === 'code' && (part.lang === 'eva-agenda' || part.lang === 'eva-mail' || part.lang === 'eva-drive')) {
       var cardEl = document.createElement('div');

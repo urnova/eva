@@ -146,6 +146,7 @@
           '<span class="eva-live-tool-dot"></span>' +
           '<span id="evaLiveToolText"></span>' +
         '</div>' +
+        '<div id="evaLiveWeatherCard" class="eva-live-wx-pill" hidden></div>' +
         '<div class="eva-live-transcript">' +
           '<div class="eva-live-user" id="evaLiveUserText">Parlez naturellement à E.V.A...</div>' +
           '<div class="eva-live-reply" id="evaLiveReplyText"></div>' +
@@ -1006,6 +1007,15 @@
           return { ok: false, needsLocation: true, message: 'Position désactivée et aucune ville précisée. Invite brièvement l\'utilisateur à activer « Ma position » dans Paramètres ou Outils, ou à donner sa ville.' };
         }
         var wTxt = await w.EVAWebSearch.fetchWeather(targetCity || defLoc.city, defLoc.countryCode, targetCity ? null : defLoc.coords);
+        var wObj = (typeof w.EVAWebSearch.getLastWeather === 'function') ? w.EVAWebSearch.getLastWeather() : null;
+        var lwEl = document.getElementById('evaLiveWeatherCard');
+        if (lwEl && wObj) {
+          var lwIc = { sunny:'☀️', partly:'⛅', cloudy:'☁️', rain:'🌧️', storm:'⛈️', snow:'❄️', fog:'🌫️', night:'🌙' }[wObj.kind] || '🌤️';
+          var _escWx = function(s) { return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); };
+          lwEl.className = 'eva-live-wx-pill wx-' + String(wObj.kind || 'partly').replace(/[^a-z]/g, '');
+          lwEl.innerHTML = '<span class="eva-live-wx-ic">' + lwIc + '</span><strong>' + Number(wObj.temp) + '°C</strong><span>' + _escWx(wObj.city || '') + ' · ' + _escWx(wObj.condition || '') + '</span>';
+          lwEl.hidden = false;
+        }
         _setLiveToolStatus('weather', 'Météo récupérée ✓', 1800);
         return wTxt ? { ok: true, weather: wTxt } : { ok: false, message: 'Météo momentanément indisponible.' };
       }

@@ -274,6 +274,10 @@ window.evaProcessConnectorActions = async function(userText, cleanContent) {
   };
   var _extractDraftEmail = function(llmText, fallbackSubj) {
     var t = String(llmText || '').replace(/\[SUGGESTIONS:[\s\S]*$/i, '').trim();
+    var fullFence = t.match(/```(?:text|texte|mail|email)?\s*\n([\s\S]*?)```/i);
+    if (fullFence && fullFence[1] && /(?:^|\n)\s*\*{0,2}(?:objet|sujet|subject|bonjour|bonsoir|madame|monsieur)\b/i.test(fullFence[1])) {
+      t = fullFence[1].trim();
+    }
     var objMatch = t.match(/(?:^|\n)\s*\*{0,2}(?:objet|sujet|subject)\s*\*{0,2}\s*:\s*\*{0,2}\s*([^\n*]+)\*{0,2}/i);
     var subject = objMatch ? objMatch[1].trim() : '';
     var body = '';
@@ -283,9 +287,10 @@ window.evaProcessConnectorActions = async function(userText, cleanContent) {
       // Retirer les phrases d'intro/conclusion hors mail si bloc ``` ou ---
       var fence = body.match(/```(?:text|texte|mail|email)?\s*\n([\s\S]*?)```/i);
       if (fence) body = fence[1].trim();
+      body = body.replace(/\s*```\s*$/, '').trim();
     } else {
       var greetMatch = t.match(/(?:^|\n)\s*((?:bonjour|bonsoir|madame|monsieur|ch[eè]r|hello|hi|salut)\b[\s\S]*)/i);
-      if (greetMatch) body = greetMatch[1].trim();
+      if (greetMatch) body = greetMatch[1].replace(/\s*```\s*$/, '').trim();
     }
     if (body && window.EVAConnectors && typeof window.EVAConnectors.applyUserMailSignature === 'function') {
       body = window.EVAConnectors.applyUserMailSignature(body);
@@ -297,16 +302,20 @@ window.evaProcessConnectorActions = async function(userText, cleanContent) {
   };
 
   var uTxtNoEmails = uTxt.replace(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g, ' ');
+  var _filenameMatch = uTxtNoEmails.match(/\b([A-Za-z0-9][A-Za-z0-9._-]{1,64}\.(?:pdf|docx?|xlsx?|pptx?|txt|csv|png|jpe?g|webp|zip|rar|7z|yoti|json|xml|eml|html?|py|js|ts|mp3|wav|mp4))\b/i);
+  var _mentionedFilename = _filenameMatch ? _filenameMatch[1] : '';
   var isExampleMailAsk = /\b(exemples?|mod[eè]les?|templates?|illustration|comment\s+[ée]crire|sans\s+(?:l['’])?envoyer|ne\s+l['’]?envoie\s+pas|fictif|d['’]exemple)\b/i.test(uTxtNoEmails);
   var _hasExplicitMailAddr = /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/.test(uTxt);
   var _extractedToForIntent = _extractMailRecipient(uTxt);
+  var _hasMailWord = /\b(mails?|e-?mails?|gmail|courriels?)\b/i.test(uTxtNoEmails);
+  var _hasComposeVerb = /\b(envoi(?:e|er|y)|send|[ée]cri(?:s|re)|r[ée]dige(?:r)?|fai[st](?:[-\s]?moi)?|cr[ée]e(?:r)?(?:[-\s]?moi)?|pr[ée]pare(?:r)?(?:[-\s]?moi)?|g[ée]n[eè]re(?:r)?(?:[-\s]?moi)?|mets?(?:[-\s]?moi)?)\b/i.test(uTxtNoEmails);
   var wantsCalReadCtx = /\b(agenda|calendrier|rendez[-\s]?vous|rdv|planning|emploi du temps|r[ée]union|evenement|[ée]v[ée]nement)s?\b/i.test(uTxtNoEmails);
   var wantsCalLookupForMail = /\b(agenda|calendrier|planning|emploi du temps|prochain\s+(?:rdv|rendez[-\s]?vous|[ée]v[ée]nement)|disponibilit[ée]s?|mon\s+(?:rdv|rendez[-\s]?vous|planning))\b/i.test(uTxtNoEmails);
   var wantsSendMailCtx = !isExampleMailAsk && (
-    (/\b(envoi(?:e|er|y)|send)\b/i.test(uTxtNoEmails) && (/\b(mails?|e-?mails?|gmail|message)\b/i.test(uTxtNoEmails) || _hasExplicitMailAddr)) ||
-    (/\b([ée]cri(?:s|re)|r[ée]dige)\b/i.test(uTxtNoEmails) && /\b(mails?|e-?mails?|gmail)\b/i.test(uTxtNoEmails) && (_hasExplicitMailAddr || !!_extractedToForIntent))
+    (_hasComposeVerb && _hasMailWord) ||
+    (/\b(envoi(?:e|er|y)|send)\b/i.test(uTxtNoEmails) && _hasExplicitMailAddr)
   );
-  var wantsReadInboxCtx = !isExampleMailAsk && /\b(bo[îi]te\s+de\s+r[ée]ception|mes\s+(?:derniers\s+)?mails|re[çc]us?|non[\s-]?lus?|montre[^\n]{0,25}mails?|liste[^\n]{0,25}mails?|consulte[^\n]{0,25}mails?)\b/i.test(uTxtNoEmails);
+  var wantsReadInboxCtx = !isExampleMailAsk && !wantsSendMailCtx && /\b(bo[îi]te\s+de\s+r[ée]ception|mes\s+(?:derniers\s+)?mails|re[çc]us?|non[\s-]?lus?|montre[^\n]{0,25}mails?|liste[^\n]{0,25}mails?|consulte[^\n]{0,25}mails?)\b/i.test(uTxtNoEmails);
 
   /* Ne jamais renvoyer toute la boîte mail reçue si l'utilisateur voulait seulement consulter l'agenda ou envoyer un mail */
   if (actions.length > 1 && !wantsReadInboxCtx) {
@@ -322,7 +331,10 @@ window.evaProcessConnectorActions = async function(userText, cleanContent) {
   if (!actions.length && uTxt) {
     var mailAddrMatch = uTxt.match(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/);
     var wantsSaveContact = /\b(ajoute|enregistre|cr[ée]e|mets?|sauvegarde|modifie)\b/i.test(uTxt) && /\bcontacts?\b/i.test(uTxt) && !!mailAddrMatch;
-    var wantsSendDrive = /\b(envoi(?:e|er)?|partage(?:r)?)\b/i.test(uTxt) && /\b(drive|fichier|document)\b/i.test(uTxt);
+    var wantsSendDrive = !isExampleMailAsk && (
+      (/\b(envoi(?:e|er)?|partage(?:r)?)\b/i.test(uTxt) && /\b(drive|fichier|document)\b/i.test(uTxt)) ||
+      (wantsSendMailCtx && (!!_mentionedFilename || /\b(drive|google\s+drive|pi[eè]ce\s+jointe)\b/i.test(uTxtNoEmails)))
+    );
     var wantsSendMail = wantsSendMailCtx;
     var wantsCreateCal = /\b(ajoute|cr[ée]e|planifie|programme|mets?)\b/i.test(uTxt) && wantsCalReadCtx;
     var toNameMatch = uTxt.match(/(?:^|\s)(?:à|a|pour)\s+([A-Za-zÀ-ÿ][A-Za-zÀ-ÿ0-9'_-]{1,38})(?=$|[\s,.!?])/i);
@@ -352,14 +364,17 @@ window.evaProcessConnectorActions = async function(userText, cleanContent) {
         includeExcerpt: true
       });
     } else if (wantsSendDrive) {
-      var fileGuess = uTxt
-        .replace(/^(?:envoi(?:e|er)?|partage(?:r)?)\s+(?:ce|le|mon|un)?\s*(?:fichier|document)?\s*(?:google\s+)?(?:drive)?\s*/i, '')
-        .replace(/\s+(?:à|a|pour)\s+[A-Za-zÀ-ÿ0-9._%+-]+(?:@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,})?[\s\S]*$/i, '')
+      var draftDriveMail = _extractDraftEmail(_rawOut, _mentionedFilename ? ('Transmission : ' + _mentionedFilename) : 'Partage de document');
+      var fileGuess = _mentionedFilename || uTxtNoEmails
+        .replace(/^(?:envoi(?:e|er)?|partage(?:r)?|fai[st](?:[-\s]?moi)?|cr[ée]e(?:r)?(?:[-\s]?moi)?|pr[ée]pare(?:r)?(?:[-\s]?moi)?)\s+[\s\S]*?\b(?:document|fichier|drive|pi[eè]ce\s+jointe)\s+/i, '')
+        .replace(/\s+(?:à|a|pour)\s+[A-Za-zÀ-ÿ0-9._%+-]+[\s\S]*$/i, '')
         .trim();
       actions.push({
         type: 'gdrive_send',
-        to: mailAddrMatch ? mailAddrMatch[0] : (toNameMatch ? toNameMatch[1] : ''),
+        to: _extractedToForIntent || '',
         query: fileGuess,
+        subject: draftDriveMail.subject,
+        body: draftDriveMail.body,
         userText: uTxt
       });
     } else if (wantsSendMail && wantsCalLookupForMail && !wantsCreateCal) {
@@ -656,27 +671,60 @@ async function executeEvaAction(action) {
       } catch(e) { console.error('Erreur agentic_task:', e); }
         } else if (action.type === 'note') {
       setEvaStatus('📝 CRÉATION NOTE...', 'action');
+      var nTitle = action.title || 'Note d\'EVA';
+      var nBody = action.body || action.content || '';
+      var nTag = action.tag || '';
       await db.collection('users').doc(uid).collection('notes').add({
-        title: action.title || 'Note d\'EVA',
-        body: action.body || action.content || '',
-        tag: action.tag || '',
+        title: nTitle,
+        body: nBody,
+        tag: nTag,
         createdAt: window.timestamp(),
         updatedAt: window.timestamp()
       });
-      toast('📝 Note créée par EVA : ' + (action.title || ''), 'success');
+      if (!Array.isArray(window._evaPendingActionCards)) window._evaPendingActionCards = [];
+      window._evaPendingActionCards.push({
+        id: 'note_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        type: 'info_card',
+        service: 'notes',
+        badge: '📝 Note créée',
+        badgeCls: 'agent-notes',
+        summary: nTitle,
+        details: nBody.slice(0, 400),
+        status: 'sent',
+        statusMsg: 'Enregistrée dans Notes ✓',
+        createdAt: Date.now()
+      });
+      toast('📝 Note créée par EVA : ' + nTitle, 'success');
       setEvaStatus('📝 NOTE CRÉÉE !', 'action');
       setTimeout(function(){ setEvaStatus(null); }, 3000);
 
     } else if (action.type === 'event') {
       setEvaStatus('📅 AGENDA...', 'action');
+      var evTitle = action.title || 'Événement EVA';
+      var evDate = action.date || (window.evaLocalDateStr ? window.evaLocalDateStr() : (new Date().getFullYear() + '-' + String(new Date().getMonth() + 1).padStart(2, '0') + '-' + String(new Date().getDate()).padStart(2, '0')));
+      var evTime = action.time || '';
+      var evDesc = action.description || '';
       await db.collection('users').doc(uid).collection('events').add({
-        title: action.title || 'Événement EVA',
-        date: action.date || (window.evaLocalDateStr ? window.evaLocalDateStr() : (new Date().getFullYear() + '-' + String(new Date().getMonth() + 1).padStart(2, '0') + '-' + String(new Date().getDate()).padStart(2, '0'))),
-        time: action.time || '',
-        description: action.description || '',
+        title: evTitle,
+        date: evDate,
+        time: evTime,
+        description: evDesc,
         createdAt: window.timestamp()
       });
-      toast('📅 Événement ajouté par EVA : ' + (action.title || ''), 'success');
+      if (!Array.isArray(window._evaPendingActionCards)) window._evaPendingActionCards = [];
+      window._evaPendingActionCards.push({
+        id: 'evt_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        type: 'info_card',
+        service: 'calendar',
+        badge: '📅 Agenda E.V.A',
+        badgeCls: 'agent-cal',
+        summary: evTitle,
+        details: evDate + (evTime ? (' à ' + evTime) : '') + (evDesc ? ('\n' + evDesc.slice(0, 300)) : ''),
+        status: 'sent',
+        statusMsg: 'Ajouté à l\'Agenda ✓',
+        createdAt: Date.now()
+      });
+      toast('📅 Événement ajouté par EVA : ' + evTitle, 'success');
       setEvaStatus('📅 ÉVÉNEMENT AJOUTÉ !', 'action');
       setTimeout(function(){ setEvaStatus(null); }, 3000);
 
