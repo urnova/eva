@@ -446,6 +446,26 @@ window.copyMsg = copyMsg;
 /* ═══════════════════════════════════════════════════
    ROLLBACK / EDIT / RETRY
 ═══════════════════════════════════════════════════ */
+function _truncateFirestoreMessages(keepCount) {
+  if (!S.convId || !S.user || typeof db === 'undefined') return Promise.resolve();
+  var cid = S.convId;
+  if (typeof window._invalidateConvCache === 'function') window._invalidateConvCache(cid);
+  return db.collection('users').doc(S.user.uid)
+    .collection('conversations').doc(cid)
+    .collection('messages').orderBy('timestamp').get()
+    .then(function(snap) {
+      var docs = [];
+      snap.forEach(function(d) { docs.push(d); });
+      var toDelete = docs.slice(keepCount);
+      if (!toDelete.length) return;
+      var batch = db.batch();
+      toDelete.forEach(function(d) { batch.delete(d.ref); });
+      return batch.commit().then(function() {
+        if (typeof window._invalidateConvCache === 'function') window._invalidateConvCache(cid);
+      });
+    }).catch(function(e) { console.warn('[EVA] Truncate Firestore:', e); });
+}
+
 function rollbackToMsg(idxOrStr) {
   var idx = parseInt(idxOrStr, 10);
   if (isNaN(idx) || idx < 0) return;
@@ -467,22 +487,7 @@ function rollbackToMsg(idxOrStr) {
     });
   }
 
-  /* Supprimer les messages après idx dans Firestore */
-  if (S.convId && S.user) {
-    db.collection('users').doc(S.user.uid)
-      .collection('conversations').doc(S.convId)
-      .collection('messages').orderBy('timestamp').get()
-      .then(function(snap) {
-        var docs = [];
-        snap.forEach(function(d) { docs.push(d); });
-        var toDelete = docs.slice(keepCount);
-        if (!toDelete.length) return;
-        var batch = db.batch();
-        toDelete.forEach(function(d) { batch.delete(d.ref); });
-        return batch.commit();
-      }).catch(function(e) { console.warn('[EVA] Rollback Firestore:', e); });
-  }
-
+  _truncateFirestoreMessages(keepCount);
   renderMsgs();
   toast('Conversation ramenée à ce point ✓', 'success');
 }
@@ -498,12 +503,14 @@ function editMsg(idxOrStr) {
   if (input) {
     input.value = msg.content;
     if (typeof autoResize === 'function') autoResize(input);
-    document.getElementById('sendBtn').disabled = false;
+    var sb = document.getElementById('sendBtn');
+    if (sb) sb.disabled = false;
     input.focus();
   }
 
-  /* Tronquer S.messages à ce point (sans inclure ce message) */
+  /* Tronquer S.messages et Firestore à ce point pour éviter tout doublon au rechargement */
   S.messages = S.messages.slice(0, idx);
+  _truncateFirestoreMessages(idx);
 
   if (window.EVAChatHandler) {
     window.EVAChatHandler.clearContext();
@@ -520,15 +527,26 @@ function editMsg(idxOrStr) {
 }
 window.editMsg = editMsg;
 
-function retryMsg(idxOrStr) {
+async function retryMsg(idxOrStr) {
   var idx = parseInt(idxOrStr, 10);
-  if (isNaN(idx) || idx < 0) return;
-  var msg = S.messages[idx];
-  if (!msg || msg.role === 'eva' || msg.role === 'assistant') return;
+  if (isNaN(idx) || idx < 0 || !Array.isArray(S.messages) || !S.messages[idx]) return;
+  var targetIdx = idx;
+  var msg = S.messages[targetIdx];
+  /* Si le clic vient d'une bulle E.V.A, remonter automatiquement au message utilisateur précédent */
+  if (msg.role === 'eva' || msg.role === 'assistant') {
+    var prevUserIdx = -1;
+    for (var pi = targetIdx - 1; pi >= 0; pi--) {
+      if (S.messages[pi] && S.messages[pi].role === 'user') { prevUserIdx = pi; break; }
+    }
+    if (prevUserIdx === -1) return;
+    targetIdx = prevUserIdx;
+    msg = S.messages[targetIdx];
+  }
+  var userContent = String(msg.content || '').trim();
+  if (!userContent) return;
 
-  /* Tronquer S.messages à ce point (sans inclure ce message) */
-  S.messages = S.messages.slice(0, idx);
-
+  /* Tronquer en mémoire ET en base avant de relancer pour éviter doublons et cartes fantômes */
+  S.messages = S.messages.slice(0, targetIdx);
   if (window.EVAChatHandler) {
     window.EVAChatHandler.clearContext();
     S.messages.forEach(function(m) {
@@ -538,18 +556,26 @@ function retryMsg(idxOrStr) {
       );
     });
   }
-
-  var input = document.getElementById('msgInput');
-  if (input) {
-    input.value = msg.content;
-    document.getElementById('sendBtn').disabled = false;
-  }
-
   renderMsgs();
-  setTimeout(function() { handleSend(); }, 100);
+  await _truncateFirestoreMessages(targetIdx);
+  window._evaLastSentText = '';
+  window._evaLastSentAt = 0;
+  handleSend(userContent);
 }
 window.handleSend = handleSend;
 window.retryMsg = retryMsg;
+
+window.evaAppendActionFollowUp = async function(text) {
+  var clean = String(text || '').trim();
+  if (!clean) return;
+  if (typeof appendMsg === 'function') appendMsg('eva', clean);
+  if (window.EVAChatHandler && typeof window.EVAChatHandler.addToContext === 'function') {
+    try { window.EVAChatHandler.addToContext('assistant', clean); } catch(_) {}
+  }
+  if (typeof window.saveEvaOnlyMsg === 'function') {
+    try { await window.saveEvaOnlyMsg(clean); } catch(_) {}
+  }
+};
 
 function speakMsg(btn) {
   var bubble = btn.closest('.message').querySelector('.msg-bubble');
@@ -983,10 +1009,18 @@ async function handleSend(customText) {
       }
       cleanContent = cleanContent + '\n\n```eva-weather\n' + JSON.stringify(_wxData) + '\n```';
     }
-    streamEvaMsg(cleanContent);
+    var streamed = streamEvaMsg(cleanContent);
+    var _cardsSlot = streamed && streamed.cardsSlot;
+    if (Array.isArray(window._evaPendingActionCards) && window._evaPendingActionCards.length && window.EVAConnectors && typeof window.EVAConnectors.renderInfoCard === 'function') {
+      window._evaPendingActionCards.forEach(function(ic) {
+        if (ic && ic.type === 'info_card') {
+          try { window.EVAConnectors.renderInfoCard(ic, { container: _cardsSlot, slot: _cardsSlot, isLive: true }); } catch(_) {}
+        }
+      });
+    }
     if (Array.isArray(window._evaPendingConfirmCards) && window._evaPendingConfirmCards.length && window.EVAConnectors && window.EVAConnectors.renderConfirmationCard) {
       window._evaPendingConfirmCards.splice(0).forEach(function(cfgCard) {
-        try { window.EVAConnectors.renderConfirmationCard(cfgCard); } catch(_) {}
+        try { window.EVAConnectors.renderConfirmationCard(cfgCard, { container: _cardsSlot, slot: _cardsSlot, isLive: true }); } catch(_) {}
       });
     }
     await saveConvMsg(text || '[Image]', cleanContent || (result.content && result.content.slice(0, 200)) || 'Réponse');
@@ -1375,9 +1409,13 @@ function streamEvaMsg(content) {
 
   var msgActions = document.createElement('div');
   msgActions.className = 'msg-actions';
-  msgActions.innerHTML = '<button class="msg-act" onclick="copyMsg(this)"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>Copier</button><button class="msg-act" onclick="speakMsg(this)" title="Écouter"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg></button><button class="msg-act msg-rollback" onclick="rollbackToMsg(this.closest(\'.message\').dataset.msgIdx)" title="Revenir à ce point"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>Revenir</button>';
+  msgActions.innerHTML = '<button class="msg-act" onclick="copyMsg(this)"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>Copier</button><button class="msg-act" onclick="speakMsg(this)" title="Écouter"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg></button><button class="msg-act msg-retry" onclick="retryMsg(this.closest(\'.message\').dataset.msgIdx)" title="Régénérer cette réponse"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 2v6h-6"/><path d="M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M3 22v-6h6"/><path d="M21 12a9 9 0 0 1-15 6.7L3 16"/></svg>Réessayer</button><button class="msg-act msg-rollback" onclick="rollbackToMsg(this.closest(\'.message\').dataset.msgIdx)" title="Revenir à ce point"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>Revenir</button>';
+
+  var cardsSlot = document.createElement('div');
+  cardsSlot.className = 'eva-msg-cards';
 
   msgContent.appendChild(bubble);
+  msgContent.appendChild(cardsSlot);
   msgContent.appendChild(msgTime);
   msgContent.appendChild(msgActions);
   div.appendChild(msgContent);
@@ -1451,7 +1489,8 @@ function streamEvaMsg(content) {
     if (!S.ttsOn || !window.EVATTS) {
       setEvaStatus(null);
     }
-    });
+  });
+  return { el: div, contentEl: msgContent, cardsSlot: cardsSlot, msgObj: evaMsg };
 }
 
 /* Révèle les éléments enfants du bubble progressivement */

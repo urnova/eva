@@ -257,7 +257,7 @@ window.evaProcessConnectorActions = async function(userText, cleanContent) {
     var sp = cut.lastIndexOf(' ');
     return (sp > max * 0.5 ? cut.slice(0, sp) : cut).trim();
   };
-  var _MAIL_STOPWORDS = /^(refuser|accepter|dire|demander|expliquer|annoncer|rappeler|r[ée]pondre|voir|faire|envoyer|[ée]crire|r[ée]diger|trouver|prendre|obtenir|annuler|confirmer|relancer|remercier|pr[ée]venir|informer|avertir|contacter|l['’]?envoyer|moi|toi|lui|elle|nous|vous|eux|mon|ma|mes|ton|ta|tes|son|sa|ses|notre|nos|votre|vos|leur|leurs|un|une|des|le|la|les|ce|cette|ces|cet|exemple|mod[eè]le|template|brouillon|texte|mail|e-?mail|message|client|patron|coll[eè]gue|manager|quelqu|personne)$/i;
+  var _MAIL_STOPWORDS = /^(refuser|accepter|dire|demander|expliquer|annoncer|rappeler|r[ée]pondre|voir|faire|envoyer|[ée]crire|r[ée]diger|trouver|prendre|obtenir|annuler|confirmer|relancer|remercier|pr[ée]venir|informer|avertir|contacter|l['’]?envoyer|moi|toi|lui|elle|nous|vous|eux|mon|ma|mes|ton|ta|tes|son|sa|ses|notre|nos|votre|vos|leur|leurs|un|une|des|le|la|les|ce|cette|ces|cet|exemple|mod[eè]le|template|brouillon|texte|mail|e-?mail|message|client|patron|coll[eè]gue|manager|quelqu|personne|tests?|essais?|d[ée]mos?|projets?|travail|boulot|pro|suite|demain|hier|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|confirmation|validation|v[ée]rification|infos?|informations?|factures?|devis|commandes?|rdv|r[ée]unions?|comptes?|dossiers?|fichiers?|documents?|r[ée]cup[ée]ration|partage|envoi)$/i;
   var _extractMailRecipient = function(txt) {
     var em = txt.match(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/);
     if (em) return em[0];
@@ -320,8 +320,9 @@ window.evaProcessConnectorActions = async function(userText, cleanContent) {
       if (greetMatch) body = greetMatch[1].replace(/\s*```\s*$/, '').trim();
     }
     body = _stripEmailMarkdown(body);
-    // Retirer un éventuel résidu "Destinataire : [À définir]" en tête même après une ligne vide
+    // Retirer un éventuel résidu "Destinataire : [À définir]" ou placeholder seul en tête
     body = body.replace(/^(?:\s*(?:destinataire|à|a|to|pi[eè]ce\s+jointe)\s*:[^\n]*\n+)+/i, '').trim();
+    body = body.replace(/^(?:\s*\[(?:à\s*d[ée]finir|adresse\s*(?:e-?mail)?|destinataire|votre\s+nom|nom)\]\s*\n+)+/i, '').trim();
     if (body && window.EVAConnectors && typeof window.EVAConnectors.applyUserMailSignature === 'function') {
       body = window.EVAConnectors.applyUserMailSignature(body);
     }
@@ -630,11 +631,20 @@ window.evaProcessConnectorActions = async function(userText, cleanContent) {
   }
 
   // Supprimer la duplication texte + carte Mail quand une carte d'envoi interactive est prête
-  var hasPendingMailCard = window._evaPendingConfirmCards.some(function(c) {
+  var mailCard = window._evaPendingConfirmCards.find(function(c) {
     return c && (c.service === 'gmail' || c.service === 'astral_mail') && c.cardKind === 'mail_send';
   });
-  if (hasPendingMailCard) {
-    out = 'Voici le brouillon prêt à vérifier et envoyer :';
+  if (mailCard) {
+    var hasMailTo = !!(mailCard.to && String(mailCard.to).trim());
+    if (hasMailTo) {
+      out = 'Voici le brouillon prêt à vérifier et envoyer :';
+    } else if (mailCard.driveFile && mailCard.driveFile.name) {
+      out = 'J\'ai retrouvé **' + mailCard.driveFile.name + '** sur ton Google Drive et préparé le brouillon ci-dessous. À quelle adresse e-mail souhaites-tu l\'envoyer ?';
+    } else if (mailCard.driveRequestedFile) {
+      out = 'J\'ai préparé le brouillon ci-dessous, mais **' + mailCard.driveRequestedFile + '** est introuvable sur ton Google Drive (s\'il est sur ton appareil, tu peux le joindre ou coller un lien). À quelle adresse souhaites-tu l\'envoyer ?';
+    } else {
+      out = 'J\'ai préparé le brouillon ci-dessous. À quelle adresse e-mail souhaites-tu l\'envoyer ?';
+    }
   } else if (window._evaPendingConfirmCards.length && !out.trim()) {
     out = 'Voici l\'action préparée pour confirmation juste ci-dessous :';
   }

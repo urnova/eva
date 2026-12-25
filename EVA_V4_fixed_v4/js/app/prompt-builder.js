@@ -258,10 +258,13 @@
     if (needs.mail) {
       var _sigName = (profile && (profile.mailSignature || profile.displayName || profile.nickname)) || '';
       actionLines.push(
-        '- Signature e-mail: signe toujours au nom de l\'utilisateur' +
-        (_sigName ? ' (« ' + _cleanText(_sigName, 60) + ' »)' : '') +
-        ', JAMAIS « E.V.A » ni « Astral Technologie ». Pour un simple exemple de mail demandé en texte, ne génère PAS de balise [ACTION:gws_gmail].' +
-        (needs.drive ? ' Si l\'utilisateur joint un fichier Drive (ex: doc.pdf, RECOVERY.yoti), émets [ACTION:{"type":"gdrive_send","query":"nom_du_fichier","to":"...","subject":"...","body":"..."}] au lieu d\'écrire le mail en bloc ```text.' : '')
+        '- E-mail: la carte interactive de brouillon s\'intègre directement dans ta réponse (validation humaine + message de suivi automatique après envoi). ' +
+        'Signe toujours au nom de l\'utilisateur' + (_sigName ? ' (« ' + _cleanText(_sigName, 60) + ' »)' : '') +
+        ', JAMAIS « E.V.A » ni « Astral Technologie ». ' +
+        'Dans "body", texte brut propre uniquement: JAMAIS de « Destinataire : », « [À définir] », « Objet : », chevrons « > » ni Markdown (**, *, `). ' +
+        'Si le destinataire manque, laisse "to":"" et demande naturellement à quelle adresse l\'envoyer. ' +
+        'Pour un simple exemple demandé en texte, ne génère PAS [ACTION:gws_gmail].' +
+        (needs.drive ? ' Si un fichier est mentionné (ex: doc.pdf, RECOVERY.yoti), émets [ACTION:{"type":"gdrive_send","query":"nom_du_fichier","to":"...","subject":"...","body":"..."}] au lieu d\'un bloc ```text ; ne prétends jamais qu\'il est joint s\'il n\'est pas confirmé (il peut s\'agir d\'un fichier local oublié).' : '')
       );
     }
 

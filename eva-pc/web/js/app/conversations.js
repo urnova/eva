@@ -489,7 +489,30 @@ async function saveConvMsg(userMsg, evaMsg) {
     window._evaPendingThinking = '';
     window._evaPendingThinkingEffort = '';
     var evaRef = await msgs.add(evaDocPayload);
-    if (evaRef && evaRef.id) window._lastSavedEvaMsgId = evaRef.id;
+    if (evaRef && evaRef.id) {
+      window._lastSavedEvaMsgId = evaRef.id;
+      if (Array.isArray(S.messages) && S.messages.length) {
+        for (var smi = S.messages.length - 1; smi >= 0; smi--) {
+          if (S.messages[smi] && (S.messages[smi].role === 'eva' || S.messages[smi].role === 'assistant')) {
+            S.messages[smi].id = evaRef.id;
+            if (pendingCards.length) S.messages[smi].actionCards = pendingCards.slice();
+            if (evaDocPayload.thinking) {
+              S.messages[smi].thinking = evaDocPayload.thinking;
+              if (evaDocPayload.reasoningEffort) S.messages[smi].reasoningEffort = evaDocPayload.reasoningEffort;
+            }
+            break;
+          }
+        }
+      }
+      var _mlDom = document.getElementById('messagesList');
+      if (_mlDom && typeof _mlDom.querySelectorAll === 'function') {
+        var _evaNodes = _mlDom.querySelectorAll('.message.eva');
+        if (_evaNodes && _evaNodes.length) {
+          var _lastNode = _evaNodes[_evaNodes.length - 1];
+          if (_lastNode && _lastNode.dataset) _lastNode.dataset.msgId = evaRef.id;
+        }
+      }
+    }
     if (S.convId) delete _convMsgCache[S.convId];
     if (window._pendingDocArtifacts && window._pendingDocArtifacts.length) {
       while (window._pendingDocArtifacts.length) {
@@ -593,8 +616,15 @@ async function updateConvActionCardState(convId, msgId, cardId, patch) {
       var cached = _convMsgCache[convId].list.find(function(m) { return m.id === msgId; });
       if (cached) cached.actionCards = cards;
     }
+    if (S.convId === convId && Array.isArray(S.messages)) {
+      var memMsg = S.messages.find(function(m) { return m && m.id === msgId; });
+      if (memMsg) memMsg.actionCards = cards;
+    }
   } catch(e) {
     console.warn('[EVA] updateConvActionCardState:', e);
   }
 }
 window.updateConvActionCardState = updateConvActionCardState;
+window._invalidateConvCache = function(convId) {
+  if (convId) delete _convMsgCache[convId];
+};

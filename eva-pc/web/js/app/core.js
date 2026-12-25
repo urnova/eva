@@ -1030,6 +1030,24 @@ function buildMsgDom(msg) {
     msgContent.appendChild(tpSaved);
   }
   msgContent.appendChild(bubble);
+  if (isEva) {
+    var cardsSlot = document.createElement('div');
+    cardsSlot.className = 'eva-msg-cards';
+    if (Array.isArray(msg.actionCards) && msg.actionCards.length && window.EVAConnectors && typeof window.EVAConnectors.renderPersistedCard === 'function') {
+      msg.actionCards.forEach(function(card) {
+        try {
+          window.EVAConnectors.renderPersistedCard(card, {
+            container: cardsSlot,
+            slot: cardsSlot,
+            convId: (window.S && window.S.convId) || '',
+            msgId: msg.id || '',
+            isHistory: true
+          });
+        } catch(_) {}
+      });
+    }
+    msgContent.appendChild(cardsSlot);
+  }
   if (time) {
     var td = document.createElement('div');
     td.className = 'msg-time'; td.textContent = time;
@@ -1038,7 +1056,7 @@ function buildMsgDom(msg) {
   if (isEva) {
     var acts = document.createElement('div');
     acts.className = 'msg-actions';
-    acts.innerHTML = '<button class="msg-act" onclick="copyMsg(this)"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>Copier</button><button class="msg-act" onclick="speakMsg(this)" title="Écouter"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg></button><button class="msg-act msg-rollback" onclick="rollbackToMsg(this.closest(\'.message\').dataset.msgIdx)" title="Revenir à ce point de la conversation"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>Revenir</button>';
+    acts.innerHTML = '<button class="msg-act" onclick="copyMsg(this)"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>Copier</button><button class="msg-act" onclick="speakMsg(this)" title="Écouter"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg></button><button class="msg-act msg-retry" onclick="retryMsg(this.closest(\'.message\').dataset.msgIdx)" title="Régénérer cette réponse"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 2v6h-6"/><path d="M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M3 22v-6h6"/><path d="M21 12a9 9 0 0 1-15 6.7L3 16"/></svg>Réessayer</button><button class="msg-act msg-rollback" onclick="rollbackToMsg(this.closest(\'.message\').dataset.msgIdx)" title="Revenir à ce point de la conversation"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>Revenir</button>';
     msgContent.appendChild(acts);
   } else {
     var userActs = document.createElement('div');
@@ -1047,20 +1065,7 @@ function buildMsgDom(msg) {
     msgContent.appendChild(userActs);
   }
   div.appendChild(ava); div.appendChild(msgContent);
-  if (isEva && Array.isArray(msg.actionCards) && msg.actionCards.length && window.EVAConnectors && typeof window.EVAConnectors.renderPersistedCard === 'function') {
-    var wrapFrag = document.createDocumentFragment();
-    wrapFrag.appendChild(div);
-    msg.actionCards.forEach(function(card) {
-      try {
-        window.EVAConnectors.renderPersistedCard(card, {
-          container: wrapFrag,
-          convId: (window.S && window.S.convId) || '',
-          msgId: msg.id || ''
-        });
-      } catch(_) {}
-    });
-    return wrapFrag;
-  }
+  if (msg.id && div.dataset) div.dataset.msgId = msg.id;
   return div;
 }
 

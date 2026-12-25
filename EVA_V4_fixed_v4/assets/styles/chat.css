@@ -4810,28 +4810,166 @@ html.eva-pwa .sb-footer {
 .eva-live-wx-pill[hidden] { display: none !important; }
 .eva-live-wx-ic { font-size: 1.15em; }
 
-/* ── Carte Composeur E-mail & Pièce jointe Drive (V1 Polish) ── */
+/* ── Carte Composeur E-mail, Cartes Intégrées & Animations Unifiées ── */
+.eva-msg-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 8px;
+  width: 100%;
+  max-width: 600px;
+}
+.eva-msg-cards:empty {
+  display: none;
+  margin-top: 0;
+}
+.eva-card-item {
+  width: 100%;
+  animation: evaCardEnter 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+  transform-origin: top left;
+}
+.eva-card-item.no-anim {
+  animation: none !important;
+}
 .eva-action-card-wrap {
-  margin-top: -6px;
+  margin-top: -4px;
+  animation: evaCardEnter 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.eva-action-card-wrap.no-anim {
+  animation: none !important;
+}
+.eva-agent-card,
+.eva-weather-card {
+  animation: evaCardEnter 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 .eva-mail-wrap {
   max-width: 600px;
   width: 100%;
 }
-.eva-mail-card {
+.eva-mail-card,
+.eva-confirm-card,
+.eva-info-card,
+.eva-gmail-list-card {
+  position: relative;
   background: linear-gradient(180deg, rgba(22, 23, 29, 0.96), rgba(16, 17, 22, 0.98)) !important;
   border: 1px solid rgba(0, 212, 255, 0.24) !important;
   border-radius: 16px !important;
   padding: 0 !important;
   overflow: hidden;
   box-shadow: 0 12px 34px rgba(0, 0, 0, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  transition: border-color 0.28s ease, box-shadow 0.28s ease, opacity 0.25s ease, transform 0.25s ease;
 }
-.eva-mail-card.is-sent {
-  border-color: rgba(16, 185, 129, 0.38) !important;
+.eva-info-card.is-sent {
+  border-color: rgba(16, 185, 129, 0.34) !important;
 }
-.eva-mail-card.is-cancelled {
+.eva-gmail-list-card {
+  border-color: rgba(255, 255, 255, 0.1) !important;
+}
+.eva-mail-card.is-sending::before,
+.eva-confirm-card.is-sending::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -45%;
+  width: 45%;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, #22d3ee, #38bdf8, transparent);
+  animation: evaCardShimmer 1.05s linear infinite;
+  z-index: 2;
+}
+.eva-mail-card.is-sent,
+.eva-confirm-card.is-sent {
+  border-color: rgba(16, 185, 129, 0.42) !important;
+  box-shadow: 0 10px 28px rgba(16, 185, 129, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+.eva-mail-card.just-completed,
+.eva-confirm-card.just-completed {
+  animation: evaCardSuccessPulse 0.65s ease;
+}
+.eva-mail-card.is-cancelled,
+.eva-confirm-card.is-cancelled {
   border-color: rgba(239, 68, 68, 0.28) !important;
-  opacity: 0.88;
+  opacity: 0.86;
+}
+.eva-mail-row.is-error {
+  background: rgba(239, 68, 68, 0.08) !important;
+  box-shadow: inset 0 -1px 0 rgba(248, 113, 113, 0.55);
+}
+.eva-confirm-details,
+.eva-info-details {
+  padding: 12px 16px;
+  font-size: 0.79em;
+  color: #b4b8c5;
+  white-space: pre-wrap;
+  line-height: 1.48;
+}
+.eva-info-status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 16px 12px;
+  font-size: 0.76em;
+  font-weight: 600;
+  color: #4ade80;
+}
+.eva-gmail-list-row {
+  padding: 10px 16px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  transition: background 0.15s ease;
+}
+.eva-gmail-list-row:last-child { border-bottom: none; }
+.eva-gmail-list-row:hover { background: rgba(255, 255, 255, 0.025); }
+.eva-gmail-list-subj { font-size: 0.81em; font-weight: 700; color: #ededf2; }
+.eva-gmail-list-from { font-size: 0.71em; color: #38bdf8; margin-top: 1px; }
+.eva-gmail-list-snip { font-size: 0.74em; color: #9a9aa8; margin-top: 3px; line-height: 1.4; }
+.eva-mail-status-txt {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.78em;
+  font-weight: 600;
+}
+.eva-check-svg {
+  flex-shrink: 0;
+  animation: evaCheckPop 0.34s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+.eva-btn-spin {
+  animation: evaSpin 0.75s linear infinite;
+  flex-shrink: 0;
+}
+@keyframes evaCardEnter {
+  from { opacity: 0; transform: translateY(8px) scale(0.988); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes evaCardShimmer {
+  0% { left: -45%; }
+  100% { left: 105%; }
+}
+@keyframes evaCardSuccessPulse {
+  0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.42); }
+  55% { box-shadow: 0 0 0 7px rgba(16, 185, 129, 0); }
+  100% { box-shadow: 0 10px 28px rgba(16, 185, 129, 0.12); }
+}
+@keyframes evaCheckPop {
+  0% { transform: scale(0.4); opacity: 0; }
+  100% { transform: scale(1); opacity: 1; }
+}
+@keyframes evaSpin {
+  to { transform: rotate(360deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .eva-card-item,
+  .eva-action-card-wrap,
+  .eva-agent-card,
+  .eva-weather-card,
+  .eva-mail-card.just-completed,
+  .eva-confirm-card.just-completed,
+  .eva-mail-card.is-sending::before,
+  .eva-confirm-card.is-sending::before,
+  .eva-check-svg,
+  .eva-btn-spin {
+    animation: none !important;
+  }
 }
 .eva-mail-hdr {
   display: flex;

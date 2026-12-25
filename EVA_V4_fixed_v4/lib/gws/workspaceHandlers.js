@@ -101,16 +101,28 @@ export async function handleCalendarOp(uid, data = {}) {
   });
 }
 
-function buildMimeBase64Url({ to, subject, body }) {
-  const cleanSubj = String(subject || 'Message').replace(/[\r\n]+/g, ' ').trim();
+function _foldBase64(b64) {
+  return String(b64 || '').replace(/(.{76})/g, '$1\r\n').replace(/\r\n$/, '');
+}
+
+function buildMimeBase64Url({ from, to, subject, body }) {
+  const cleanFrom = String(from || '').replace(/[\r\n]+/g, ' ').trim();
   const cleanTo = String(to || '').replace(/[\r\n]+/g, ' ').trim();
+  const cleanSubj = String(subject || 'Message').replace(/[\r\n]+/g, ' ').trim();
   const encodedSubj = `=?UTF-8?B?${Buffer.from(cleanSubj, 'utf8').toString('base64')}?=`;
-  const rawMime =
-    `To: ${cleanTo}\r\n` +
-    `Subject: ${encodedSubj}\r\n` +
-    `MIME-Version: 1.0\r\n` +
-    `Content-Type: text/plain; charset=utf-8\r\n\r\n` +
-    String(body || '');
+  const normBody = String(body || '').replace(/\r?\n/g, '\r\n');
+  const encodedBody = _foldBase64(Buffer.from(normBody, 'utf8').toString('base64'));
+  const headers = [];
+  if (cleanFrom) headers.push(`From: ${cleanFrom}`);
+  headers.push(
+    `To: ${cleanTo}`,
+    `Date: ${new Date().toUTCString()}`,
+    `Subject: ${encodedSubj}`,
+    'MIME-Version: 1.0',
+    'Content-Type: text/plain; charset="UTF-8"',
+    'Content-Transfer-Encoding: base64'
+  );
+  const rawMime = headers.join('\r\n') + '\r\n\r\n' + encodedBody;
   return Buffer.from(rawMime, 'utf8').toString('base64url');
 }
 
@@ -193,15 +205,27 @@ export async function handleGmailOp(uid, data = {}) {
     }
 
     if (op === 'send') {
-      const raw = data.raw || buildMimeBase64Url({ to: data.to, subject: data.subject, body: data.body });
-      if (!data.raw && !String(data.to || '').trim()) {
-        throw createApiError(400, 'INVALID_ARGUMENT', 'Destinataire requis.');
+      const cleanTo = String(data.to || '').trim();
+      if (!data.raw && (!cleanTo || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(cleanTo))) {
+        throw createApiError(400, 'INVALID_ARGUMENT', 'Adresse e-mail destinataire valide requise.');
       }
+      const raw = data.raw || buildMimeBase64Url({ from: email, to: cleanTo, subject: data.subject, body: data.body });
       const sr = await gmail.users.messages.send({
         userId: 'me',
         requestBody: { raw }
       });
-      return { accountId: accId, email, id: sr.data?.id || '', sent: true };
+      const sentId = sr?.data?.id ? String(sr.data.id) : '';
+      if (!sentId) {
+        throw createApiError(502, 'GMAIL_SEND_UNCONFIRMED', 'Gmail n\'a pas confirmé l\'identifiant du message envoyé.');
+      }
+      return {
+        accountId: accId,
+        email,
+        id: sentId,
+        threadId: sr?.data?.threadId ? String(sr.data.threadId) : '',
+        labelIds: Array.isArray(sr?.data?.labelIds) ? sr.data.labelIds : [],
+        sent: true
+      };
     }
 
     if (op === 'trash') {
