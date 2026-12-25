@@ -17,8 +17,8 @@
     3. **Signature e-mail (tous modèles)** : signe `EVA Astral Technologie` au lieu du nom/signature de l'utilisateur principal.
     4. **Duplication texte + carte Mail** : afficher uniquement la carte interactive complète & éditable quand un envoi réel est demandé.
     5. **Persistance des cartes d'actions (`Mail`, `Drive`, `Agenda`, etc.)** : disparaissent après rechargement / réouverture de conversation (persister `type`, `status`, `payload` en base et re-rendre).
-- **Phase actuelle** : **Refonte Composeur E-mail + Chip Google Drive & nettoyage Markdown du corps (`v5.6.76`)** (`20/20` tests VM passés).
-- **Correctifs `v5.6.76` (2026-12-25)** (`file-gen.js`, `connectors.js`, `chat.css`) :
+- **Phase actuelle** : **Audit conversation / cartes intégrées / animations / envoi Gmail réel / `Réessayer` / prompt système (`v5.6.76` publiée)** (`E.V.A-Setup-5.6.76.exe`, `tag=v5.6.76`).
+- **Correctifs `v5.6.76` (2026-12-25)** (`382c085`, `E.V.A-Setup-5.6.76.exe` publiée, `file-gen.js`, `connectors.js`, `chat.css`) :
   - `_stripEmailMarkdown` / `_extractDraftEmail` (`file-gen.js`) : supprime `**Destinataire :** *[À définir]*`, `>`, backticks `` ` ``, `**...**`/`*...*`, lignes `---` et phrases méta IA du corps du mail avant injection dans le textarea.
   - **Composeur `.eva-mail-card` (`connectors.js`, `chat.css`)** : en-tête SVG propre + badge statut (`BROUILLON`/`ENVOYÉ`/`ANNULÉ`), lignes `De`/`À`/`Objet` épurées sans bordure blanche navigateur, textarea auto-dimensionné, puce pièce jointe `.gws-drive-chip` (icône SVG, `Ouvrir`, `×` pour détacher et retirer le lien du corps) ou pilule `.gws-drive-warn`, boutons `Envoyer` (cyan) / `Annuler` (ghost) et espacement réduit sous la bulle E.V.A.
 - **Historique `v5.6.75` (`64f644e` / `c302214`)** : `E.V.A-Setup-5.6.75.exe` publiée sur GitHub Releases (`tag=v5.6.75`).
