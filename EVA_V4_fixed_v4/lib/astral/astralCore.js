@@ -37,7 +37,7 @@ function buildAstralConnectRecord(hubUser, nowIso) {
     roleTitle: isEmployee ? (hubUser.roleTitle || null) : null,
     employeeId: isEmployee ? (hubUser.employeeId || null) : null,
     isEmployee,
-    ...(/@astraltechnologie\.fr$/i.test(mailAddr) ? { astralMailAddress: mailAddr } : {}),
+    astralMailAddress: /@astraltechnologie\.fr$/i.test(mailAddr) ? mailAddr : null,
     discordLinked: !!hubUser.discordLinked,
     discordUsername: hubUser.discordUsername || null,
     verifiedAt: nowIso
@@ -475,11 +475,11 @@ export async function handleAstralAuthAction(req, _res, deps = {}) {
     await userRef.set(patch, { merge: true });
     const privRef = userRef.collection('astralPrivate').doc('session');
     if (target === 'all') {
-      await privRef.delete().catch(() => {});
+      await privRef.delete().catch(() => { });
     } else if (target === 'employee') {
-      await privRef.set({ employeeSessionToken: null, employeeUpdatedAt: nowIso }, { merge: true }).catch(() => {});
+      await privRef.set({ employeeSessionToken: null, employeeUpdatedAt: nowIso }, { merge: true }).catch(() => { });
     } else if (target === 'connect') {
-      await privRef.set({ ssoToken: null, ssoUpdatedAt: nowIso }, { merge: true }).catch(() => {});
+      await privRef.set({ ssoToken: null, ssoUpdatedAt: nowIso }, { merge: true }).catch(() => { });
     }
     return {
       status: 200,
