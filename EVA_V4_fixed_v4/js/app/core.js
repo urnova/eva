@@ -640,11 +640,9 @@ function renderMdDom(text, container) {
       return;
     }
 
-    /* ── Carte météo animée persistante (```eva-weather) ── */
+    /* ── Carte(s) météo animée(s) persistante(s) (```eva-weather — objet unique OU tableau multi-lieux) ── */
     if (part.t === 'code' && part.lang === 'eva-weather') {
-      var wxEl = document.createElement('div');
-      try {
-        var wx = JSON.parse(part.s);
+      var _buildWxCard = function(wx) {
         var kindWx = String(wx.kind || 'partly').replace(/[^a-z]/g, '');
         var _wxScene = function(k) {
           if (k === 'sunny') return '<div class="wx-sun"><span class="wx-sun-rays"></span></div>';
@@ -659,6 +657,7 @@ function renderMdDom(text, container) {
         var _wxEmoji = function(k) {
           return { sunny:'☀️', partly:'⛅', cloudy:'☁️', rain:'🌧️', storm:'⛈️', snow:'❄️', fog:'🌫️', night:'🌙' }[k] || '🌤️';
         };
+        var _isEnWx = (typeof window !== 'undefined' && window.EVAI18n && window.EVAI18n.getLang && window.EVAI18n.getLang() === 'en');
         var fcHtml = Array.isArray(wx.forecast) && wx.forecast.length
           ? '<div class="wx-forecast">' + wx.forecast.slice(0, 3).map(function(f) {
               return '<div class="wx-fc-day">' +
@@ -668,28 +667,49 @@ function renderMdDom(text, container) {
               '</div>';
             }).join('') + '</div>'
           : '';
-        wxEl.className = 'eva-weather-card wx-' + kindWx;
-        wxEl.innerHTML =
+        var card = document.createElement('div');
+        card.className = 'eva-weather-card wx-' + kindWx;
+        card.innerHTML =
           '<div class="wx-bg-anim" aria-hidden="true">' + _wxScene(kindWx) + '</div>' +
           '<div class="wx-top">' +
             '<div>' +
+              (wx.placeLabel ? '<div class="wx-place-badge">' + _escMd(wx.placeLabel) + '</div>' : '') +
               '<div class="wx-city">' + _escMd(wx.city || 'Position') + (wx.region ? ' <span class="wx-region">' + _escMd(wx.region) + '</span>' : '') + '</div>' +
               '<div class="wx-cond">' + _escMd(wx.condition || '') + '</div>' +
             '</div>' +
             '<div class="wx-temp">' + Number(wx.temp) + '<span class="wx-deg">°C</span></div>' +
           '</div>' +
           '<div class="wx-meta">' +
-            '<span>Ressenti ' + Number(wx.feelsLike) + '°</span>' +
-            '<span>Vent ' + Number(wx.wind) + ' km/h</span>' +
-            '<span>Humidité ' + Number(wx.humidity) + '%</span>' +
-            (Number(wx.precipitation) > 0 ? ('<span>Pluie ' + Number(wx.precipitation) + ' mm</span>') : '') +
+            '<span>' + (_isEnWx ? 'Feels like' : 'Ressenti') + ' ' + Number(wx.feelsLike) + '°</span>' +
+            '<span>' + (_isEnWx ? 'Wind' : 'Vent') + ' ' + Number(wx.wind) + ' km/h</span>' +
+            '<span>' + (_isEnWx ? 'Humidity' : 'Humidité') + ' ' + Number(wx.humidity) + '%</span>' +
+            (Number(wx.precipitation) > 0 ? ('<span>' + (_isEnWx ? 'Rain' : 'Pluie') + ' ' + Number(wx.precipitation) + ' mm</span>') : '') +
           '</div>' +
           fcHtml;
+        return card;
+      };
+      try {
+        var parsedWx = JSON.parse(part.s);
+        if (Array.isArray(parsedWx) && parsedWx.length) {
+          if (parsedWx.length === 1) {
+            container.appendChild(_buildWxCard(parsedWx[0]));
+          } else {
+            var wxGrid = document.createElement('div');
+            wxGrid.className = 'eva-weather-grid';
+            parsedWx.slice(0, 6).forEach(function(item) {
+              if (item && typeof item === 'object') wxGrid.appendChild(_buildWxCard(item));
+            });
+            container.appendChild(wxGrid);
+          }
+        } else if (parsedWx && typeof parsedWx === 'object') {
+          container.appendChild(_buildWxCard(parsedWx));
+        }
       } catch (_we) {
-        wxEl.className = 'eva-agent-card';
-        wxEl.innerHTML = '<div class="eva-agent-empty">Carte météo indisponible</div>';
+        var wxErr = document.createElement('div');
+        wxErr.className = 'eva-agent-card';
+        wxErr.innerHTML = '<div class="eva-agent-empty">Carte météo indisponible</div>';
+        container.appendChild(wxErr);
       }
-      container.appendChild(wxEl);
       return;
     }
 

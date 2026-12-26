@@ -18,12 +18,12 @@ function getReasoningCapabilities(provider, modelId) {
   const p = String(provider || 'pollinations').toLowerCase();
   const m = String(modelId || '').toLowerCase();
 
-  // EVA IA & EVA IA Uncensored (Astral Cosmos Noble V1.2 — Vesper 2B & Solstice 4B)
+  // EVA IA & EVA IA Uncensored (Gamme officielle EVA Origin v1 — Lyria 1 E2B & Vega 1 E4B)
   if (p === 'eva' || p === 'eva-uncensored') {
     return {
       supportsToggle: true, forcedEnabled: false, defaultEnabled: true,
       supportsEffort: true, defaultEffort: 'high', mode: 'both',
-      note: 'Raisonnement local Astral (<think>) : Off (0) / Faible (256) / Moyen (768) / Élevé (1536 tok).'
+      note: 'Raisonnement local EVA Origin (<think>) : Off (0) / Faible (256) / Moyen (768) / Élevé (1536 tok).'
     };
   }
 
@@ -1091,66 +1091,58 @@ class OllamaProvider {
 //
 // ═══════════════════════════════════════════════════════════════
 
-// ═══ EVA COSMOS NOBLE V1.2 LOCAL CATALOG (bases d'installation — statut Prochainement) ═══
+// ═══ EVA ORIGIN V1 LOCAL CATALOG (GGUF Q4_K_M — statut Prochainement) ═══
 const EVA_LOCAL_CATALOG = {
   standard: [
     {
-      id: 'EVA-Vesper',
-      name: 'EVA Vesper',
-      size: '2B',
-      ggufFile: 'EVA-Vesper-Q8_0.gguf',
-      ggufQuant: 'Q8_0',
-      ggufBytes: 2012011904,
-      ggufSha256: 'bf53c81a6e3200b4c93323abd5bfa44e7e26f28e9a1c731a8595a8f2a9a8f547',
-      webgpuQuant: 'q4f16',
-      onnxMB: 1527.2,
+      id: 'EVA-Lyria-1',
+      name: 'EVA Lyria 1',
+      size: 'E2B',
+      ggufFile: 'EVA-Lyria-1-Q4_K_M.gguf',
+      ggufQuant: 'Q4_K_M',
+      ggufBytes: 3416124992,
+      ggufSha256: '6f75adc67b54ae5da9edb394aaf20fc7def769eaa99af84c8bebd0dfa5cb3ee8',
       uncensored: false,
       comingSoon: true,
-      label: 'EVA Vesper — 2B · Équilibré (Prochainement)'
+      label: 'EVA Lyria 1 — E2B · Rapide & équilibré (Prochainement)'
     },
     {
-      id: 'EVA-Solstice',
-      name: 'EVA Solstice',
-      size: '4B',
-      ggufFile: 'EVA-Solstice-Q6_K.gguf',
-      ggufQuant: 'Q6_K',
-      ggufBytes: 3464055072,
-      ggufSha256: 'e4889458d26f5b52668c30777902b6c39d6301a621287288fe5771a9d4ff37db',
-      webgpuQuant: 'q4f16',
-      onnxMB: 2881.5,
+      id: 'EVA-Vega-1',
+      name: 'EVA Vega 1',
+      size: 'E4B',
+      ggufFile: 'EVA-Vega-1-Q4_K_M.gguf',
+      ggufQuant: 'Q4_K_M',
+      ggufBytes: 5302281824,
+      ggufSha256: '283da03f56b0e7b05aa7930b099ed596b0be20a466b3ced286b8edcf010d2548',
       uncensored: false,
       comingSoon: true,
-      label: 'EVA Solstice — 4B · Meilleure qualité (Prochainement)'
+      label: 'EVA Vega 1 — E4B · Recommandé (Prochainement)'
     }
   ],
   uncensored: [
     {
-      id: 'EVA-Vesper-Uncensored',
-      name: 'EVA Vesper Uncensored',
-      size: '2B',
-      ggufFile: 'EVA-Vesper-Uncensored-Q8_0.gguf',
-      ggufQuant: 'Q8_0',
-      ggufBytes: 2012011936,
-      ggufSha256: '0442aa61d3511675a7346d57406bed18fa30d8cc8a50d854984efdfece412dfa',
-      webgpuQuant: 'q4f16',
-      onnxMB: 1527.2,
+      id: 'EVA-Lyria-1-Uncensored',
+      name: 'EVA Lyria 1 Uncensored',
+      size: 'E2B',
+      ggufFile: 'EVA-Lyria-1-Uncensored-Q4_K_M.gguf',
+      ggufQuant: 'Q4_K_M',
+      ggufBytes: 3416129280,
+      ggufSha256: '3c4c3e75ad566dfa5417c9311aa94eb60a99fd3ac89a8562da575435a9e1179f',
       uncensored: true,
       comingSoon: true,
-      label: 'EVA Vesper Uncensored — 2B · Sans filtre (Prochainement)'
+      label: 'EVA Lyria 1 Uncensored — E2B · Sans filtre (Prochainement)'
     },
     {
-      id: 'EVA-Solstice-Uncensored',
-      name: 'EVA Solstice Uncensored',
-      size: '4B',
-      ggufFile: 'EVA-Solstice-Uncensored-Q6_K.gguf',
-      ggufQuant: 'Q6_K',
-      ggufBytes: 3464055072,
-      ggufSha256: 'b94770e23ea4d5d152da70660c2250853d4bff7a573668166fe2309e23403108',
-      webgpuQuant: 'q4f16',
-      onnxMB: 2881.5,
+      id: 'EVA-Vega-1-Uncensored',
+      name: 'EVA Vega 1 Uncensored',
+      size: 'E4B',
+      ggufFile: 'EVA-Vega-1-Uncensored-Q4_K_M.gguf',
+      ggufQuant: 'Q4_K_M',
+      ggufBytes: 5302285440,
+      ggufSha256: '401bbbf0927d4f152df8975bd9a3f4295b111325fb7eaf972cdfd7e2bb3daa34',
       uncensored: true,
       comingSoon: true,
-      label: 'EVA Solstice Uncensored — 4B · Sans filtre (Prochainement)'
+      label: 'EVA Vega 1 Uncensored — E4B · Sans filtre (Prochainement)'
     }
   ]
 };
@@ -1181,13 +1173,13 @@ class EvaProvider {
 
   async _ensureReady(silent = false) {
     const selectedModelKey = this.isUncensored
-      ? (this.config.evaUncensoredModel || 'EVA-Vesper-Uncensored')
-      : (this.config.evaModel || 'EVA-Vesper');
+      ? (this.config.evaUncensoredModel || 'EVA-Vega-1-Uncensored')
+      : (this.config.evaModel || 'EVA-Vega-1');
     const modelInfo = this._getModelConfig(selectedModelKey);
     if (modelInfo && modelInfo.comingSoon) {
       throw new Error(
         `Le modèle local « ${modelInfo.id} » (${modelInfo.size}) arrive prochainement. ` +
-        `Les bases d'installation sont prêtes en attente des fichiers finaux GGUF / ONNX WebGPU de la Division LLM.`
+        `La gamme EVA Origin v1 sera disponible après validation finale.`
       );
     }
     if (this.ready && (this._useNativePC || this.engine)) return;
@@ -1249,8 +1241,8 @@ class EvaProvider {
     }
     const provKey = this.isUncensored ? 'eva-uncensored' : 'eva';
     const selectedModelKey = this.isUncensored
-      ? (this.config.evaUncensoredModel || 'EVA-Vesper-Uncensored')
-      : (this.config.evaModel || 'EVA-Vesper');
+      ? (this.config.evaUncensoredModel || 'EVA-Vega-1-Uncensored')
+      : (this.config.evaModel || 'EVA-Vega-1');
     const rPrefs = _resolveReasoningPrefs(provKey, selectedModelKey, this.config, reqOpts);
     const localBudget = rPrefs.enabled ? _evaLocalBudgetForEffort(rPrefs.effort) : 0;
     try {
@@ -1309,7 +1301,7 @@ async function preloadLocalModel(providerName, config = {}) {
   try {
     if (providerName === 'eva' || providerName === 'eva-uncensored') {
       const list = providerName === 'eva-uncensored' ? EVA_LOCAL_CATALOG.uncensored : EVA_LOCAL_CATALOG.standard;
-      const key = providerName === 'eva-uncensored' ? (config.evaUncensoredModel || 'EVA-Vesper-Uncensored') : (config.evaModel || 'EVA-Vesper');
+      const key = providerName === 'eva-uncensored' ? (config.evaUncensoredModel || 'EVA-Vega-1-Uncensored') : (config.evaModel || 'EVA-Vega-1');
       const info = list.find((m) => m.id === key) || list[0];
       if (info && info.comingSoon) return { success: false, reason: 'coming-soon' };
     }

@@ -172,9 +172,9 @@ function initAuth() {
     loadProfile(user.uid).then(_startChatOnce, _startChatOnce);
     loadConvs();
     setTimeout(function(){ initFCM(); }, 3000);
-    // Init wake word (stays off until user activates)
-    // wake-word.js PC gere le dispatch en premier plan via window.sendVoiceCommand
-    if (window.EVAWakeWord) {
+    // Init wake word STRICTEMENT sur E.V.A Desktop PC (jamais sur navigateur)
+    var _isDesktopPcInit = !!(window.eva && (window.eva.app || window.eva.window || window.eva.tts));
+    if (_isDesktopPcInit && window.EVAWakeWord) {
       window.EVAWakeWord.init({
         wakeWords: ['eva', 'u00e9va', 'hey eva', 'e.v.a', 'eh va', 'eva,', 'u00e9va,']
       });
@@ -404,16 +404,26 @@ async function loadProfile(uid) {
         if (!S.config.voiceProvider || S.config.voiceProvider === 'eva-custom' || S.config.voiceProvider === 'piper' || S.config.voiceProvider === 'piper-vits') {
           S.config.voiceProvider = 'edge-neural';
         }
+        /* Langue d'interface (fr par défaut, en, ou auto navigateur) */
+        if (window.EVAI18n && typeof window.EVAI18n.setLang === 'function') {
+          var _uiLangPref = S.profile.uiLang || S.config.uiLang || (typeof localStorage !== 'undefined' && localStorage.getItem('eva_ui_lang')) || 'fr';
+          window.EVAI18n.setLang(_uiLangPref, { silent: true });
+        }
         /* Sync runtime state from Firebase config */
+        var _isDesktopPcProf = !!(window.eva && (window.eva.app || window.eva.window || window.eva.tts));
         if (S.config.ttsOn !== undefined) S.ttsOn = S.config.ttsOn !== false;
-        if (S.config.wakeWordOn !== undefined) S.wakeWordOn = !!S.config.wakeWordOn;
+        if (_isDesktopPcProf) {
+          if (S.config.wakeWordOn !== undefined) S.wakeWordOn = !!S.config.wakeWordOn;
+        } else {
+          S.wakeWordOn = false;
+        }
         if (window.updateTtsBtn) window.updateTtsBtn();
         if (window.updateProviderBadge) window.updateProviderBadge();
         var wwBtn = document.getElementById('wakeWordBtn');
         if (wwBtn) wwBtn.classList.toggle('active', S.wakeWordOn);
-        /* Appliquer l'etat reel de la wake word APRES chargement Firestore */
+        /* Appliquer l'etat reel de la wake word APRES chargement Firestore (PC uniquement) */
         if (window.EVAWakeWord) {
-          if (S.wakeWordOn && !S.busy) {
+          if (_isDesktopPcProf && S.wakeWordOn && !S.busy) {
             window.EVAWakeWord.start();
           } else {
             window.EVAWakeWord.stop();
@@ -497,7 +507,7 @@ async function createProfile(user) {
     email: user.email, displayName: name,
     photoURL: user.photoURL || null,
     createdAt: window.timestamp(), role: 'user', onboardingCompleted: false,
-    preferences: { aiProvider: 'pollinations', pollinationsModel: 'openai-fast', voiceProvider: 'eva-custom', voiceLang: 'fr-FR' }
+    preferences: { aiProvider: 'pollinations', pollinationsModel: 'openai-fast', voiceProvider: 'edge-neural', voiceLang: 'fr-FR' }
   };
   try {
     await db.collection('users').doc(user.uid).set(p);
@@ -621,20 +631,36 @@ function renderUserUI(p) {
     var profile = prof || (window.S && window.S.profile) || {};
     var fLabel = (profile.nickname || profile.displayName || (profile.email ? profile.email.split('@')[0] : '') || '').trim();
     var name = fLabel ? fLabel.split(/\s+/)[0] : '';
+    var isEn = !!(window.EVAI18n && typeof window.EVAI18n.getLang === 'function' && window.EVAI18n.getLang() === 'en');
     var hr = new Date().getHours();
-    var period = hr >= 18 || hr < 4 ? 'Bonsoir' : (hr >= 12 ? 'Bon après-midi' : 'Bonjour');
-    var variants = name ? [
-      period + ' ' + name,
-      'Prêt à avancer, ' + name + ' ?',
-      'Ravi de vous retrouver, ' + name,
-      'Sur quoi travaillons-nous, ' + name + ' ?',
-      'Session prête, ' + name,
-      period + ', ' + name
-    ] : [
-      period,
-      'Que préparons-nous ?',
-      'Session prête'
-    ];
+    var period = isEn
+      ? (hr >= 18 || hr < 4 ? 'Good evening' : (hr >= 12 ? 'Good afternoon' : 'Good morning'))
+      : (hr >= 18 || hr < 4 ? 'Bonsoir' : (hr >= 12 ? 'Bon après-midi' : 'Bonjour'));
+    var variants = isEn
+      ? (name ? [
+          period + ' ' + name,
+          'Ready to build, ' + name + '?',
+          'Good to see you, ' + name,
+          'What are we working on, ' + name + '?',
+          'Session ready, ' + name,
+          period + ', ' + name
+        ] : [
+          period,
+          'What are we working on?',
+          'Session ready'
+        ])
+      : (name ? [
+          period + ' ' + name,
+          'Prêt à avancer, ' + name + ' ?',
+          'Ravi de vous retrouver, ' + name,
+          'Sur quoi travaillons-nous, ' + name + ' ?',
+          'Session prête, ' + name,
+          period + ', ' + name
+        ] : [
+          period,
+          'Que préparons-nous ?',
+          'Session prête'
+        ]);
     var lastIdx = (typeof window._evaWelcomeLastIdx === 'number') ? window._evaWelcomeLastIdx : -1;
     var idx = Math.floor(Math.random() * variants.length);
     if (variants.length > 1 && idx === lastIdx) idx = (idx + 1) % variants.length;
@@ -644,8 +670,9 @@ function renderUserUI(p) {
 
     function _updateClock() {
       var now = new Date();
-      var dateStr = now.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
-      var timeStr = now.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+      var locale = (window.EVAI18n && window.EVAI18n.getLang && window.EVAI18n.getLang() === 'en') ? 'en-US' : 'fr-FR';
+      var dateStr = now.toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long' });
+      var timeStr = now.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
       var subEl = document.getElementById('welcomeSub');
       if (subEl) subEl.textContent = dateStr.charAt(0).toUpperCase() + dateStr.slice(1) + '  ·  ' + timeStr;
     }

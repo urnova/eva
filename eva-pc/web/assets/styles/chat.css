@@ -4573,6 +4573,32 @@ html.eva-pwa .sb-footer {
 }
 
 /* ═══ CARTE MÉTÉO ANIMÉE (.eva-weather-card) & LIVE WEATHER PILL ═══ */
+.eva-weather-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+  gap: 10px;
+  margin-top: 10px;
+  width: 100%;
+}
+.eva-weather-grid .eva-weather-card {
+  margin-top: 0;
+  max-width: none;
+}
+.wx-place-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.62em;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(0, 212, 255, 0.14);
+  border: 1px solid rgba(0, 212, 255, 0.34);
+  color: #7dd3fc;
+  margin-bottom: 5px;
+}
 .eva-weather-card {
   position: relative;
   overflow: hidden;

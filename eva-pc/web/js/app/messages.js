@@ -754,6 +754,9 @@ async function handleSend(customText) {
         adaptationEnabled: !!S.adaptationEnabled,
         evaMemory: S.evaMemory,
         location: _resolvedLoc,
+        savedLocations: (window.EVALocation && typeof window.EVALocation.getSavedLocations === 'function')
+          ? window.EVALocation.getSavedLocations()
+          : ((S.config && S.config.savedLocations) || []),
         deepSearch: _deepOn,
         imgOn: _imgOn,
         audOn: _audOn,
@@ -996,21 +999,34 @@ async function handleSend(customText) {
     if (!cleanContent || !cleanContent.trim()) {
       cleanContent = (result.content && result.content.trim()) ? result.content.trim() : "C'est fait.";
     }
-    // Carte météo animée en contexte Chat (Web/PC) — TTS & mode vocal arrière-plan lisent uniquement la phrase naturelle
-    var _wxData = (window.EVAWebSearch && typeof window.EVAWebSearch.getLastWeather === 'function')
-      ? window.EVAWebSearch.getLastWeather() : null;
-    if (_wxData && window.EVAWebSearch && typeof window.EVAWebSearch.clearLastWeather === 'function') {
+    // Carte(s) météo animée(s) en contexte Chat (Web/PC) — TTS & mode vocal arrière-plan lisent uniquement la phrase naturelle
+    var _wxList = (window.EVAWebSearch && typeof window.EVAWebSearch.getLastWeatherList === 'function')
+      ? window.EVAWebSearch.getLastWeatherList()
+      : [];
+    if (!_wxList.length && window.EVAWebSearch && typeof window.EVAWebSearch.getLastWeather === 'function') {
+      var _wxSingle = window.EVAWebSearch.getLastWeather();
+      if (_wxSingle) _wxList = [_wxSingle];
+    }
+    if (_wxList.length && window.EVAWebSearch && typeof window.EVAWebSearch.clearLastWeather === 'function') {
       window.EVAWebSearch.clearLastWeather();
     }
-    if (_wxData && !/```eva-weather/i.test(cleanContent)) {
+    if (_wxList.length && !/```eva-weather/i.test(cleanContent)) {
       if (window._isJarvisActive && window.eva && window.eva.overlay) {
-        var _wxShort = _wxData.city + ' : ' + _wxData.temp + '°C, ' + _wxData.condition + ', vent ' + _wxData.wind + ' km/h';
+        var _wxShort = _wxList.map(function(w) {
+          return (w.placeLabel ? (w.placeLabel + ' (' + w.city + ')') : w.city) + ' : ' + w.temp + '°C, ' + w.condition;
+        }).join(' · ');
         try { window.eva.overlay.setState('speaking', _wxShort); } catch(_) {}
       }
       if (typeof document !== 'undefined' && document.hidden && window.showEvaNotification) {
-        try { window.showEvaNotification('Météo · ' + _wxData.city, _wxData.temp + '°C — ' + _wxData.condition, 'weather'); } catch(_) {}
+        var _wxHead = _wxList[0];
+        var _wxTitle = _wxList.length > 1 ? ('Météo · ' + _wxList.length + ' lieux') : ('Météo · ' + _wxHead.city);
+        var _wxBody = _wxList.length > 1
+          ? _wxList.map(function(w) { return (w.placeLabel || w.city) + ' ' + w.temp + '°C'; }).join(' · ')
+          : (_wxHead.temp + '°C — ' + _wxHead.condition);
+        try { window.showEvaNotification(_wxTitle, _wxBody, 'weather'); } catch(_) {}
       }
-      cleanContent = cleanContent + '\n\n```eva-weather\n' + JSON.stringify(_wxData) + '\n```';
+      var _wxPayload = _wxList.length === 1 ? _wxList[0] : _wxList;
+      cleanContent = cleanContent + '\n\n```eva-weather\n' + JSON.stringify(_wxPayload) + '\n```';
     }
     var streamed = streamEvaMsg(cleanContent);
     var _cardsSlot = streamed && streamed.cardsSlot;

@@ -157,12 +157,12 @@ function updateProviderLabel(p) {
 ═══════════════════════════════════════════════════ */
 var CONV_MODELS = {
   eva: [
-    { id:'EVA-Vesper',   label:'EVA Vesper — 2B · Local (Prochainement)' },
-    { id:'EVA-Solstice', label:'EVA Solstice — 4B · Local (Prochainement)' }
+    { id:'EVA-Lyria-1', label:'EVA Lyria 1 — E2B · Local (Prochainement)' },
+    { id:'EVA-Vega-1',  label:'EVA Vega 1 — E4B · Recommandé (Prochainement)' }
   ],
   'eva-uncensored': [
-    { id:'EVA-Vesper-Uncensored',   label:'EVA Vesper Uncensored — 2B · Sans filtre (Prochainement)' },
-    { id:'EVA-Solstice-Uncensored', label:'EVA Solstice Uncensored — 4B · Sans filtre (Prochainement)' }
+    { id:'EVA-Lyria-1-Uncensored', label:'EVA Lyria 1 Uncensored — E2B · Sans filtre (Prochainement)' },
+    { id:'EVA-Vega-1-Uncensored',  label:'EVA Vega 1 Uncensored — E4B · Sans filtre (Prochainement)' }
   ],
   puter: [
     { id:'gpt-4o-mini', label:'GPT-4o Mini — Rapide' },

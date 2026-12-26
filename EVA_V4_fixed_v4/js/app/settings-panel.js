@@ -38,55 +38,115 @@ function renderSettings(section) {
       : (p.displayName || '');
     var _pInitials = (_effectiveDisplayName || '?').split(' ').map(function(n){return n[0]||'';}).join('').toUpperCase().slice(0,2)||'?';
     var _pPhoto = p.photoURL || '';
+    var _curUiLang = (window.EVAI18n && window.EVAI18n.getPref) ? window.EVAI18n.getPref() : (p.uiLang || (cfg && cfg.uiLang) || 'fr');
+    var _isEnProf = (window.EVAI18n && window.EVAI18n.getLang && window.EVAI18n.getLang() === 'en');
+    var _savedLocs = (window.EVALocation && typeof window.EVALocation.getSavedLocations === 'function')
+      ? window.EVALocation.getSavedLocations()
+      : (Array.isArray(cfg && cfg.savedLocations) ? cfg.savedLocations : []);
+    var _homeLoc = _savedLocs.find(function(l) { return l && l.id === 'home'; });
+    var _workLoc = _savedLocs.find(function(l) { return l && l.id === 'work'; });
+    var _homeCityVal = (_homeLoc && _homeLoc.city) || (cfg && cfg.manualCity) || p.city || '';
+    var _workCityVal = (_workLoc && _workLoc.city) || '';
+    var _extraLocs = _savedLocs.filter(function(l) { return l && l.id !== 'home' && l.id !== 'work'; });
+    window._profileExtraLocs = _extraLocs.map(function(l) { return { id: l.id, label: l.label || '', city: l.city || '' }; });
+
+    var _renderExtraLocRows = function() {
+      var host = document.getElementById('sExtraLocationsList');
+      if (!host) return;
+      var arr = Array.isArray(window._profileExtraLocs) ? window._profileExtraLocs : [];
+      if (!arr.length) { host.innerHTML = ''; return; }
+      host.innerHTML = arr.map(function(item, idx) {
+        return '<div class="prof-extra-loc-row" style="display:flex;gap:8px;align-items:center;margin-top:8px;">' +
+          '<input type="text" class="form-input" style="flex:0.9;min-width:95px;" value="'+esc(item.label||'')+'" placeholder="'+(_isEnProf?'Label (e.g. Gym)':'Nom (ex: Sport)')+'" oninput="if(window._profileExtraLocs['+idx+'])window._profileExtraLocs['+idx+'].label=this.value">' +
+          '<input type="text" class="form-input" style="flex:1.2;min-width:110px;" value="'+esc(item.city||'')+'" placeholder="'+(_isEnProf?'City (e.g. Lyon)':'Ville (ex: Lyon)')+'" oninput="if(window._profileExtraLocs['+idx+'])window._profileExtraLocs['+idx+'].city=this.value">' +
+          '<button type="button" onclick="window._removeProfileExtraLoc('+idx+')" aria-label="Supprimer" style="width:32px;height:36px;flex-shrink:0;border-radius:9px;border:1px solid rgba(239,68,68,0.35);background:rgba(239,68,68,0.08);color:#fca5a5;cursor:pointer;">×</button>' +
+        '</div>';
+      }).join('');
+    };
+    window._renderExtraLocRows = _renderExtraLocRows;
+    window._addProfileExtraLoc = function() {
+      if (!Array.isArray(window._profileExtraLocs)) window._profileExtraLocs = [];
+      if (window._profileExtraLocs.length >= 4) { toast(_isEnProf ? 'Maximum 4 extra places' : 'Maximum 4 lieux supplémentaires', 'warning'); return; }
+      window._profileExtraLocs.push({ id: 'loc_' + Date.now(), label: '', city: '' });
+      _renderExtraLocRows();
+    };
+    window._removeProfileExtraLoc = function(idx) {
+      if (!Array.isArray(window._profileExtraLocs)) return;
+      window._profileExtraLocs.splice(idx, 1);
+      _renderExtraLocRows();
+    };
+    setTimeout(_renderExtraLocRows, 0);
+
     c.innerHTML =
       '<div class="settings-section">' +
-      '<div class="settings-section-title">Profil Utilisateur</div>' +
+      '<div class="settings-section-title">' + (_isEnProf ? 'User Profile' : 'Profil Utilisateur') + '</div>' +
       /* ── Photo de profil ── */
       '<div class="settings-ava-wrap">' +
-      '<div class="settings-ava" id="sAvaPreview" onclick="document.getElementById(\'sAvaFile\').click()" title="Cliquer pour changer la photo">' +
+      '<div class="settings-ava" id="sAvaPreview" onclick="document.getElementById(\'sAvaFile\').click()" title="' + (_isEnProf ? 'Click to change photo' : 'Cliquer pour changer la photo') + '">' +
       (_pPhoto ? '<img src="'+_pPhoto+'" alt="Photo de profil">' : '<span id="sAvaInitials">'+_pInitials+'</span>') +
-      '<div class="settings-ava-overlay">CHANGER</div>' +
+      '<div class="settings-ava-overlay">' + (_isEnProf ? 'CHANGE' : 'CHANGER') + '</div>' +
       '</div>' +
       '<input type="file" id="sAvaFile" accept="image/*" style="display:none" onchange="_settingsHandleAvaFile(event)">' +
-      '<div class="settings-ava-hint">Cliquer pour changer la photo de profil</div>' +
+      '<div class="settings-ava-hint">' + (_isEnProf ? 'Click to change your avatar' : 'Cliquer pour changer la photo de profil') + '</div>' +
       '<div class="settings-ava-actions">' +
-      '<button class="btn btn-secondary" style="font-size:0.73em;padding:4px 12px;" onclick="document.getElementById(\'sAvaFile\').click()">Choisir une photo</button>' +
-      (_pPhoto ? '<button class="btn btn-secondary" style="font-size:0.73em;padding:4px 12px;border-color:rgba(239,68,68,0.4);color:#ef4444;" onclick="_settingsRemovePhoto()">Supprimer</button>' : '') +
+      '<button class="btn btn-secondary" style="font-size:0.73em;padding:4px 12px;" onclick="document.getElementById(\'sAvaFile\').click()">' + (_isEnProf ? 'Choose photo' : 'Choisir une photo') + '</button>' +
+      (_pPhoto ? '<button class="btn btn-secondary" style="font-size:0.73em;padding:4px 12px;border-color:rgba(239,68,68,0.4);color:#ef4444;" onclick="_settingsRemovePhoto()">' + (_isEnProf ? 'Remove' : 'Supprimer') + '</button>' : '') +
       '</div>' +
       '</div>' +
-      '<div class="form-field"><label class="form-label">Nom affiché' +
+      '<div class="form-field"><label class="form-label">' + (_isEnProf ? 'Display name' : 'Nom affiché') +
       (_astralSum.isCertifiedPseudoLocked
         ? ' <span style="display:inline-flex;align-items:center;gap:4px;margin-left:6px;padding:1px 8px;border-radius:999px;background:rgba(16,185,129,0.14);border:1px solid rgba(16,185,129,0.42);color:#34d399;font-size:0.78em;font-weight:700;vertical-align:middle;">✓ Certifié Astral</span>'
         : '') +
       '</label>' +
-      '<input type="text" class="form-input" id="sDisplayName" value="'+esc(_effectiveDisplayName)+'" placeholder="Votre nom complet" oninput="_settingsUpdateInitials()"' +
+      '<input type="text" class="form-input" id="sDisplayName" value="'+esc(_effectiveDisplayName)+'" placeholder="' + (_isEnProf ? 'Your name' : 'Votre nom complet') + '" oninput="_settingsUpdateInitials()"' +
       (_astralSum.isCertifiedPseudoLocked ? ' readonly style="opacity:0.86;cursor:not-allowed;border-color:rgba(0,212,255,0.35);background:rgba(0,212,255,0.04)"' : '') + '>' +
       (_astralSum.isCertifiedPseudoLocked
-        ? '<div style="font-size:0.7em;color:#7dd3fc;margin-top:4px">Pseudo verrouillé par votre accréditation Astral Hub' + (_astralSum.employeeId ? ' (' + esc(_astralSum.employeeId) + ')' : '') + ' afin de protéger votre identité officielle.</div>'
+        ? '<div style="font-size:0.7em;color:#7dd3fc;margin-top:4px">' + (_isEnProf ? 'Locked by your Astral Hub accreditation' : 'Pseudo verrouillé par votre accréditation Astral Hub') + (_astralSum.employeeId ? ' (' + esc(_astralSum.employeeId) + ')' : '') + '.</div>'
         : '') +
       '</div>' +
-      '<div class="form-field"><label class="form-label">Surnom</label>' +
-      '<input type="text" class="form-input" id="sNickname" value="'+esc(p.nickname||'')+'" placeholder="Comment EVA vous appellera — ex: Alex, Sofia...">' +
-      '<div style="font-size:0.7em;color:var(--text-muted);margin-top:4px">EVA utilisera ce surnom dans ses réponses pour une expérience personnalisée.</div></div>' +
-      '<div class="form-field"><label class="form-label">Bio / Contexte personnel</label>' +
-      '<textarea class="form-textarea" id="sBio" placeholder="Dites à EVA qui vous êtes : vos intérêts, votre profession, vos préférences... Elle s\'en souviendra." style="min-height:80px">'+esc(p.bio||'')+'</textarea></div>' +
-      '<div class="form-field"><label class="form-label">Langue préférée</label>' +
-      '<select class="form-select" id="sLang">' +
-      '<option value="fr"'+((!p.lang||p.lang==='fr')?' selected':'')+'>🇫🇷 Français</option>' +
-      '<option value="en"'+(p.lang==='en'?' selected':'')+'>🇬🇧 English</option>' +
-      '<option value="es"'+(p.lang==='es'?' selected':'')+'>🇪🇸 Español</option>' +
-      '</select></div>' +
-      '<div class="settings-row mobile-stack" style="padding:10px 0;border-top:1px solid var(--border);margin-top:8px">' +
-      '<div><div class="settings-row-label">Localisation &amp; Météo</div><div id="sGeoStatusLabel" style="font-size:0.74em;color:var(--text-muted);">' +
-      ((cfg && cfg.geolocationEnabled)
-        ? ((S.userLocation && S.userLocation.city) ? ('Position active : ' + esc(S.userLocation.city) + (S.userLocation.countryCode ? ' (' + esc(S.userLocation.countryCode) + ')' : '') + (S.userLocation.approximate ? ' · estimation IP' : '')) : (cfg.manualCity ? ('Ville définie : ' + esc(cfg.manualCity)) : 'Position activée (météo et requêtes locales automatiques)'))
-        : 'Désactivée — EVA demandera la ville si besoin') +
-      '</div></div>' +
-      '<label class="eva-switch"><input type="checkbox" id="sGeolocationEnabled"' + ((cfg && cfg.geolocationEnabled) ? ' checked' : '') + ' onchange="if(window.toggleGeolocationState)toggleGeolocationState(this.checked)"><span class="eva-switch-track"></span></label>' +
+      '<div class="form-field"><label class="form-label">' + (_isEnProf ? 'Nickname' : 'Surnom') + '</label>' +
+      '<input type="text" class="form-input" id="sNickname" value="'+esc(p.nickname||'')+'" placeholder="' + (_isEnProf ? 'How E.V.A calls you — e.g. Alex, Enzo...' : 'Comment EVA vous appellera — ex: Enzo, Sofia...') + '"></div>' +
+      '<div class="form-field"><label class="form-label">' + (_isEnProf ? 'Bio / Personal context' : 'Bio / Contexte personnel') + '</label>' +
+      '<textarea class="form-textarea" id="sBio" placeholder="' + (_isEnProf ? 'Tell E.V.A about you: interests, job, preferences...' : 'Dites à EVA qui vous êtes : vos intérêts, votre métier, vos préférences...') + '" style="min-height:74px">'+esc(p.bio||'')+'</textarea></div>' +
+
+      /* ── Langues (Interface + Réponse IA) ── */
+      '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;padding:12px;border-radius:12px;background:rgba(255,255,255,0.025);border:1px solid var(--border);margin-top:8px;">' +
+        '<div class="form-field" style="margin:0;"><label class="form-label">' + (_isEnProf ? 'Interface language' : 'Langue de l\'interface') + '</label>' +
+        '<select class="form-select" id="sUiLang" onchange="if(window.EVAI18n)window.EVAI18n.setLang(this.value,{persist:true})">' +
+        '<option value="fr"'+(_curUiLang==='fr'?' selected':'')+'>🇫🇷 Français</option>' +
+        '<option value="en"'+(_curUiLang==='en'?' selected':'')+'>🇬🇧 English</option>' +
+        '<option value="auto"'+(_curUiLang==='auto'?' selected':'')+'>🌐 ' + (_isEnProf ? 'Browser default' : 'Auto (navigateur)') + '</option>' +
+        '</select></div>' +
+        '<div class="form-field" style="margin:0;"><label class="form-label">' + (_isEnProf ? 'E.V.A reply language' : 'Langue de réponse d\'E.V.A') + '</label>' +
+        '<select class="form-select" id="sLang">' +
+        '<option value="fr"'+((!p.lang||p.lang==='fr')?' selected':'')+'>🇫🇷 Français</option>' +
+        '<option value="en"'+(p.lang==='en'?' selected':'')+'>🇬🇧 English</option>' +
+        '<option value="es"'+(p.lang==='es'?' selected':'')+'>🇪🇸 Español</option>' +
+        '</select></div>' +
       '</div>' +
-      '<div class="form-field" style="margin-top:8px;">' +
-      '<label class="form-label">Ville réelle (optionnel · corrige l\'IP FAI si affichée à Paris)</label>' +
-      '<input type="text" class="form-input" id="sManualCity" value="'+esc((cfg && cfg.manualCity) || '')+'" placeholder="ex: Feurs, Lyon, Marseille... (laisser vide = auto)">' +
+
+      /* ── Localisation & Météo multi-lieux (concise, toujours éditable) ── */
+      '<div style="padding:12px;border-radius:12px;background:rgba(255,255,255,0.025);border:1px solid var(--border);margin-top:10px;">' +
+        '<div class="settings-row mobile-stack" style="padding:0 0 10px 0;border-bottom:1px solid var(--border);margin:0 0 10px 0;">' +
+          '<div><div class="settings-row-label">' + (_isEnProf ? 'Automatic location' : 'Position automatique') + '</div>' +
+          '<div id="sGeoStatusLabel" style="font-size:0.72em;color:var(--text-muted);">' +
+          ((cfg && cfg.geolocationEnabled)
+            ? ((S.userLocation && S.userLocation.city) ? ((_isEnProf ? 'Active: ' : 'Position active : ') + esc(S.userLocation.city) + (S.userLocation.countryCode ? ' (' + esc(S.userLocation.countryCode) + ')' : '') + (S.userLocation.approximate ? ' · IP' : '')) : (_isEnProf ? 'Enabled' : 'Activée'))
+            : (_isEnProf ? 'Off — saved places still work' : 'Désactivée — les lieux enregistrés restent actifs')) +
+          '</div></div>' +
+          '<label class="eva-switch"><input type="checkbox" id="sGeolocationEnabled"' + ((cfg && cfg.geolocationEnabled) ? ' checked' : '') + ' onchange="if(window.toggleGeolocationState)toggleGeolocationState(this.checked)"><span class="eva-switch-track"></span></label>' +
+        '</div>' +
+        '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;">' +
+          '<div class="form-field" style="margin:0;"><label class="form-label">' + (_isEnProf ? 'Home city' : 'Ville domicile') + '</label>' +
+          '<input type="text" class="form-input" id="sHomeCity" value="'+esc(_homeCityVal)+'" placeholder="ex: Feurs, Lyon..."></div>' +
+          '<div class="form-field" style="margin:0;"><label class="form-label">' + (_isEnProf ? 'Work city' : 'Ville travail / boulot') + '</label>' +
+          '<input type="text" class="form-input" id="sWorkCity" value="'+esc(_workCityVal)+'" placeholder="ex: Lyon, Paris..."></div>' +
+        '</div>' +
+        '<div id="sExtraLocationsList"></div>' +
+        '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:9px;">' +
+          '<span style="font-size:0.69em;color:var(--text-dim);flex:1;min-width:170px;">' + (_isEnProf ? 'If empty, E.V.A asks. Otherwise she shows weather cards for every saved place.' : 'Si vide, E.V.A demande la ville. Sinon, elle affiche la météo de chaque lieu.') + '</span>' +
+          '<button type="button" class="btn btn-secondary" style="font-size:0.7em;padding:4px 10px;" onclick="window._addProfileExtraLoc()">' + (_isEnProf ? '+ Add place' : '+ Ajouter un lieu') + '</button>' +
+        '</div>' +
       '</div>' +
       '<div class="settings-row mobile-stack" style="padding:10px 0;border-top:1px solid var(--border);margin-top:8px">' +
       '<div><div class="settings-row-label">Email</div><div style="font-size:0.76em;color:var(--text-muted);word-break:break-all">'+esc((S.user&&S.user.email)||'—')+'</div></div>' +
@@ -142,8 +202,8 @@ function renderSettings(section) {
     };
     window._evaBrandIcon = _brandIcon;
     var provDefs = {
-      eva:              { label:'EVA IA', icon:'', tag:'LOCAL', tagColor:'#a855f7', desc:'Suite locale officielle Cosmos Noble par Astral Technologie (GGUF Q8_0/Q6_K & ONNX WebGPU q4f16). 100 % local, 100 % privé. Installation prochainement.', models:[{id:'EVA-Vesper',label:'EVA Vesper — 2B · Équilibré (Prochainement)'},{id:'EVA-Solstice',label:'EVA Solstice — 4B · Meilleure qualité (Prochainement)'}], modelKey:'evaModel' },
-      'eva-uncensored': { label:'EVA IA Uncensored', icon:'', tag:'LOCAL', tagColor:'#ef4444', desc:'Suite locale officielle Cosmos Noble NON CENSURÉE (sans filtre). Astral Technologie ne fait que mettre à disposition un outil local et décline toute responsabilité quant aux réponses générées.', models:[{id:'EVA-Vesper-Uncensored',label:'EVA Vesper Uncensored — 2B · Sans filtre (Prochainement)'},{id:'EVA-Solstice-Uncensored',label:'EVA Solstice Uncensored — 4B · Sans filtre (Prochainement)'}], modelKey:'evaUncensoredModel' },
+      eva:              { label:'EVA IA', icon:'', tag:'LOCAL', tagColor:'#a855f7', desc:'Gamme locale officielle EVA Origin v1 (GGUF Q4_K_M). 100 % local, 100 % privé. Installation prochainement.', models:[{id:'EVA-Lyria-1',label:'EVA Lyria 1 — E2B · Rapide & équilibré (Prochainement)'},{id:'EVA-Vega-1',label:'EVA Vega 1 — E4B · Recommandé (Prochainement)'}], modelKey:'evaModel' },
+      'eva-uncensored': { label:'EVA IA Uncensored', icon:'', tag:'LOCAL', tagColor:'#ef4444', desc:'Gamme locale officielle EVA Origin v1 NON CENSURÉE (sans filtre). Astral Technologie ne fait que mettre à disposition un outil local et décline toute responsabilité quant aux réponses générées.', models:[{id:'EVA-Lyria-1-Uncensored',label:'EVA Lyria 1 Uncensored — E2B · Sans filtre (Prochainement)'},{id:'EVA-Vega-1-Uncensored',label:'EVA Vega 1 Uncensored — E4B · Sans filtre (Prochainement)'}], modelKey:'evaUncensoredModel' },
       puter:    { label:'Puter Cloud', icon:'☁️', tag:'GRATUIT', tagColor:'#06b6d4', desc:'Accès gratuit via Puter.com. Modèles GPT-4o disponibles. Quota : ~50 à 100 messages par jour et par compte.', models:[{id:'gpt-4o-mini',label:'GPT-4o Mini — Rapide'},{id:'gpt-4o',label:'GPT-4o — Expert'}], modelKey:'puterModel' },
       gemini:       { label:'Google Gemini', icon:'💎', tag:'GRATUIT', tagColor:'#38bdf8', desc:'API officielle Google Gemini (3.8 Flash, 2.5 Flash, Pro). Nécessite une clé gratuite Google AI Studio (aistudio.google.com).', models:[{id:'gemini-2.5-flash',label:'Gemini 2.5 Flash — Rapide & Gratuit'},{id:'gemini-3.8-flash',label:'Gemini 3.8 Flash — Nouvelle génération'},{id:'gemini-2.5-flash-lite',label:'Gemini 2.5 Flash-Lite — Ultra-rapide'},{id:'gemini-2.5-pro',label:'Gemini 2.5 Pro — Raisonnement'}], modelKey:'geminiModel' },
       pollinations: { label:'Pollinations', icon:'🌸', tag:'GRATUIT', tagColor:'#06b6d4', desc:'Gratuit sans compte avec openai-fast / openai. Ajoutez une clé Pollinations (enter.pollinations.ai) pour débloquer DeepSeek V4, Grok, Musique et Vidéo.', models:[{id:'openai-fast',label:'GPT-5 Nano — Rapide & Sans clé'},{id:'openai',label:'GPT-5.4 Nano — Polyvalent'},{id:'deepseek-v4',label:'DeepSeek V4 (Clé Pollinations)'},{id:'grok',label:'Grok 4.20 (Clé Pollinations)'},{id:'llama',label:'Llama 3.3 70B (Clé Pollinations)'},{id:'mistral-large-3',label:'Mistral Large 3 (Clé Pollinations)'}], modelKey:'pollinationsModel' },
@@ -189,7 +249,7 @@ function renderSettings(section) {
           '<span style="font-size:0.52em;font-weight:800;letter-spacing:0.06em;background:linear-gradient(135deg,#a855f7,#6366f1);color:#fff;border-radius:4px;padding:2px 7px;position:absolute;top:10px;right:10px;">LOCAL</span>' +
           '<div style="margin-bottom:6px;display:flex;align-items:center;justify-content:center;height:32px;"><img src="/assets/images/eva-icon.png" alt="EVA IA" style="height:28px;width:28px;border-radius:7px;object-fit:contain;" onerror="this.style.display=\'none\'"></div>' +
           '<div style="font-weight:700;font-size:0.86em;margin-bottom:4px;color:var(--text);">EVA IA</div>' +
-          '<div style="font-size:0.65em;color:var(--text-muted);line-height:1.45;">Vesper 2B · Solstice 4B (GGUF / WebGPU)<br><span style="color:#fbbf24;font-weight:600;">Prochainement</span></div>' +
+          '<div style="font-size:0.65em;color:var(--text-muted);line-height:1.45;">Lyria 1 (E2B) · Vega 1 (E4B)<br><span style="color:#fbbf24;font-weight:600;">Prochainement</span></div>' +
         '</div>' +
 
         /* EVA IA Uncensored [LOCAL] — même charte sobre & cohérente, accent rouge propre */
@@ -202,7 +262,7 @@ function renderSettings(section) {
             '</span>' +
           '</div>' +
           '<div style="font-weight:700;font-size:0.86em;margin-bottom:4px;color:var(--text);">EVA IA <span style="color:#f87171;">Uncensored</span></div>' +
-          '<div style="font-size:0.65em;color:var(--text-muted);line-height:1.45;">Sans filtre · Vesper 2B / Solstice 4B<br><span style="color:#fca5a5;font-weight:600;">Non censuré</span> · <span style="color:#fbbf24;font-weight:600;">Prochainement</span></div>' +
+          '<div style="font-size:0.65em;color:var(--text-muted);line-height:1.45;">Sans filtre · Lyria 1 / Vega 1<br><span style="color:#fca5a5;font-weight:600;">Non censuré</span> · <span style="color:#fbbf24;font-weight:600;">Prochainement</span></div>' +
         '</div>' +
 
       '</div>' +
@@ -293,7 +353,7 @@ function renderSettings(section) {
             '<div style="font-size:0.78em;font-weight:700;color:#c084fc;font-family:Orbitron,monospace;letter-spacing:0.04em;">⚡ EVA IA — LOCAL</div>' +
             '<span style="font-size:0.62em;font-weight:800;padding:2px 8px;border-radius:999px;background:rgba(245,158,11,0.16);border:1px solid rgba(245,158,11,0.4);color:#fbbf24;">PROCHAINEMENT</span>' +
           '</div>' +
-          '<div style="font-size:0.72em;color:#e2d4f8;line-height:1.6;">100 % local · 100 % privé · Double format <strong>GGUF (PC)</strong> &amp; <strong>ONNX WebGPU q4f16 (Navigateur)</strong>.<br>Gamme <strong>Cosmos Noble V1.2</strong> prête : <code>EVA Vesper (2B)</code> et <code>EVA Solstice (4B)</code> seront téléchargeables dès publication des fichiers finaux par la Division LLM.</div>' +
+          '<div style="font-size:0.72em;color:#e2d4f8;line-height:1.6;">100 % local · 100 % privé · Format <strong>GGUF Q4_K_M</strong>.<br>Gamme <strong>EVA Origin v1</strong> prête : <code>EVA Lyria 1 (E2B)</code> et <code>EVA Vega 1 (E4B)</code> seront disponibles après validation finale.</div>' +
         '</div>' +
       '</div>' +
 
@@ -304,7 +364,7 @@ function renderSettings(section) {
             '<div style="font-size:0.78em;font-weight:800;color:#f87171;font-family:Orbitron,monospace;letter-spacing:0.04em;">⚠ EVA IA UNCENSORED — LOCAL</div>' +
             '<span style="font-size:0.62em;font-weight:800;padding:2px 8px;border-radius:999px;background:rgba(245,158,11,0.16);border:1px solid rgba(245,158,11,0.4);color:#fbbf24;">PROCHAINEMENT</span>' +
           '</div>' +
-          '<div style="font-size:0.72em;color:#fecaca;line-height:1.6;"><strong>Modèles NON CENSURÉS (sans filtre)</strong> exécutés 100 % en local : <code>EVA Vesper Uncensored (2B)</code> et <code>EVA Solstice Uncensored (4B)</code>.<br><strong>Exclusion de responsabilité :</strong> Astral Technologie n\'est pas responsable des réponses générées. Seul l\'utilisateur est responsable du contenu qu\'il génère — nous ne faisons que mettre à disposition un outil. Un bandeau rouge permanent restera affiché dans le chat.</div>' +
+          '<div style="font-size:0.72em;color:#fecaca;line-height:1.6;"><strong>Modèles NON CENSURÉS (sans filtre)</strong> exécutés 100 % en local : <code>EVA Lyria 1 Uncensored (E2B)</code> et <code>EVA Vega 1 Uncensored (E4B)</code>.<br><strong>Exclusion de responsabilité :</strong> Astral Technologie n\'est pas responsable des réponses générées. Seul l\'utilisateur est responsable du contenu qu\'il génère — nous ne faisons que mettre à disposition un outil. Un bandeau rouge permanent restera affiché dans le chat.</div>' +
         '</div>' +
       '</div>' +
 
@@ -710,10 +770,12 @@ function renderSettings(section) {
         '<div><div class="settings-row-label">🔊 Synthèse vocale</div><div class="settings-row-sub">E.V.A vous répond à voix haute dans le chat et en Jarvis</div></div>' +
         '<label class="eva-switch"><input type="checkbox" id="sTTS"'+(S.ttsOn?' checked':'')+'><span class="eva-switch-track"></span></label>' +
       '</div>' +
-      '<div class="settings-row" style="padding:10px 0;border-bottom:1px solid var(--border)">' +
-        '<div><div class="settings-row-label">🎙️ Mot d\'activation (« Hey Eva »)</div><div class="settings-row-sub">Démarre l\'écoute vocale automatiquement à la voix</div></div>' +
-        '<label class="eva-switch"><input type="checkbox" id="sWakeWord"'+(S.wakeWordOn?' checked':'')+'><span class="eva-switch-track"></span></label>' +
-      '</div>' +
+      ((typeof window !== 'undefined' && window.eva && (window.eva.app || window.eva.window || window.eva.tts))
+        ? '<div class="settings-row" style="padding:10px 0;border-bottom:1px solid var(--border)">' +
+            '<div><div class="settings-row-label">🎙️ Mot d\'activation (« Hey Eva »)</div><div class="settings-row-sub">Écoute vocale hors-ligne (E.V.A Desktop Windows uniquement)</div></div>' +
+            '<label class="eva-switch"><input type="checkbox" id="sWakeWord"'+(S.wakeWordOn?' checked':'')+'><span class="eva-switch-track"></span></label>' +
+          '</div>'
+        : '') +
 
       /* Vitesse */
       '<div class="form-field" style="margin-top:12px;"><label class="form-label">⏱️ Vitesse de parole</label>' +
@@ -896,8 +958,8 @@ function renderSettings(section) {
       ollama: 'ollamaModel'
     };
     var _defaultModelByProv = {
-      eva: 'EVA-Vesper',
-      'eva-uncensored': 'EVA-Vesper-Uncensored',
+      eva: 'EVA-Vega-1',
+      'eva-uncensored': 'EVA-Vega-1-Uncensored',
       puter: 'gpt-4o-mini',
       pollinations: 'openai',
       gemini: 'gemini-2.5-flash',
@@ -1138,11 +1200,27 @@ function renderSettings(section) {
     });
 
 } else if (section === 'brain') {
-    var _rawBNodes = (S.evaMemory && S.evaMemory.nodes) ? S.evaMemory.nodes : [];
+  var _tBrain = function(k, fb) { return (window.EVAI18n && window.EVAI18n.t) ? window.EVAI18n.t(k, fb) : fb; };
+  var _brainCatMeta = function(nd) {
+    if (!nd) return { key: 'concept', label: _tBrain('brain.other', 'Autres'), color: '#38bdf8' };
+    var idLow = String(nd.id || '').toLowerCase();
+    var tp = String(nd.type || '').toLowerCase();
+    if (idLow === 'utilisateur' || idLow === 'user' || tp === 'user') return { key: 'user', label: _tBrain('brain.you', 'Vous'), color: '#00d4ff' };
+    if (tp === 'person') return { key: 'person', label: _tBrain('brain.people', 'Proches'), color: '#f472b6' };
+    if (tp === 'project') return { key: 'project', label: _tBrain('brain.projects', 'Projets'), color: '#a78bfa' };
+    if (tp === 'place') return { key: 'place', label: _tBrain('brain.places', 'Lieux'), color: '#34d399' };
+    if (tp === 'preference' || tp === 'interest') return { key: 'preference', label: _tBrain('brain.tastes', 'Goûts'), color: '#fbbf24' };
+    return { key: 'concept', label: _tBrain('brain.other', 'Autres'), color: '#38bdf8' };
+  };
+  window._evaBrainCatMeta = _brainCatMeta;
+
+  var _rawBNodes = (S.evaMemory && S.evaMemory.nodes) ? S.evaMemory.nodes : [];
     var _rawBLinks = (S.evaMemory && S.evaMemory.links) ? S.evaMemory.links : [];
     var _bNodesRawList = Array.isArray(_rawBNodes) ? _rawBNodes : Object.values(_rawBNodes || {});
     var _bLinks = Array.isArray(_rawBLinks) ? _rawBLinks : Object.values(_rawBLinks || {});
     var _brainOrderDesc = window._brainListOrder !== 'asc';
+    var _brainFilterCat = window._brainFilterCat || 'all';
+    var _brainSearchQ = String(window._brainSearchQ || '').trim().toLowerCase();
     var _bNodesIndexed = _bNodesRawList.map(function(nd, idx) {
       var ts = nd && nd.updatedAt ? Date.parse(nd.updatedAt) : NaN;
       return { nd: nd, idx: idx, ts: Number.isFinite(ts) ? ts : null };
@@ -1155,25 +1233,78 @@ function renderSettings(section) {
       if (a.ts === null && b.ts !== null) return _brainOrderDesc ? 1 : -1;
       return _brainOrderDesc ? (b.idx - a.idx) : (a.idx - b.idx);
     });
-    var _bNodes = _bNodesIndexed.map(function(x) { return x.nd; });
+    var _bNodesAll = _bNodesIndexed.map(function(x) { return x.nd; });
+    var _bNodes = _bNodesAll.filter(function(nd) {
+      if (!nd) return false;
+      var meta = _brainCatMeta(nd);
+      if (_brainFilterCat !== 'all' && meta.key !== _brainFilterCat) return false;
+      if (_brainSearchQ) {
+        var hay = (String(nd.label || '') + ' ' + String(nd.details || '')).toLowerCase();
+        if (hay.indexOf(_brainSearchQ) === -1) return false;
+      }
+      return true;
+    });
     window._toggleBrainListOrder = function() {
       window._brainListOrder = (_brainOrderDesc ? 'asc' : 'desc');
       renderSettings('brain');
     };
-    var _bListHtml = _bNodes.length
-      ? '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:10px;margin-bottom:4px;">' +
-          '<span style="font-size:0.71em;color:var(--text-muted);font-weight:600;">Souvenirs &amp; modifications (' + _bNodes.length + ')</span>' +
+    window._setBrainFilterCat = function(cat) {
+      window._brainFilterCat = cat || 'all';
+      renderSettings('brain');
+    };
+    window._onBrainSearch = function(val) {
+      window._brainSearchQ = String(val || '');
+      var listEl = document.getElementById('brainEntityQuickList');
+      if (!listEl) return;
+      var q = window._brainSearchQ.trim().toLowerCase();
+      var cards = listEl.querySelectorAll('[data-brain-hay]');
+      cards.forEach(function(el) {
+        el.style.display = (!q || el.getAttribute('data-brain-hay').indexOf(q) !== -1) ? 'flex' : 'none';
+      });
+    };
+    var _filterCats = [
+      { k: 'all', l: _tBrain('brain.all', 'Tous'), c: '#94a3b8' },
+      { k: 'person', l: _tBrain('brain.people', 'Proches'), c: '#f472b6' },
+      { k: 'project', l: _tBrain('brain.projects', 'Projets'), c: '#a78bfa' },
+      { k: 'place', l: _tBrain('brain.places', 'Lieux'), c: '#34d399' },
+      { k: 'preference', l: _tBrain('brain.tastes', 'Goûts'), c: '#fbbf24' },
+      { k: 'concept', l: _tBrain('brain.other', 'Autres'), c: '#38bdf8' }
+    ];
+    var _filterBarHtml =
+      '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px;">' +
+        '<input type="search" id="brainSearchInput" class="form-input" value="' + esc(window._brainSearchQ || '') + '" placeholder="' + _tBrain('brain.search', 'Rechercher un souvenir...') + '" oninput="window._onBrainSearch(this.value)" style="flex:1;min-width:160px;height:32px;font-size:0.74em;padding:0 10px;">' +
+        '<button type="button" onclick="window._brainListAdd()" style="height:32px;padding:0 11px;border-radius:8px;border:1px solid rgba(0,212,255,0.4);background:rgba(0,212,255,0.1);color:var(--cyan);font-size:0.72em;font-weight:700;cursor:pointer;">' + _tBrain('brain.addMemory', '+ Ajouter un souvenir') + '</button>' +
+      '</div>' +
+      '<div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:8px;">' +
+        _filterCats.map(function(fc) {
+          var act = _brainFilterCat === fc.k;
+          return '<button type="button" onclick="window._setBrainFilterCat(\'' + fc.k + '\')" style="padding:3px 9px;border-radius:999px;font-size:0.67em;font-weight:600;cursor:pointer;border:1px solid ' + (act ? fc.c : 'rgba(255,255,255,0.1)') + ';background:' + (act ? fc.c + '22' : 'rgba(255,255,255,0.03)') + ';color:' + (act ? fc.c : '#94a3b8') + ';">' + esc(fc.l) + '</button>';
+        }).join('') +
+      '</div>';
+
+    var _bListHtml = _bNodesAll.length
+      ? _filterBarHtml +
+        '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:9px;margin-bottom:4px;">' +
+          '<span style="font-size:0.71em;color:var(--text-muted);font-weight:600;">Souvenirs (' + _bNodes.length + '/' + _bNodesAll.length + ')</span>' +
           '<button type="button" onclick="window._toggleBrainListOrder()" style="background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.1);color:#94a3b8;border-radius:6px;padding:2px 8px;font-size:0.68em;cursor:pointer;">' +
-            (_brainOrderDesc ? '↓ Plus récents en haut' : '↑ Plus anciens en haut') +
+            (_brainOrderDesc ? '↓ Plus récents' : '↑ Plus anciens') +
           '</button>' +
         '</div>' +
-        '<div id="brainEntityQuickList" style="display:flex;flex-direction:column;gap:6px;max-height:190px;overflow-y:auto;margin-top:4px;padding-right:2px;">' +
+        '<div id="brainEntityQuickList" style="display:flex;flex-direction:column;gap:6px;max-height:220px;overflow-y:auto;margin-top:4px;padding-right:2px;">' +
         _bNodes.map(function(nd) {
           var canEdit = !!window._brainEditMode;
-          return '<div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px;padding:8px 10px;border-radius:10px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.07);">' +
+          var meta = _brainCatMeta(nd);
+          var hay = esc((String(nd.label || '') + ' ' + String(nd.details || '')).toLowerCase());
+          var dtStr = nd.updatedAt ? new Date(nd.updatedAt).toLocaleDateString('fr-FR', { day:'2-digit', month:'short' }) : '';
+          return '<div data-brain-hay="' + hay + '" style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px;padding:9px 11px;border-radius:10px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.07);border-left:3px solid ' + meta.color + ';">' +
             '<div style="min-width:0;flex:1;">' +
-              '<div style="font-size:0.78em;font-weight:700;color:#e2e8f0;">' + esc(nd.label || nd.id) + '</div>' +
-              (nd.details ? '<div style="font-size:0.71em;color:var(--text-muted);line-height:1.4;margin-top:2px;word-break:break-word;">' + esc(nd.details) + '</div>' : '') +
+              '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">' +
+                '<span style="width:7px;height:7px;border-radius:50%;background:' + meta.color + ';flex-shrink:0;"></span>' +
+                '<span style="font-size:0.79em;font-weight:700;color:#e2e8f0;">' + esc(nd.label || nd.id) + '</span>' +
+                '<span style="font-size:0.61em;padding:1px 6px;border-radius:999px;background:' + meta.color + '1c;color:' + meta.color + ';font-weight:700;">' + esc(meta.label) + '</span>' +
+                (dtStr ? '<span style="font-size:0.61em;color:var(--text-dim);margin-left:auto;">' + esc(dtStr) + '</span>' : '') +
+              '</div>' +
+              (nd.details ? '<div style="font-size:0.71em;color:var(--text-muted);line-height:1.42;margin-top:3px;word-break:break-word;">' + esc(nd.details) + '</div>' : '') +
             '</div>' +
             (canEdit && nd.id !== 'utilisateur'
               ? '<div style="display:flex;gap:4px;flex-shrink:0;">' +
@@ -1184,19 +1315,22 @@ function renderSettings(section) {
           '</div>';
         }).join('') +
         '</div>'
-      : '<div style="font-size:0.74em;color:var(--text-muted);margin-top:8px;font-style:italic">Le réseau neuronal est vide. Il se construira au fil de vos échanges personnels avec E.V.A.</div>';
+      : '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;flex-wrap:wrap;">' +
+          '<div style="font-size:0.74em;color:var(--text-muted);font-style:italic">Le réseau neuronal est vide. Il se construira au fil de vos échanges personnels avec E.V.A.</div>' +
+          '<button type="button" onclick="window._brainListAdd()" style="height:30px;padding:0 11px;border-radius:8px;border:1px solid rgba(0,212,255,0.4);background:rgba(0,212,255,0.1);color:var(--cyan);font-size:0.71em;font-weight:700;cursor:pointer;">' + _tBrain('brain.addMemory', '+ Ajouter un souvenir') + '</button>' +
+        '</div>';
 
     c.innerHTML =
       '<div class="settings-section">' +
       '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px;">' +
-        '<div class="settings-section-title" style="margin:0;">Cerveau &amp; Mémoire Évolutive</div>' +
+        '<div class="settings-section-title" style="margin:0;">' + _tBrain('brain.title', 'Cerveau & Mémoire Évolutive') + '</div>' +
         '<div style="display:flex;gap:6px;font-size:0.68em;">' +
-          '<span style="padding:3px 9px;border-radius:999px;background:rgba(56,189,248,0.12);color:#38bdf8;border:1px solid rgba(56,189,248,0.28);">' + _bNodes.length + ' nœuds</span>' +
+          '<span style="padding:3px 9px;border-radius:999px;background:rgba(56,189,248,0.12);color:#38bdf8;border:1px solid rgba(56,189,248,0.28);">' + _bNodesAll.length + ' nœuds</span>' +
           '<span style="padding:3px 9px;border-radius:999px;background:rgba(167,139,250,0.12);color:#c4b5fd;border:1px solid rgba(167,139,250,0.28);">' + _bLinks.length + ' liens</span>' +
         '</div>' +
       '</div>' +
-      '<div style="font-size:0.73em;color:var(--text-muted);margin-bottom:12px;line-height:1.5">Votre mémoire personnelle : E.V.A y retient vos proches, goûts et projets importants. Touchez un nœud pour voir ou modifier.</div>' +
-      '<div id="brainMapContainer" style="width:100%;height:250px;background:radial-gradient(circle at 50% 45%,rgba(22,27,42,0.95),rgba(11,13,20,0.98));border:1px solid rgba(56,189,248,0.25);border-radius:14px;position:relative;overflow:hidden;margin-bottom:14px;box-shadow:inset 0 0 24px rgba(0,0,0,0.55);">' +
+      '<div style="font-size:0.73em;color:var(--text-muted);margin-bottom:12px;line-height:1.5">' + _tBrain('brain.sub', 'Votre mémoire personnelle : E.V.A y retient vos proches, goûts et projets importants. Touchez un nœud pour voir ou modifier.') + '</div>' +
+      '<div id="brainMapContainer" style="width:100%;height:300px;background:radial-gradient(circle at 50% 42%,rgba(22,30,52,0.96),rgba(9,12,20,0.99));border:1px solid rgba(0,212,255,0.26);border-radius:16px;position:relative;overflow:hidden;margin-bottom:14px;box-shadow:inset 0 0 36px rgba(0,0,0,0.65),0 10px 28px rgba(0,0,0,0.35);">' +
       '<canvas id="brainCanvas" style="position:absolute;top:0;left:0;width:100%;height:100%;"></canvas>' +
       '</div>' +
       '<div class="settings-row">' +
@@ -1224,19 +1358,66 @@ function renderSettings(section) {
       '<button class="btn btn-danger" onclick="resetEvaMemory()" style="width:100%;margin-top:5px" '+(S.evaMemory && S.evaMemory.nodes ? '':'disabled')+'>🗑️ Effacer la mémoire neuronale</button>' +
       '</div>';
 
+      window._openBrainNodeModal = function(existingNode) {
+        var oldM = document.getElementById('brainInlineEditorModal');
+        if (oldM) oldM.remove();
+        var isNew = !existingNode;
+        var modal = document.createElement('div');
+        modal.id = 'brainInlineEditorModal';
+        modal.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.78);backdrop-filter:blur(6px);z-index:99999;display:flex;align-items:center;justify-content:center;padding:18px;';
+        var curType = (existingNode && existingNode.type) || 'concept';
+        modal.innerHTML =
+          '<div style="background:var(--surface);border:1px solid rgba(0,212,255,0.35);border-radius:16px;padding:20px;width:100%;max-width:420px;box-shadow:0 20px 60px rgba(0,0,0,0.75);">' +
+            '<div style="color:var(--cyan);font-family:Orbitron,monospace;font-size:0.95em;font-weight:700;margin-bottom:14px;">' + (isNew ? 'NOUVEAU SOUVENIR' : 'MODIFIER LE SOUVENIR') + '</div>' +
+            '<div class="form-field"><label class="form-label">Nom</label><input type="text" id="bModalLbl" class="form-input" value="' + esc((existingNode && (existingNode.label || existingNode.id)) || '') + '" placeholder="Ex: Clara, Projet Web, Lyon..."></div>' +
+            '<div class="form-field"><label class="form-label">Catégorie</label><select id="bModalType" class="form-select">' +
+              '<option value="person"' + (curType==='person'?' selected':'') + '>Proche / Personne</option>' +
+              '<option value="project"' + (curType==='project'?' selected':'') + '>Projet</option>' +
+              '<option value="place"' + (curType==='place'?' selected':'') + '>Lieu</option>' +
+              '<option value="preference"' + ((curType==='preference'||curType==='interest')?' selected':'') + '>Goût / Préférence</option>' +
+              '<option value="concept"' + (['person','project','place','preference','interest'].indexOf(curType)===-1?' selected':'') + '>Autre concept</option>' +
+            '</select></div>' +
+            '<div class="form-field"><label class="form-label">Détails (3e personne)</label><textarea id="bModalDet" class="form-textarea" style="min-height:84px;" placeholder="Ex: L\'utilisateur travaille sur...">' + esc((existingNode && existingNode.details) || '') + '</textarea></div>' +
+            '<div style="display:flex;gap:8px;margin-top:16px;">' +
+              '<button type="button" id="bModalCancel" class="btn btn-secondary" style="flex:1;">Annuler</button>' +
+              '<button type="button" id="bModalSave" class="btn btn-primary" style="flex:1;">Enregistrer</button>' +
+            '</div>' +
+          '</div>';
+        document.body.appendChild(modal);
+        modal.querySelector('#bModalCancel').onclick = function() { modal.remove(); };
+        modal.onclick = function(ev) { if (ev.target === modal) modal.remove(); };
+        modal.querySelector('#bModalSave').onclick = function() {
+          var lbl = modal.querySelector('#bModalLbl').value.trim();
+          var tp = modal.querySelector('#bModalType').value;
+          var det = modal.querySelector('#bModalDet').value.trim();
+          if (!lbl) return toast('Nom requis', 'warning');
+          if (!S.evaMemory) S.evaMemory = { nodes: [], links: [] };
+          if (!Array.isArray(S.evaMemory.nodes)) S.evaMemory.nodes = [];
+          if (!Array.isArray(S.evaMemory.links)) S.evaMemory.links = [];
+          var nowIso = new Date().toISOString();
+          if (isNew) {
+            var newId = 'node_' + Date.now();
+            S.evaMemory.nodes.push({ id: newId, label: lbl, type: tp, details: det, group: 2, updatedAt: nowIso });
+            if (S.evaMemory.nodes.some(function(n) { return n && n.id === 'utilisateur'; })) {
+              S.evaMemory.links.push({ source: 'utilisateur', target: newId, label: tp === 'place' ? 'lieu' : (tp === 'project' ? 'travaille sur' : (tp === 'person' ? 'connaît' : 'lié à')) });
+            }
+          } else {
+            existingNode.label = lbl;
+            existingNode.type = tp;
+            existingNode.details = det;
+            existingNode.updatedAt = nowIso;
+          }
+          S.evaMemory.lastUpdated = nowIso;
+          if (S.user && typeof db !== 'undefined') db.collection('users').doc(S.user.uid).set({ evaMemory: S.evaMemory }, { merge: true });
+          modal.remove();
+          renderSettings('brain');
+        };
+      };
+      window._brainListAdd = function() { window._openBrainNodeModal(null); };
       window._brainListEdit = function(nid) {
         if (!S.evaMemory || !Array.isArray(S.evaMemory.nodes)) return;
         var nd = S.evaMemory.nodes.find(function(x) { return x.id === nid; });
-        if (!nd) return;
-        var newLbl = prompt('Nom du nœud :', nd.label || nd.id);
-        if (newLbl === null) return;
-        var newDet = prompt('Détails conservés :', nd.details || '');
-        if (newDet === null) return;
-        nd.label = newLbl.trim() || nd.label;
-        nd.details = newDet.trim();
-        S.evaMemory.lastUpdated = new Date().toISOString();
-        if (S.user && typeof db !== 'undefined') db.collection('users').doc(S.user.uid).set({ evaMemory: S.evaMemory }, { merge: true });
-        renderSettings('brain');
+        if (nd) window._openBrainNodeModal(nd);
       };
       window._brainListDel = function(nid) {
         if (!S.evaMemory || !Array.isArray(S.evaMemory.nodes)) return;
@@ -1677,17 +1858,41 @@ async function saveProfileSettings() {
   var nick = document.getElementById('sNickname').value.trim();
   var bio = (document.getElementById('sBio') || {}).value || '';
   var lang = (document.getElementById('sLang') || {}).value || 'fr';
-  var manualCityEl = document.getElementById('sManualCity');
-  var manualCity = manualCityEl ? manualCityEl.value.trim() : undefined;
+  var uiLangEl = document.getElementById('sUiLang');
+  var uiLang = uiLangEl ? (uiLangEl.value || 'fr') : ((S.profile && S.profile.uiLang) || 'fr');
+  var homeEl = document.getElementById('sHomeCity');
+  var workEl = document.getElementById('sWorkCity');
+  var hasLocFields = !!(homeEl || workEl);
+  var homeCity = homeEl ? homeEl.value.trim() : '';
+  var workCity = workEl ? workEl.value.trim() : '';
+  var savedLocs = [];
+  if (hasLocFields) {
+    if (homeCity) savedLocs.push({ id: 'home', label: 'Domicile', city: homeCity });
+    if (workCity) savedLocs.push({ id: 'work', label: 'Travail', city: workCity });
+    (Array.isArray(window._profileExtraLocs) ? window._profileExtraLocs : []).forEach(function(item, i) {
+      if (item && item.city && String(item.city).trim()) {
+        savedLocs.push({
+          id: String(item.id || ('loc_' + i)),
+          label: String(item.label || 'Lieu').trim().slice(0, 32),
+          city: String(item.city).trim().slice(0, 64)
+        });
+      }
+    });
+  }
   if (!S.user) return;
   try {
-    var upd = {displayName:name, nickname:nick, bio:bio.trim(), lang:lang};
-    if (manualCity !== undefined) {
-      if (!S.config) S.config = {};
-      S.config.manualCity = manualCity;
-      upd.preferences = Object.assign({}, (S.profile && S.profile.preferences) || {}, S.config);
-      if (manualCity) upd.city = manualCity;
+    var upd = { displayName: name, nickname: nick, bio: bio.trim(), lang: lang, uiLang: uiLang };
+    if (!S.config) S.config = {};
+    S.config.uiLang = uiLang;
+    if (hasLocFields) {
+      S.config.savedLocations = savedLocs;
+      if (homeCity) S.config.manualCity = homeCity;
+      else delete S.config.manualCity;
+      upd.city = homeCity || null;
+      upd.preferences = Object.assign({}, (S.profile && S.profile.preferences) || {}, S.config, { savedLocations: savedLocs, manualCity: homeCity || '', uiLang: uiLang });
       if (typeof saveCfg === 'function') saveCfg();
+    } else {
+      upd.preferences = Object.assign({}, (S.profile && S.profile.preferences) || {}, { uiLang: uiLang });
     }
     /* Photo : null = pas changée, '' = supprimée, string = nouvelle */
     if (_sNewPhotoDataURL !== null) {
@@ -1696,18 +1901,21 @@ async function saveProfileSettings() {
     await db.collection('users').doc(S.user.uid).set(upd, {merge:true});
     S.profile = Object.assign(S.profile||{}, upd);
     _sNewPhotoDataURL = null; /* réinitialiser l'état */
+    if (window.EVAI18n && typeof window.EVAI18n.setLang === 'function') {
+      window.EVAI18n.setLang(uiLang, { silent: true });
+    }
     renderUserUI(S.profile);
     if (bio.trim()) { window._userBio = bio.trim(); }
-    if (manualCity !== undefined && window.EVALocation && typeof window.EVALocation.setManualCity === 'function') {
-      await window.EVALocation.setManualCity(manualCity);
+    if (hasLocFields && window.EVALocation && typeof window.EVALocation.setSavedLocations === 'function') {
+      await window.EVALocation.setSavedLocations(savedLocs);
       var stEl = document.getElementById('sGeoStatusLabel');
       if (stEl && S.config && S.config.geolocationEnabled) {
         stEl.textContent = (S.userLocation && S.userLocation.city)
           ? ('Position active : ' + S.userLocation.city + (S.userLocation.countryCode ? ' (' + S.userLocation.countryCode + ')' : ''))
-          : 'Position activée (météo et requêtes locales automatiques)';
+          : 'Activée';
       }
     }
-    toast('Profil mis à jour ✓','success');
+    toast(window.EVAI18n && window.EVAI18n.getLang() === 'en' ? 'Profile saved ✓' : 'Profil mis à jour ✓', 'success');
   } catch(e) { toast('Erreur sauvegarde','error'); }
 }
 
@@ -2571,8 +2779,24 @@ function renderBrainMap() {
   var container = document.getElementById('brainMapContainer');
   if (!canvas || !container) return;
   var ctx = canvas.getContext('2d');
-  var w = canvas.width = canvas.offsetWidth;
-  var h = canvas.height = canvas.offsetHeight;
+  var dpr = Math.min((typeof window !== 'undefined' && window.devicePixelRatio) || 1, 2);
+  var w = Math.max(240, canvas.offsetWidth || container.clientWidth || 520);
+  var h = Math.max(220, canvas.offsetHeight || container.clientHeight || 300);
+  canvas.width = Math.round(w * dpr);
+  canvas.height = Math.round(h * dpr);
+  if (ctx.setTransform) ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+  var _getNodeColor = function(data) {
+    if (window._evaBrainCatMeta) return window._evaBrainCatMeta(data).color;
+    var tp = String((data && data.type) || '').toLowerCase();
+    var id = String((data && data.id) || '').toLowerCase();
+    if (id === 'utilisateur' || id === 'user' || tp === 'user') return '#00d4ff';
+    if (tp === 'person') return '#f472b6';
+    if (tp === 'project') return '#a78bfa';
+    if (tp === 'place') return '#34d399';
+    if (tp === 'preference' || tp === 'interest') return '#fbbf24';
+    return '#38bdf8';
+  };
 
   var rawN = S.evaMemory && S.evaMemory.nodes;
   var rawL = S.evaMemory && S.evaMemory.links;
@@ -2601,6 +2825,42 @@ function renderBrainMap() {
   toolbar.appendChild(btnAddLink);
   toolbar.style.display = window._brainEditMode ? 'flex' : 'none';
   container.appendChild(toolbar);
+
+  // HUD Zoom + Légende discrète
+  var oldHud = document.getElementById('brainZoomHud');
+  if (oldHud) oldHud.remove();
+  var hud = document.createElement('div');
+  hud.id = 'brainZoomHud';
+  hud.style.cssText = 'position:absolute;top:10px;right:10px;display:flex;flex-direction:column;gap:5px;z-index:6;user-select:none;';
+  var _mkHudBtn = function(txt, title, fn) {
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = txt;
+    b.title = title;
+    b.style.cssText = 'width:28px;height:28px;border-radius:8px;border:1px solid rgba(255,255,255,0.14);background:rgba(10,14,24,0.82);color:#e2e8f0;font-size:0.9em;font-weight:700;cursor:pointer;backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;';
+    b.onclick = function(ev) { ev.stopPropagation(); fn(); };
+    return b;
+  };
+  hud.appendChild(_mkHudBtn('+', 'Zoom avant', function() { scale = Math.min(3.5, scale * 1.2); }));
+  hud.appendChild(_mkHudBtn('−', 'Zoom arrière', function() { scale = Math.max(0.25, scale / 1.2); }));
+  hud.appendChild(_mkHudBtn('◎', 'Recentrer', function() { scale = 1; offsetX = 0; offsetY = 0; }));
+  container.appendChild(hud);
+
+  var oldLegend = document.getElementById('brainLegend');
+  if (oldLegend) oldLegend.remove();
+  var legend = document.createElement('div');
+  legend.id = 'brainLegend';
+  legend.style.cssText = 'position:absolute;bottom:10px;left:10px;display:flex;gap:8px;flex-wrap:wrap;padding:4px 9px;border-radius:999px;background:rgba(9,12,20,0.72);border:1px solid rgba(255,255,255,0.08);font-size:0.62em;color:#cbd5e1;z-index:4;pointer-events:none;backdrop-filter:blur(6px);';
+  legend.innerHTML = [
+    ['#00d4ff', (window.EVAI18n ? window.EVAI18n.t('brain.you', 'Vous') : 'Vous')],
+    ['#f472b6', (window.EVAI18n ? window.EVAI18n.t('brain.people', 'Proches') : 'Proches')],
+    ['#a78bfa', (window.EVAI18n ? window.EVAI18n.t('brain.projects', 'Projets') : 'Projets')],
+    ['#34d399', (window.EVAI18n ? window.EVAI18n.t('brain.places', 'Lieux') : 'Lieux')],
+    ['#fbbf24', (window.EVAI18n ? window.EVAI18n.t('brain.tastes', 'Goûts') : 'Goûts')]
+  ].map(function(p) {
+    return '<span style="display:inline-flex;align-items:center;gap:4px;"><span style="width:6px;height:6px;border-radius:50%;background:' + p[0] + ';"></span>' + p[1] + '</span>';
+  }).join('');
+  container.appendChild(legend);
 
   // Popup edition contextuelle
   var oldPopup = document.getElementById('brainPopup');
@@ -3152,9 +3412,16 @@ function renderBrainMap() {
       }
     });
 
-    // RENDER
+    // RENDER (HiDPI neural grid + halos + readable pills)
     ctx.clearRect(0, 0, w, h);
     ctx.save();
+    // Grille neurale discrète en arrière-plan
+    ctx.fillStyle = 'rgba(148, 163, 184, 0.08)';
+    for (var gx = 20; gx < w; gx += 28) {
+      for (var gy = 20; gy < h; gy += 28) {
+        ctx.fillRect(gx, gy, 1.2, 1.2);
+      }
+    }
     ctx.translate(offsetX, offsetY);
     
     // Draw Links
@@ -3256,23 +3523,55 @@ function renderBrainMap() {
       ctx.setLineDash([]);
     }
 
-    // Draw Nodes
+    // Draw Nodes (category palette + radial halo + readable label pill)
     simNodes.forEach(function(n) {
-      ctx.beginPath();
       var nx = n.x * scale, ny = n.y * scale;
-      var rPulse = n.r + Math.sin(time * 2 + n.phase) * 1.5;
-      ctx.arc(nx, ny, Math.max(1, rPulse), 0, Math.PI * 2);
-      ctx.fillStyle = (n === selectedNode || n === linkModeSource) ? '#fff' : (n.r > 12 ? '#06b6d4' : '#7b8bf5');
-      ctx.shadowBlur = (n === selectedNode) ? 20 : (12 + Math.sin(time * 3 + n.phase) * 8);
-      ctx.shadowColor = ctx.fillStyle;
+      var isCenter = (n.id && (n.id.toLowerCase() === 'utilisateur' || n.id.toLowerCase() === 'user'));
+      var col = _getNodeColor(n.data || n);
+      var rPulse = (isCenter ? 15 : 9) + Math.sin(time * 1.4 + n.phase) * (isCenter ? 1.2 : 0.6);
+
+      // Halo radial doux
+      var haloR = rPulse * (isCenter ? 2.8 : 2.3);
+      var grad = ctx.createRadialGradient(nx, ny, rPulse * 0.3, nx, ny, haloR);
+      grad.addColorStop(0, col + '55');
+      grad.addColorStop(1, col + '00');
+      ctx.beginPath();
+      ctx.arc(nx, ny, haloR, 0, Math.PI * 2);
+      ctx.fillStyle = grad;
       ctx.fill();
-      ctx.shadowBlur = 0;
+
+      if (isCenter) {
+        ctx.beginPath();
+        ctx.arc(nx, ny, rPulse + 5 + Math.sin(time) * 1.5, 0, Math.PI * 2);
+        ctx.strokeStyle = col + '55';
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+      }
+
+      ctx.beginPath();
+      ctx.arc(nx, ny, Math.max(2, rPulse), 0, Math.PI * 2);
+      ctx.fillStyle = (n === selectedNode || n === linkModeSource) ? '#ffffff' : col;
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.45)';
+      ctx.lineWidth = (n === selectedNode || n === linkModeSource) ? 2.2 : 1;
+      ctx.stroke();
 
       if (n.label) {
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.95)';
-        ctx.font = (n === selectedNode) ? 'bold 12px sans-serif' : 'bold 11px sans-serif';
+        var lblTxt = String(n.label).length > 22 ? String(n.label).slice(0, 21) + '…' : String(n.label);
+        ctx.font = isCenter ? '700 11.5px Inter, sans-serif' : '600 10.5px Inter, sans-serif';
+        var lw = ctx.measureText(lblTxt).width;
+        var lyPill = ny - rPulse - 20;
+        ctx.fillStyle = 'rgba(9, 12, 22, 0.8)';
+        ctx.beginPath();
+        if (ctx.roundRect) ctx.roundRect(nx - lw/2 - 6, lyPill, lw + 12, 16, 8);
+        else ctx.fillRect(nx - lw/2 - 6, lyPill, lw + 12, 16);
+        ctx.fill();
+        ctx.strokeStyle = col + '55';
+        ctx.lineWidth = 0.9;
+        ctx.stroke();
+        ctx.fillStyle = '#f1f5f9';
         ctx.textAlign = 'center';
-        ctx.fillText(n.label, nx, ny - rPulse - 6);
+        ctx.fillText(lblTxt, nx, lyPill + 11.5);
       }
     });
 

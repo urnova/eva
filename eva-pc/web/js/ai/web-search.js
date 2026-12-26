@@ -437,6 +437,87 @@ async function _fetchWithTimeout(url, ms) {
 }
 
 var _lastWeatherData = null;
+var _lastWeatherList = [];
+
+function getSavedLocations() {
+  var cfg = (window.S && window.S.config) || {};
+  var prof = (window.S && window.S.profile) || {};
+  var raw = Array.isArray(cfg.savedLocations) ? cfg.savedLocations : [];
+  var out = [];
+  raw.forEach(function(item) {
+    if (!item || !item.city) return;
+    var city = String(item.city).trim();
+    if (!city) return;
+    out.push({
+      id: String(item.id || ('loc_' + out.length)),
+      label: String(item.label || (item.id === 'home' ? 'Domicile' : (item.id === 'work' ? 'Travail' : 'Lieu'))).trim().slice(0, 32),
+      city: city.slice(0, 64)
+    });
+  });
+  if (!out.length) {
+    var legacy = String(cfg.manualCity || prof.city || '').trim();
+    if (legacy) out.push({ id: 'home', label: 'Domicile', city: legacy });
+  }
+  return out;
+}
+
+async function setSavedLocations(list) {
+  var clean = [];
+  (Array.isArray(list) ? list : []).forEach(function(item, idx) {
+    if (!item) return;
+    var city = String(item.city || '').trim();
+    if (!city) return;
+    var id = String(item.id || ('loc_' + idx)).trim() || ('loc_' + idx);
+    var label = String(item.label || (id === 'home' ? 'Domicile' : (id === 'work' ? 'Travail' : 'Lieu'))).trim().slice(0, 32);
+    clean.push({ id: id, label: label, city: city.slice(0, 64) });
+  });
+  var homeItem = clean.find(function(x) { return x.id === 'home'; }) || null;
+  var homeCity = homeItem ? homeItem.city : '';
+  if (window.S) {
+    if (!window.S.config) window.S.config = {};
+    window.S.config.savedLocations = clean;
+    if (homeCity) window.S.config.manualCity = homeCity;
+    else delete window.S.config.manualCity;
+    if (window.S.profile) {
+      if (homeCity) window.S.profile.city = homeCity;
+      else delete window.S.profile.city;
+    }
+    if (typeof saveCfg === 'function') saveCfg();
+    if (window.S.user && typeof db !== 'undefined') {
+      db.collection('users').doc(window.S.user.uid).set(
+        {
+          city: homeCity || null,
+          preferences: { savedLocations: clean, manualCity: homeCity || '' }
+        },
+        { merge: true }
+      ).catch(function() {});
+    }
+  }
+  if (homeCity) {
+    await setManualCity(homeCity);
+  } else {
+    _clearGeoCache();
+  }
+  return clean;
+}
+
+function _matchNamedSavedLocation(msg, saved) {
+  var t = String(msg || '').toLowerCase();
+  if (!saved || !saved.length) return null;
+  if (/\b(domicile|chez\s+moi|maison|home)\b/i.test(t)) {
+    var h = saved.find(function(x) { return x.id === 'home' || /domicile|maison|home/i.test(x.label); });
+    if (h) return h;
+  }
+  if (/\b(travail|boulot|bureau|taf|work|office)\b/i.test(t)) {
+    var w = saved.find(function(x) { return x.id === 'work' || /travail|boulot|bureau|work|office/i.test(x.label); });
+    if (w) return w;
+  }
+  for (var i = 0; i < saved.length; i++) {
+    var lbl = String(saved[i].label || '').toLowerCase().trim();
+    if (lbl && lbl.length >= 3 && t.indexOf(lbl) !== -1) return saved[i];
+  }
+  return null;
+}
 
 function _weatherKind(code, isDay) {
   var c = Number(code);
@@ -620,9 +701,32 @@ async function fetchDDG(query) {
   }
 }
 
+function _formatWeatherLines(data) {
+  var head = (data.placeLabel ? (data.placeLabel + ' — ') : '') + data.city + (data.region ? ' (' + data.region + ')' : '');
+  var lines = [
+    'DONNÉES MÉTÉO EN TEMPS RÉEL pour ' + head,
+    'Date et heure : ' + currentDateTimeStr(),
+    'Conditions actuelles : ' + data.condition,
+    'Température : ' + data.temp + '°C (ressentie ' + data.feelsLike + '°C)',
+    'Humidité : ' + data.humidity + '%',
+    'Vent : ' + data.wind + ' km/h',
+    data.precipitation > 0 ? 'Précipitations : ' + data.precipitation + ' mm' : ''
+  ].filter(Boolean);
+  if (data.forecast && data.forecast.length) {
+    lines.push('Prévisions :');
+    data.forecast.forEach(function(f) {
+      var dl = '- ' + f.fullDate + ' : ' + f.condition + ', ' + f.min + '–' + f.max + '°C';
+      if (f.precip > 0) dl += ', ' + f.precip + 'mm de pluie';
+      lines.push(dl);
+    });
+  }
+  return lines.join('\n');
+}
+
 /* ── Point d'entrée principal ────────────────────────────── */
 async function search(userMessage) {
   _lastWeatherData = null;
+  _lastWeatherList = [];
   var now = currentDateTimeStr();
   var context = '[ DONNÉES TEMPS RÉEL INJECTÉES PAR LE SYSTÈME ]\nDate et heure actuelles : ' + now + '\n';
 
@@ -631,23 +735,65 @@ async function search(userMessage) {
   }
 
   if (needsWeather(userMessage)) {
-    var explicitCity = extractCity(userMessage);
+    var savedLocs = getSavedLocations();
+    var namedLoc = _matchNamedSavedLocation(userMessage, savedLocs);
+    var explicitCity = namedLoc ? null : extractCity(userMessage);
     var defLoc = await resolveDefaultCityAndCountry();
-    var targetCity = explicitCity || defLoc.city;
-    if (!targetCity && !defLoc.coords) {
-      context += '\n(Position non activée et aucune ville précisée : invite brièvement l\'utilisateur à activer « Ma position » dans le menu Outils ou Paramètres → Profil, ou à préciser sa ville.)';
+
+    var targets = [];
+    if (namedLoc) {
+      targets.push({ label: namedLoc.label, city: namedLoc.city, countryCode: defLoc.countryCode, coords: null });
+    } else if (explicitCity) {
+      targets.push({ label: '', city: explicitCity, countryCode: defLoc.countryCode, coords: null });
+    } else {
+      var seen = {};
+      var pushTarget = function(lbl, city, cc, coords) {
+        var key = String(city || '').toLowerCase().trim();
+        if (!key && !coords) return;
+        if (key && seen[key]) return;
+        if (key) seen[key] = true;
+        if (targets.length < 4) {
+          targets.push({ label: lbl, city: city, countryCode: cc, coords: coords || null });
+        }
+      };
+      if (_isGeoEnabled() && (defLoc.city || defLoc.coords)) {
+        var curLbl = (window.EVAI18n && window.EVAI18n.getLang && window.EVAI18n.getLang() === 'en') ? 'Current location' : 'Position actuelle';
+        pushTarget(savedLocs.length ? curLbl : '', defLoc.city, defLoc.countryCode, defLoc.coords);
+      }
+      savedLocs.forEach(function(sl) {
+        pushTarget(sl.label, sl.city, defLoc.countryCode || 'FR', null);
+      });
+    }
+
+    if (!targets.length) {
+      context += '\n(Position non activée, aucun lieu enregistré et aucune ville précisée : invite brièvement l\'utilisateur à préciser une ville, activer « Ma position » ou ajouter Ville domicile / Ville travail dans Paramètres → Profil.)';
       return context;
     }
-    var weatherData = await fetchWeather(targetCity, defLoc.countryCode, explicitCity ? null : defLoc.coords);
-    // Si une ville extraite par erreur échoue au géocodage, retomber sur la position réelle de l'utilisateur
-    if (!weatherData && explicitCity && (defLoc.city || defLoc.coords)) {
-      weatherData = await fetchWeather(defLoc.city, defLoc.countryCode, defLoc.coords);
-    }
-    if (weatherData) {
-      context += '\n' + weatherData;
+
+    var fetchedList = await Promise.all(targets.map(async function(tg) {
+      var wx = await fetchWeatherStructured(tg.city, tg.countryCode, tg.coords);
+      // Si une ville extraite par erreur échoue au géocodage, retomber sur la position réelle
+      if (!wx && explicitCity && (defLoc.city || defLoc.coords)) {
+        wx = await fetchWeatherStructured(defLoc.city, defLoc.countryCode, defLoc.coords);
+      }
+      if (!wx) return null;
+      if (tg.label) wx.placeLabel = tg.label;
+      return wx;
+    }));
+    var validWx = fetchedList.filter(Boolean);
+    if (validWx.length) {
+      _lastWeatherList = validWx;
+      _lastWeatherData = validWx[0];
+      if (validWx.length === 1) {
+        context += '\n' + _formatWeatherLines(validWx[0]);
+      } else {
+        context += '\n' + validWx.map(function(wx) {
+          return '=== ' + (wx.placeLabel || wx.city) + ' ===\n' + _formatWeatherLines(wx);
+        }).join('\n\n') + '\n\nCONSIGNE: Résume brièvement la météo de CHAQUE lieu (les cartes animées s\'affichent automatiquement).';
+      }
       return context;
     }
-    context += '\n(Impossible de récupérer la météo pour "' + (targetCity || 'votre position') + '")';
+    context += '\n(Impossible de récupérer la météo pour "' + (targets[0].city || 'votre position') + '")';
     return context;
   }
 
@@ -711,6 +857,8 @@ window.EVALocation = {
   getCached: _getCachedGeo,
   resolve:   _detectUserLocation,
   setManualCity: setManualCity,
+  getSavedLocations: getSavedLocations,
+  setSavedLocations: setSavedLocations,
   clear:     _clearGeoCache
 };
 
@@ -722,8 +870,9 @@ window.EVAWebSearch = {
   extractCity:      extractCity,
   fetchWeather:     fetchWeather,
   fetchWeatherStructured: fetchWeatherStructured,
-  getLastWeather:   function() { return _lastWeatherData; },
-  clearLastWeather: function() { _lastWeatherData = null; },
+  getLastWeather:     function() { return _lastWeatherList[0] || _lastWeatherData; },
+  getLastWeatherList: function() { return _lastWeatherList.slice(); },
+  clearLastWeather:   function() { _lastWeatherData = null; _lastWeatherList = []; },
   resolveDefaultCityAndCountry: resolveDefaultCityAndCountry
 };
 

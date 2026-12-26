@@ -823,6 +823,7 @@ function triggerReminder(r) {
    CALENDAR
 ═══════════════════════════════════════════════════ */
 var FR_MONTHS = ['Janvier','Février','Mars','Avril','Mai','Juin','Juillet','Août','Septembre','Octobre','Novembre','Décembre'];
+var EN_MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
 
 function initCalendar() {
   var d = new Date();
@@ -848,14 +849,20 @@ function selectDay(dateStr) {
   _calSelectedDate = (_calSelectedDate === dateStr) ? '' : dateStr;
   renderCalendar();
   var titleEl = document.getElementById('eventsListTitle');
-  if (titleEl) titleEl.textContent = _calSelectedDate ? ('ÉVÉNEMENTS DU ' + _calSelectedDate.split('-').reverse().join('/')) : 'TOUS LES ÉVÉNEMENTS';
+  if (titleEl) {
+    var _isEnT = (window.EVAI18n && typeof window.EVAI18n.getLang === 'function' && window.EVAI18n.getLang() === 'en');
+    titleEl.textContent = _calSelectedDate
+      ? ((_isEnT ? 'EVENTS ON ' : 'ÉVÉNEMENTS DU ') + _calSelectedDate.split('-').reverse().join('/'))
+      : (_isEnT ? 'ALL EVENTS' : 'TOUS LES ÉVÉNEMENTS');
+  }
   _renderFilteredEvents();
 }
 window.selectDay = selectDay;
 
 function renderCalendar() {
   var el = document.getElementById('calMonthYear');
-  if (el) el.textContent = FR_MONTHS[S.calMonth] + ' ' + S.calYear;
+  var _isEnCal = (window.EVAI18n && typeof window.EVAI18n.getLang === 'function' && window.EVAI18n.getLang() === 'en');
+  if (el) el.textContent = (_isEnCal ? EN_MONTHS : FR_MONTHS)[S.calMonth] + ' ' + S.calYear;
   var grid = document.getElementById('calDays');
   if (!grid) return;
   var first = new Date(S.calYear, S.calMonth, 1);

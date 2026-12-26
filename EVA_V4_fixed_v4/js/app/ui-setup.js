@@ -42,6 +42,11 @@ function setupUI() {
     toast(S.ttsOn ? '🔊 Voix activée' : '🔇 Voix désactivée');
   };
   window.toggleWakeWordState = function() {
+    var isDesktopPc = !!(window.eva && (window.eva.app || window.eva.window || window.eva.tts));
+    if (!isDesktopPc) {
+      S.wakeWordOn = false;
+      return;
+    }
     S.wakeWordOn = !S.wakeWordOn;
     if (!S.config) S.config = {};
     S.config.wakeWordOn = S.wakeWordOn;
@@ -90,12 +95,19 @@ function setupUI() {
   if (window.updateProviderBadge) window.updateProviderBadge();
   if (ttsBtn) ttsBtn.addEventListener('click', window.toggleTtsState);
 
-  // WAKE WORD -- demarrage auto delegue a loadProfile (apres Firestore)
+  // WAKE WORD -- strictement sur E.V.A Desktop PC (masqué sur navigateur)
+  var _isDesktopPcUi = !!(window.eva && (window.eva.app || window.eva.window || window.eva.tts));
   var wakeWordBtn = document.getElementById('wakeWordBtn');
   if (wakeWordBtn) {
-    wakeWordBtn.classList.toggle('active', S.wakeWordOn);
-    wakeWordBtn.addEventListener('click', window.toggleWakeWordState);
+    if (_isDesktopPcUi) {
+      wakeWordBtn.classList.toggle('active', S.wakeWordOn);
+      wakeWordBtn.addEventListener('click', window.toggleWakeWordState);
+    } else {
+      wakeWordBtn.style.display = 'none';
+    }
   }
+  var toolWakeBtnInit = document.getElementById('toolWakeBtn');
+  if (toolWakeBtnInit && !_isDesktopPcUi) toolWakeBtnInit.style.display = 'none';
 
   var evaToggleEl = document.getElementById('evaToggleBtn');
   if (evaToggleEl) {
@@ -108,12 +120,15 @@ function setupUI() {
     var dsBtn = document.getElementById('deepSearchBtn');
     var dsSt = document.getElementById('deepSearchState');
     var tSt = document.getElementById('toolTtsState');
+    var wBtn = document.getElementById('toolWakeBtn');
     var wSt = document.getElementById('toolWakeState');
     var gBtn = document.getElementById('toolGeoBtn');
     var gSt = document.getElementById('toolGeoState');
+    var isDesktopPcTools = !!(window.eva && (window.eva.app || window.eva.window || window.eva.tts));
+    if (wBtn) wBtn.style.display = isDesktopPcTools ? '' : 'none';
     var deepOn = !!window._evaDeepSearch;
     var ttsOn = !!(window.S && window.S.ttsOn);
-    var wakeOn = !!(window.S && window.S.wakeWordOn);
+    var wakeOn = isDesktopPcTools && !!(window.S && window.S.wakeWordOn);
     var geoOn = !!(window.S && window.S.config && window.S.config.geolocationEnabled);
     if (dsBtn) dsBtn.classList.toggle('active', deepOn);
     if (dsSt) dsSt.classList.toggle('on', deepOn);

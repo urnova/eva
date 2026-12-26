@@ -436,7 +436,13 @@ body::before {
         <img src="/assets/images/eva-logo.png" alt="E.V.A">
         <span class="ob-ver">V1.0 STABLE</span>
       </div>
-      <div class="ob-step-meta" id="obStepCounter">Chargement…</div>
+      <div style="display:flex;align-items:center;gap:10px;">
+        <div style="display:inline-flex;border:1px solid var(--border);border-radius:999px;overflow:hidden;background:rgba(255,255,255,0.03);">
+          <button type="button" id="obLangBtnFr" onclick="setObUiLang('fr')" style="border:none;padding:3px 9px;font-size:0.68em;font-weight:700;cursor:pointer;background:rgba(0,212,255,0.18);color:var(--cyan);">FR</button>
+          <button type="button" id="obLangBtnEn" onclick="setObUiLang('en')" style="border:none;padding:3px 9px;font-size:0.68em;font-weight:700;cursor:pointer;background:transparent;color:var(--text-muted);">EN</button>
+        </div>
+        <div class="ob-step-meta" id="obStepCounter">Chargement…</div>
+      </div>
     </div>
 
     <div class="ob-progress"><div class="ob-progress-bar" id="obProgressBar"></div></div>
@@ -467,11 +473,36 @@ body::before {
         <input id="obDisplayName" type="text" class="ob-input" maxlength="60" placeholder="Votre prénom ou pseudo" oninput="updateAvatarPreview()">
       </div>
 
-      <div class="ob-field">
-        <label class="ob-label" for="obCity">Ville (optionnel — pour la météo locale)</label>
-        <input id="obCity" type="text" class="ob-input" maxlength="80" placeholder="Ex : Lyon, Paris, Montréal…">
-        <div class="ob-hint">Laissez vide si vous ne souhaitez pas renseigner votre ville.</div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin-bottom:14px;">
+        <div class="ob-field" style="margin:0;">
+          <label class="ob-label" for="obUiLang" id="obLblUiLang">Langue de l'interface</label>
+          <select id="obUiLang" class="ob-select" onchange="setObUiLang(this.value)">
+            <option value="fr" selected>🇫🇷 Français</option>
+            <option value="en">🇬🇧 English</option>
+            <option value="auto">🌐 Automatique (navigateur)</option>
+          </select>
+        </div>
+        <div class="ob-field" style="margin:0;">
+          <label class="ob-label" for="obRespLang" id="obLblRespLang">Langue de réponse d'E.V.A</label>
+          <select id="obRespLang" class="ob-select">
+            <option value="fr" selected>🇫🇷 Français</option>
+            <option value="en">🇬🇧 English</option>
+            <option value="es">🇪🇸 Español</option>
+          </select>
+        </div>
       </div>
+
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;">
+        <div class="ob-field" style="margin:0;">
+          <label class="ob-label" for="obHomeCity" id="obLblHomeCity">Ville domicile (optionnel)</label>
+          <input id="obHomeCity" type="text" class="ob-input" maxlength="80" placeholder="Ex : Feurs, Lyon…">
+        </div>
+        <div class="ob-field" style="margin:0;">
+          <label class="ob-label" for="obWorkCity" id="obLblWorkCity">Ville travail / boulot (optionnel)</label>
+          <input id="obWorkCity" type="text" class="ob-input" maxlength="80" placeholder="Ex : Lyon, Paris…">
+        </div>
+      </div>
+      <div class="ob-hint" id="obCityHint">Si vous laissez vide, E.V.A vous demandera la ville pour la météo.</div>
     </section>
 
     <!-- ÉTAPE 2 : MOTEUR IA -->
@@ -511,7 +542,7 @@ body::before {
             <img src="/assets/images/eva-icon.png" alt="EVA IA" width="28" height="28" style="border-radius:7px;object-fit:contain;">
           </div>
           <div class="ob-prov-name">EVA IA</div>
-          <div class="ob-prov-desc">Vesper 2B · Solstice 4B (GGUF / WebGPU)<br><span style="color:var(--amber);font-weight:600;">Prochainement</span></div>
+          <div class="ob-prov-desc">Lyria 1 (E2B) · Vega 1 (E4B)<br><span style="color:var(--amber);font-weight:600;">Prochainement</span></div>
         </div>
 
         <div class="ob-prov-card uncensored" data-prov="eva-uncensored" onclick="selectProvider('eva-uncensored')">
@@ -523,7 +554,7 @@ body::before {
             </span>
           </div>
           <div class="ob-prov-name">EVA IA <span style="color:#f87171;">Uncensored</span></div>
-          <div class="ob-prov-desc">Sans filtre · Vesper 2B / Solstice 4B<br><span style="color:#fca5a5;font-weight:600;">Non censuré</span> · <span style="color:var(--amber);font-weight:600;">Prochainement</span></div>
+          <div class="ob-prov-desc">Sans filtre · Lyria 1 / Vega 1<br><span style="color:#fca5a5;font-weight:600;">Non censuré</span> · <span style="color:var(--amber);font-weight:600;">Prochainement</span></div>
         </div>
       </div>
 
@@ -540,7 +571,7 @@ body::before {
       </div>
 
       <div id="obEvaBox" class="ob-callout cyan" style="display:none;border-color:rgba(168,85,247,0.4);background:rgba(168,85,247,0.08);color:#e9d5ff;">
-        <strong>EVA IA [LOCAL] — Prochainement :</strong> les bases d'installation (<code>EVA Vesper 2B</code>, <code>EVA Solstice 4B</code>) sont prêtes. En attendant la publication des binaires finaux, nous vous recommandons de garder <strong>Pollinations</strong> ou <strong>Google Gemini</strong>.
+        <strong>EVA IA [LOCAL] — Prochainement :</strong> la gamme <strong>EVA Origin v1</strong> (<code>EVA Lyria 1</code> E2B, <code>EVA Vega 1</code> E4B) sera disponible après validation finale. En attendant, nous recommandons <strong>Pollinations</strong> ou <strong>Google Gemini</strong>.
       </div>
 
       <div id="obUncBox" class="ob-callout red" style="display:none;">
@@ -664,6 +695,7 @@ body::before {
 </main>
 
 <script src="/js/core/firebase-config.js"></script>
+<script src="/js/app/i18n.js"></script>
 <script>
 (function() {
   'use strict';
@@ -674,8 +706,78 @@ body::before {
   var existingProfile = {};
   var selectedProvider = 'gemini';
   var selectedInterests = [];
+  var obUiLangPref = 'fr';
   var isDesktop = !!(window.eva && typeof window.eva.openExternal === 'function') ||
                   (window.location && window.location.protocol === 'file:');
+
+  var OB_TEXT = {
+    fr: {
+      t1: 'BIENVENUE SUR E.V.A', s1: 'Configurons votre espace personnel en moins d\'une minute. Vous pourrez tout modifier dans les Paramètres.',
+      lblName: 'Comment E.V.A doit-elle vous appeler ?', lblUiLang: "Langue de l'interface", lblRespLang: "Langue de réponse d'E.V.A",
+      lblHome: 'Ville domicile (optionnel)', lblWork: 'Ville travail / boulot (optionnel)',
+      cityHint: 'Si vous laissez vide, E.V.A vous demandera la ville pour la météo.',
+      t2: 'CHOISISSEZ VOTRE MOTEUR IA', s2: 'Commencez gratuitement dans le cloud ou préparez vos modèles locaux E.V.A.',
+      t3: 'VOIX & PRÉFÉRENCES', s3: 'Personnalisez la voix d\'E.V.A et les options actives au démarrage.',
+      t4: 'MÉMOIRE INITIALE', s4: 'Sélectionnez quelques repères (optionnel) pour qu\'E.V.A s\'adapte à vous dès le premier message.',
+      t5: 'PRESQUE PRÊT', s5: 'Validez les conditions d\'utilisation pour ouvrir votre espace E.V.A V1.0.',
+      prev: '← Retour', next: 'Continuer →', finish: 'Commencer avec E.V.A ✓', step: 'Étape'
+    },
+    en: {
+      t1: 'WELCOME TO E.V.A', s1: 'Let\'s set up your workspace in under a minute. Everything can be changed later in Settings.',
+      lblName: 'What should E.V.A call you?', lblUiLang: 'Interface language', lblRespLang: 'E.V.A reply language',
+      lblHome: 'Home city (optional)', lblWork: 'Work city (optional)',
+      cityHint: 'If left empty, E.V.A will ask for the city when you check the weather.',
+      t2: 'CHOOSE YOUR AI ENGINE', s2: 'Start for free in the cloud or explore upcoming local E.V.A models.',
+      t3: 'VOICE & PREFERENCES', s3: 'Customize E.V.A\'s voice and startup options.',
+      t4: 'INITIAL MEMORY', s4: 'Pick a few optional topics so E.V.A adapts from your very first message.',
+      t5: 'ALMOST READY', s5: 'Accept the terms to open your E.V.A V1.0 workspace.',
+      prev: '← Back', next: 'Continue →', finish: 'Start with E.V.A ✓', step: 'Step'
+    }
+  };
+
+  function _obLang() {
+    if (window.EVAI18n && window.EVAI18n.getLang) return window.EVAI18n.getLang();
+    if (obUiLangPref === 'auto') return /^en\b/i.test(navigator.language || '') ? 'en' : 'fr';
+    return obUiLangPref === 'en' ? 'en' : 'fr';
+  }
+  function applyObTranslations() {
+    var tx = OB_TEXT[_obLang()] || OB_TEXT.fr;
+    var q = function(id, val) { var el = document.getElementById(id); if (el) el.textContent = val; };
+    var setStepTxt = function(n, t, s) {
+      var st = document.getElementById('obStep' + n);
+      if (!st) return;
+      var h = st.querySelector('h1, h2');
+      var p = st.querySelector('.ob-sub');
+      if (h) h.textContent = t;
+      if (p) p.textContent = s;
+    };
+    setStepTxt(1, tx.t1, tx.s1); setStepTxt(2, tx.t2, tx.s2); setStepTxt(3, tx.t3, tx.s3);
+    setStepTxt(4, tx.t4, tx.s4); setStepTxt(5, tx.t5, tx.s5);
+    q('obLblUiLang', tx.lblUiLang); q('obLblRespLang', tx.lblRespLang);
+    q('obLblHomeCity', tx.lblHome); q('obLblWorkCity', tx.lblWork); q('obCityHint', tx.cityHint);
+    var nameLblSpan = document.querySelector('label[for="obDisplayName"] span');
+    if (nameLblSpan) nameLblSpan.textContent = tx.lblName;
+    var prevBtn = document.getElementById('obPrevBtn');
+    var nextBtn = document.getElementById('obNextBtn');
+    if (prevBtn) prevBtn.textContent = tx.prev;
+    if (nextBtn) nextBtn.textContent = currentStep === TOTAL_STEPS ? tx.finish : tx.next;
+    var counter = document.getElementById('obStepCounter');
+    if (counter) counter.textContent = tx.step + ' ' + currentStep + ' / ' + TOTAL_STEPS;
+    var bFr = document.getElementById('obLangBtnFr');
+    var bEn = document.getElementById('obLangBtnEn');
+    var curL = _obLang();
+    if (bFr) { bFr.style.background = curL === 'fr' ? 'rgba(0,212,255,0.18)' : 'transparent'; bFr.style.color = curL === 'fr' ? 'var(--cyan)' : 'var(--text-muted)'; }
+    if (bEn) { bEn.style.background = curL === 'en' ? 'rgba(0,212,255,0.18)' : 'transparent'; bEn.style.color = curL === 'en' ? 'var(--cyan)' : 'var(--text-muted)'; }
+  }
+  function setObUiLang(val) {
+    obUiLangPref = (val === 'en' || val === 'auto') ? val : 'fr';
+    var sel = document.getElementById('obUiLang');
+    if (sel) sel.value = obUiLangPref;
+    if (window.EVAI18n && window.EVAI18n.setLang) window.EVAI18n.setLang(obUiLangPref, { skipApply: true, silent: true });
+    if (document.documentElement) document.documentElement.setAttribute('lang', _obLang());
+    applyObTranslations();
+  }
+  window.setObUiLang = setObUiLang;
 
   function showErr(msg) {
     var el = document.getElementById('obError');
@@ -776,8 +878,8 @@ body::before {
     if (prevBtn) prevBtn.style.visibility = currentStep === 1 ? 'hidden' : 'visible';
     if (nextBtn) {
       nextBtn.disabled = false;
-      nextBtn.textContent = currentStep === TOTAL_STEPS ? 'Commencer avec E.V.A ✓' : 'Continuer →';
     }
+    applyObTranslations();
     if (currentStep === TOTAL_STEPS) updateSummary();
   }
 
@@ -849,12 +951,18 @@ body::before {
 
     try {
       var displayName = ((document.getElementById('obDisplayName') || {}).value || existingProfile.displayName || 'Utilisateur').trim();
-      var city = ((document.getElementById('obCity') || {}).value || '').trim();
+      var homeCity = ((document.getElementById('obHomeCity') || {}).value || '').trim();
+      var workCity = ((document.getElementById('obWorkCity') || {}).value || '').trim();
+      var city = homeCity;
+      var respLang = ((document.getElementById('obRespLang') || {}).value) || 'fr';
+      var savedLocs = [];
+      if (homeCity) savedLocs.push({ id: 'home', label: 'Domicile', city: homeCity });
+      if (workCity) savedLocs.push({ id: 'work', label: 'Travail', city: workCity });
       var gemKey = ((document.getElementById('obGeminiKey') || {}).value || '').trim();
       var voiceProvider = ((document.getElementById('obVoiceProvider') || {}).value) || 'edge-neural';
       var adaptation = !!(document.getElementById('obAdaptation') && document.getElementById('obAdaptation').checked);
       var geoEnabled = !!(document.getElementById('obGeo') && document.getElementById('obGeo').checked);
-      var wakeWord = !!(document.getElementById('obWakeWord') && document.getElementById('obWakeWord').checked);
+      var wakeWord = isDesktop && !!(document.getElementById('obWakeWord') && document.getElementById('obWakeWord').checked);
       var autoLaunch = !!(document.getElementById('obAutoLaunch') && document.getElementById('obAutoLaunch').checked);
       var cookiesOk = !!(document.getElementById('obAcceptCookies') && document.getElementById('obAcceptCookies').checked);
       var style = ((document.getElementById('obStyle') || {}).value) || 'equilibre';
@@ -866,6 +974,9 @@ body::before {
         onboardingCompleted: true,
         onboardingCompletedAt: nowIso,
         displayName: existingProfile.certifiedDisplayName || displayName,
+        nickname: existingProfile.nickname || displayName,
+        lang: respLang,
+        uiLang: obUiLangPref,
         adaptationEnabled: adaptation,
         legalAccepted: {
           terms: true,
@@ -877,11 +988,14 @@ body::before {
         preferences: Object.assign({}, existingProfile.preferences || {}, {
           aiProvider: effectiveProvider,
           voiceProvider: voiceProvider,
-          voiceLang: 'fr-FR',
+          voiceLang: respLang === 'en' ? 'en-US' : (respLang === 'es' ? 'es-ES' : 'fr-FR'),
+          uiLang: obUiLangPref,
           speechRate: 1.0,
           geolocationEnabled: geoEnabled,
-          wakeWordEnabled: wakeWord,
+          wakeWordOn: isDesktop ? wakeWord : false,
+          wakeWordEnabled: isDesktop ? wakeWord : false,
           autoLaunch: isDesktop ? autoLaunch : false,
+          savedLocations: savedLocs,
           manualCity: city || ''
         }, gemKey ? { geminiApiKey: gemKey } : {})
       };
@@ -981,10 +1095,16 @@ body::before {
       }
     }
 
-    var cityInput = document.getElementById('obCity');
-    if (cityInput && (existingProfile.city || (existingProfile.preferences && existingProfile.preferences.manualCity))) {
-      cityInput.value = existingProfile.city || existingProfile.preferences.manualCity;
-    }
+    var homeInput = document.getElementById('obHomeCity');
+    var workInput = document.getElementById('obWorkCity');
+    var savedArr = (existingProfile.preferences && Array.isArray(existingProfile.preferences.savedLocations)) ? existingProfile.preferences.savedLocations : [];
+    var hEntry = savedArr.find(function(x) { return x && x.id === 'home'; });
+    var wEntry = savedArr.find(function(x) { return x && x.id === 'work'; });
+    if (homeInput) homeInput.value = (hEntry && hEntry.city) || existingProfile.city || (existingProfile.preferences && existingProfile.preferences.manualCity) || '';
+    if (workInput && wEntry && wEntry.city) workInput.value = wEntry.city;
+    setObUiLang(existingProfile.uiLang || (existingProfile.preferences && existingProfile.preferences.uiLang) || (window.EVAI18n ? window.EVAI18n.getPref() : 'fr'));
+    var respSel = document.getElementById('obRespLang');
+    if (respSel && existingProfile.lang) respSel.value = existingProfile.lang;
 
     var initProv = (existingProfile.preferences && existingProfile.preferences.aiProvider) || 'gemini';
     if (['gemini', 'pollinations', 'eva', 'eva-uncensored'].indexOf(initProv) === -1) initProv = 'gemini';
