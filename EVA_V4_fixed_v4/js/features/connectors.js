@@ -970,14 +970,14 @@
 
   function buildSystemPromptAddendum(opts) {
     opts = opts || {};
-    var q = String(opts.query || '');
-    var hasQuery = q.length > 0;
-    var needCal = !hasQuery || /\b(agenda|calendrier|rdv|rendez[-\s]?vous|[eé]v[eé]nements?|planning|demain|semaine|planifi\w*|programme\w*)\b/i.test(q);
-    var needMail = !hasQuery || /\b(mails?|e-?mails?|gmail|astral\s*mail|courriels?|bo[iî]te|message\s+[àa]|envoi\w*|r[eé]pond\w*|contacts?)\b/i.test(q);
-    var needDrive = !hasQuery || /\b(drive|google\s+drive|fichiers?|documents?|partag\w*)\b/i.test(q);
-    var needGithub = !hasQuery || /\b(github|repo|d[eé]p[oô]ts?|issue\w*|commit\w*|pull\s*request)\b/i.test(q);
-    var needSocial = !hasQuery || /\b(slack|discord|webhook|salon|canal)\b/i.test(q);
-    var needCustom = !hasQuery || /\b(mcp|codemod|connecteur\w*|outil\w*|notion|linear|spotify)\b/i.test(q);
+    var noFilter = (opts.query === undefined);
+    var q = String(opts.query || '').trim();
+    var needCal = noFilter || /\b(agenda|calendrier|rdv|rendez[-\s]?vous|[eé]v[eé]nements?|planning|demain|semaine|planifi\w*|programme\w*)\b/i.test(q);
+    var needMail = noFilter || /\b(mails?|e-?mails?|gmail|astral\s*mail|courriels?|bo[iî]te|message\s+[àa]|envoi\w*|r[eé]pond\w*|contacts?)\b/i.test(q);
+    var needDrive = noFilter || /\b(drive|google\s+drive|fichiers?|documents?|partag\w*)\b/i.test(q);
+    var needGithub = noFilter || /\b(github|repo|d[eé]p[oô]ts?|issue\w*|commit\w*|pull\s*request)\b/i.test(q);
+    var needSocial = noFilter || /\b(slack|discord|webhook|salon|canal)\b/i.test(q);
+    var needCustom = noFilter || /\b(mcp|codemod|connecteur\w*|outil\w*|notion|linear|spotify)\b/i.test(q);
 
     var st = loadState();
     var parts = [];
@@ -990,7 +990,7 @@
       } else {
         compactActive.push('Agenda');
       }
-    } else disabled.push('Google Agenda');
+    } else if (needCal) disabled.push('Google Agenda');
 
     if (st.gmail.mode !== 'off') {
       if (needMail) {
@@ -998,7 +998,7 @@
       } else {
         compactActive.push('Gmail');
       }
-    } else disabled.push('Gmail');
+    } else if (needMail) disabled.push('Gmail');
 
     var astralMailSum = (w.EVAAstral && typeof w.EVAAstral.getAstralIdentitySummary === 'function')
       ? w.EVAAstral.getAstralIdentitySummary() : null;
@@ -1016,7 +1016,7 @@
       } else {
         compactActive.push('Drive');
       }
-    } else disabled.push('Google Drive');
+    } else if (needDrive) disabled.push('Google Drive');
 
     if (needMail) {
       parts.push('• Contacts: [ACTION:{"type":"eva_contact","op":"upsert|delete|list","name":"...","email":"...","phone":"opt","notes":"opt"}].');
@@ -1033,7 +1033,7 @@
     }
     if (st.customMcps && st.customMcps.length) {
       st.customMcps.forEach(function(m) {
-        if (m.enabled === false) { disabled.push(m.name); return; }
+        if (m.enabled === false) { if (needCustom) disabled.push(m.name); return; }
         if (needCustom) {
           if (m.type === 'codemod') {
             parts.push('• CodeMode « ' + m.name + ' »: [ACTION:{"type":"codemod_call","connector":"' + m.name + '","args":{...}}]');
@@ -1062,7 +1062,7 @@
         }).join(', ');
       }
     }
-    if (disabled.length && (needCal || needMail || needDrive || needCustom || !hasQuery)) {
+    if (disabled.length) {
       out += '\nDésactivés (Paramètres → Connecteurs): ' + disabled.join(', ') + '.';
     }
     return out;

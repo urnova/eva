@@ -214,15 +214,16 @@ function setupUI() {
     // Apply tone to state
     S.tone = tone;
     closeToneMenu();
-    /* Mode Code : désactiver la voix automatiquement */
-    if (tone === 'code') {
-      if (window.EVATTS && !window.EVATTS.getMuted()) {
-        S.ttsOn = false;
-        if (window.EVATTS) window.EVATTS.setMuted(true);
-        var ttsBtn = document.getElementById('ttsBtn');
-        if (ttsBtn) ttsBtn.classList.remove('active');
-        toast('🔇 Mode Code — voix désactivée', 'info');
-      }
+    /* Mode Code : désactiver la voix proprement sans verrouiller EVATTS._muted */
+    if (tone === 'code' && S.ttsOn) {
+      S.ttsOn = false;
+      if (!S.config) S.config = {};
+      S.config.ttsOn = false;
+      saveCfg();
+      if (window.EVATTS && typeof window.EVATTS.stopTTS === 'function') window.EVATTS.stopTTS();
+      if (window.updateTtsBtn) window.updateTtsBtn();
+      if (window.syncChatToolsUI) window.syncChatToolsUI();
+      toast('🔇 Mode Code — voix désactivée', 'info');
     }
   };
   // Close dropdown on outside click
@@ -231,6 +232,13 @@ function setupUI() {
     if (wrap && !wrap.contains(e.target)) closeToneMenu();
     var toolsWrap = document.getElementById('chatToolsWrap');
     if (toolsWrap && !toolsWrap.contains(e.target) && window.closeChatToolsMenu) closeChatToolsMenu();
+    var rWrap = document.getElementById('reasoningWrap');
+    if (rWrap && !rWrap.contains(e.target)) {
+      var rb = document.getElementById('reasoningBtn');
+      var rd = document.getElementById('reasoningDropdown');
+      if (rb) { rb.classList.remove('open'); rb.setAttribute('aria-expanded', 'false'); }
+      if (rd) rd.classList.remove('open');
+    }
     /* Fermer le dropdown modèle si clic ailleurs */
     var modelWrap = document.getElementById('convModelWrap');
     if (modelWrap && !modelWrap.contains(e.target)) {
@@ -240,15 +248,18 @@ function setupUI() {
       if (md) md.classList.remove('open');
     }
   });
-  // Close on Escape
+  // Close composer menus & open modals on Escape
   document.addEventListener('keydown', function(e) {
     if (e.key === 'Escape') {
-      closeToneMenu();
-      if (window.closeChatToolsMenu) closeChatToolsMenu();
-      var mb = document.getElementById('convModelBtn');
-      var md = document.getElementById('modelDropdown');
-      if (mb) { mb.classList.remove('open'); mb.setAttribute('aria-expanded','false'); }
-      if (md) md.classList.remove('open');
+      if (window.closeAllComposerMenus) window.closeAllComposerMenus();
+      var nm = document.getElementById('noteModal');
+      if (nm && nm.classList.contains('open') && window.closeNoteModal) closeNoteModal();
+      var em = document.getElementById('eventModal');
+      if (em && em.classList.contains('open') && window.closeEventModal) closeEventModal();
+      var sm = document.getElementById('settingsModal');
+      if (sm && sm.classList.contains('open') && window.closeSettings) closeSettings();
+      var rm = document.getElementById('reportModal');
+      if (rm && (rm.style.display === 'flex' || rm.classList.contains('open')) && window.closeReportModal) closeReportModal();
     }
   });
 
@@ -329,11 +340,13 @@ function setupUI() {
   if (calPrevBtn) calPrevBtn.addEventListener('click', function() {
     S.calMonth--; if (S.calMonth < 0) { S.calMonth = 11; S.calYear--; }
     renderCalendar();
+    if (typeof loadEvents === 'function') loadEvents();
   });
   var calNextBtn = document.getElementById('calNextBtn');
   if (calNextBtn) calNextBtn.addEventListener('click', function() {
     S.calMonth++; if (S.calMonth > 11) { S.calMonth = 0; S.calYear++; }
     renderCalendar();
+    if (typeof loadEvents === 'function') loadEvents();
   });
 
   // Notes
@@ -371,7 +384,7 @@ window._initPathRouter = function() {
   } else {
     var view = p.replace(/^\/chat\//, '') || 'chat';
     if (view === 'agenda') view = 'calendar';
-    var valid = ['notes','calendar','mail','cloudworks','reports','visionRepair','visionAssist'];
+    var valid = ['notes','calendar','mail','drive','cloudworks','reports','visionRepair','visionAssist'];
     if (valid.indexOf(view) !== -1) {
       setTimeout(function() { setView(view); }, 900);
     }

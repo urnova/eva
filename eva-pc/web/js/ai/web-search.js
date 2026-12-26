@@ -8,14 +8,14 @@
 /* ── Patterns déclenchant une recherche ──────────────────── */
 var SEARCH_TRIGGERS = [
   /\b(météo|meteo|temps|weather|température|température|pluie|neige|soleil|nuage|vent|orage|brouillard|chaud|froid|degré|°)\b/i,
-  /\b(actualités?|actus?|news|nouvelles?|information|dernier|récents?|aujourd'hui|ce soir|cette semaine|en ce moment|en direct)\b/i,
-  /\b(qui est|c'est qui|c'est quoi|qu'est-ce que|qu est ce que|what is|who is|c'est quoi|c'est qui|dis.?moi qui|dis.?moi quoi)\b/i,
+  /\b(actualités?|actus?|news|nouvelles?\s+du\s+jour|dernières?\s+infos?|dernières?\s+nouvelles?|en\s+direct)\b/i,
+  /\b(qui est|c'est qui|c'est quoi|qu'est-ce que|qu est ce que|what is|who is|dis.?moi qui|dis.?moi quoi)\b/i,
   /\b(prix|tarifs?|coûts?|cours|taux|bitcoin|crypto|bourse|actions?|marché|euro|dollar|action google|action apple|action tesla|wall street|nasdaq|cac 40|dow jones)\b/i,
   /\b(résultats?|scores?|matchs?|classement|champions?|ligue|liga|coupe|victoire)\b/i,
-  /\b(définitions?|définir|signification|que veut dire|qu'est-ce que signifie|c'est quoi)\b/i,
+  /\b(définitions?|définir|signification|que veut dire|qu'est-ce que signifie)\b/i,
   /\b(heure|time|horaire|fuseau)\b.{0,20}\b(à|au|en|de)\b/i,
   /\b(sorties?|programme|films?|séances?|spectacles?|concerts?)\b/i,
-  /\b(recette|ingrédients?|comment faire|comment préparer)\b/i,
+  /\b(recettes?\s+de|ingrédients?\s+pour)\b/i,
   /cherche|recherche|trouve|google|internet|en ligne|sur le web/i,
   /\b(mets.{0,15}(jour|à jour)|mise.{0,10}jour|update|dernières? infos?|dernières? nouvelles?)\b/i,
   /\b(situation actuelle|état actuel|point sur|bilan|résumé des|qu'en est.il de)\b/i
@@ -81,30 +81,38 @@ var WMO_CODES = {
 
 /* ── Déclencheurs supplémentaires pour les modèles locaux ───
    LM Studio / Ollama / Qwen / EVA n'ont pas accès à internet.
-   On déclenche la recherche sur toute question factuelle.
+   Ciblés sur les vraies questions factuelles / d'actualité uniquement
+   (jamais sur "?" ou les tournures conversationnelles / code).
 ──────────────────────────────────────────────────────────── */
 var LOCAL_EXTRA_TRIGGERS = [
-  /\?/,
-  /\b(qui est|c'est qui|c'est quoi|qu['']est.{0,5}ce que?|what is|who is|how is)\b/i,
-  /\b(est-ce que|est ce que|dis.{0,5}moi|explique.{0,5}moi|parle.{0,5}moi)\b/i,
-  /\b(connais|sais.{0,10}si|peux.{0,10}dire|peux.{0,10}expliquer|pourrais.{0,10}expliquer)\b/i,
-  /\b(dernière|récente|nouveau|nouvel|nouvelle|actuel|actuellement|maintenant)\b/i,
-  /\b(version|sortie|lancé|lancée|publié|publiée|annoncé|annoncée)\b/i,
-  /\b(invente|inventé|créé|fondé|développé|découvert|construit)\b/i,
-  /\b(capital|président|premier ministre|chef|dirige|dirig|gouverne)\b/i,
-  /\b(population|superficie|monnaie|langue|nationalité)\b/i,
-  /\b(film|série|livre|roman|album|chanson|artiste|groupe)\b/i
+  /\b(qui est|c'est qui|c'est quoi|qu['’]est-ce que c'est|what is|who is)\b/i,
+  /\b(dernière\s+version|sortie?\s+de|date\s+de\s+sortie|annoncé\s+par|publié\s+en)(?=\s|$|[?!.,;:])/i,
+  /\b(qui\s+a\s+(?:inventé|créé|fondé|développé|découvert|écrit|réalisé))(?=\s|$|[?!.,;:])/i,
+  /\b(capitale\s+de|président\s+de|premier\s+ministre|population\s+de|superficie\s+de|monnaie\s+de)(?=\s|$|[?!.,;:])/i
 ];
+
+function _isNonSearchPrompt(msg) {
+  var s = String(msg || '').trim();
+  if (s.length < 5) return true;
+  if (/^(salut|bonjour|bonsoir|coucou|hey|hello|yo|merci|ok|d'accord|super|parfait|ça va|comment ça va|comment tu vas)[!?.…\s]*$/i.test(s)) return true;
+  var explicitWeb = /\b(cherche\s+sur\s+internet|sur\s+le\s+web|documentation\s+r[eé]cente|derni[eè]re\s+version)\b/i.test(s);
+  if (!explicitWeb && (/```/.test(s) || /(?:^|\s)(?:function\s+\w+|const\s+\w+\s*=|import\s+\w+|SELECT\s+\*|Traceback|SyntaxError|console\.log\()/i.test(s))) {
+    return true;
+  }
+  return false;
+}
 
 /* ── Helpers ─────────────────────────────────────────────── */
 function needsSearch(msg) {
+  if (_isNonSearchPrompt(msg)) return false;
   return SEARCH_TRIGGERS.some(function(r) { return r.test(msg); });
 }
 
-/* ── Variante plus agressive pour les modèles locaux ────── */
+/* ── Variante factuelle ciblée pour les modèles locaux ──── */
 function needsSearchLocal(msg) {
+  if (_isNonSearchPrompt(msg)) return false;
   if (needsSearch(msg)) return true;
-  if (!msg || msg.trim().length < 8) return false;
+  if (!msg || msg.trim().length < 10) return false;
   return LOCAL_EXTRA_TRIGGERS.some(function(r) { return r.test(msg); });
 }
 

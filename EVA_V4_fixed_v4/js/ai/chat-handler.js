@@ -104,15 +104,20 @@ async function sendMessage(userMessage, options) {
       if (options.skipHistory) {
         msgPayload = [{ role: 'user', content: userMessage }];
       } else {
+        const storedUserMsg = (typeof options.historyUserMessage === 'string' && options.historyUserMessage.trim())
+          ? options.historyUserMessage
+          : userMessage;
         conversationContext.push({
           role: 'user',
-          content: userMessage
+          content: storedUserMsg
         });
         const contextLimit = (liveCfg && liveCfg.contextLength) || 10;
         if (conversationContext.length > contextLimit * 2) {
           conversationContext = conversationContext.slice(-contextLimit * 2);
         }
-        msgPayload = conversationContext;
+        msgPayload = storedUserMsg === userMessage
+          ? conversationContext
+          : conversationContext.slice(0, -1).concat([{ role: 'user', content: userMessage }]);
       }
 
       // Construire le prompt système

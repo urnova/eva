@@ -49,21 +49,35 @@ async function _callStatelessJsonProvider(activeProv, extractPrompt) {
   var cfg = S.config || {};
   var jsonSys = 'Tu es un archiviste JSON strict. Renvoie UNIQUEMENT un objet JSON valide sans aucun texte autour ni balise markdown.';
 
-  // 1. Google Gemini
+  // 1. Google Gemini (thinkingBudget: 0 pour éviter les milliers de tokens de réflexion sur l'extraction JSON)
   if (activeProv === 'gemini' && cfg.geminiApiKey) {
     var gModel = cfg.geminiModel || 'gemini-2.5-flash';
-    var gResp = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(gModel) + ':generateContent?key=' + encodeURIComponent(cfg.geminiApiKey.trim()), {
+    var gUrl = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(gModel) + ':generateContent?key=' + encodeURIComponent(cfg.geminiApiKey.trim());
+    var gBaseGen = { responseMimeType: 'application/json', temperature: 0.1 };
+    var gResp = await fetch(gUrl, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: jsonSys }] },
         contents: [{ role: 'user', parts: [{ text: extractPrompt }] }],
-        generationConfig: { responseMimeType: 'application/json', temperature: 0.1 }
+        generationConfig: Object.assign({}, gBaseGen, { thinkingConfig: { thinkingBudget: 0 } })
       })
     });
+    if (gResp.status === 400) {
+      gResp = await fetch(gUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: jsonSys }] },
+          contents: [{ role: 'user', parts: [{ text: extractPrompt }] }],
+          generationConfig: gBaseGen
+        })
+      });
+    }
     if (gResp.ok) {
       var gData = await gResp.json();
       var gTxt = ((gData && gData.candidates && gData.candidates[0] && gData.candidates[0].content && gData.candidates[0].content.parts) || [])
+        .filter(function(p) { return p && !p.thought; })
         .map(function(p) { return p.text || ''; }).join('').trim();
       if (gTxt) return { text: gTxt, label: 'Gemini' };
     }
@@ -137,7 +151,7 @@ async function _callStatelessJsonProvider(activeProv, extractPrompt) {
       if (typeof provInst.initialize === 'function') {
         await provInst.initialize().catch(function() {});
       }
-      var res = await provInst.sendMessage([{ role: 'user', content: extractPrompt }], jsonSys);
+      var res = await provInst.sendMessage([{ role: 'user', content: extractPrompt }], jsonSys, { reasoningEnabled: false });
       if (res && res.success && res.content) {
         return { text: String(res.content).trim(), label: activeProv };
       }
@@ -146,11 +160,22 @@ async function _callStatelessJsonProvider(activeProv, extractPrompt) {
   return null;
 }
 
+var _MEM_PHATIC_RE = /^(?:(?:salut|bonjour|bonsoir|coucou|hello|hey|merci(?:\s+beaucoup)?|ok(?:ay)?|d['’]accord|oui|non|super|parfait|g[eé]nial|nickel|continue|vas[-\s]?y|top|cool|bon|allez|c['’]est\s+bon|[cç]a\s+va)[\s,!?.…]*){1,3}$/i;
+var _MEM_SELF_CUE_RE = /\b(je|j['’]|mon|ma|mes|moi|nous|notre|nos|m['’]appelle|habite|vis|travaille|bosse|[eé]tudie|copine|copain|femme|mari|fianc[eé]\w*|p[eè]re|m[eè]re|fr[eè]re|s[oœ]ur|ami\w*|famille|aime|adore|d[eé]teste|pr[eé]f[eè]re|passion\w*|projet\w*|anniversaire|[aâ]ge|ans|oublie|supprime|souviens|m[eé]moire|cerveau)\b/i;
+
 async function extractUserInsights(lastUserMsg, lastEvaMsg) {
   if (!S.user || !S.adaptationEnabled) return;
 
   var cleanLastUser = _sanitizeMsgForMemory(lastUserMsg);
   if (_looksLikePureToolCommand(cleanLastUser)) {
+    return;
+  }
+  if (!cleanLastUser || cleanLastUser.length < 8 || _MEM_PHATIC_RE.test(cleanLastUser.trim())) {
+    return;
+  }
+  var activeProv = (window.getActiveProvider && window.getActiveProvider()) || (S.config && S.config.aiProvider) || 'gemini';
+  var isLocalMonoGpu = ['eva', 'eva-uncensored', 'qwen', 'lmstudio', 'ollama'].indexOf(activeProv) !== -1;
+  if (isLocalMonoGpu && !_MEM_SELF_CUE_RE.test(cleanLastUser)) {
     return;
   }
 

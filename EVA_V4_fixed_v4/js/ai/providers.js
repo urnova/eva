@@ -922,14 +922,16 @@ class LMStudioProvider {
       ];
       const baseBody = {
         messages: formattedMessages,
-        temperature: 0.7,
-        max_tokens: 8000
+        temperature: rPrefs.enabled ? 0.6 : 0.7,
+        max_tokens: rPrefs.enabled ? 4096 : 2048
       };
       if (model) baseBody.model = model;
 
+      const bodyNoMax = Object.assign({}, baseBody);
+      delete bodyNoMax.max_tokens;
       const tryBodies = rPrefs.enabled
-        ? [Object.assign({}, baseBody, { reasoning_effort: rPrefs.effort }), baseBody]
-        : [baseBody];
+        ? [Object.assign({}, baseBody, { reasoning_effort: rPrefs.effort }), baseBody, bodyNoMax]
+        : [baseBody, bodyNoMax];
 
       let data = null;
       for (let i = 0; i < tryBodies.length; i++) {
@@ -941,7 +943,7 @@ class LMStudioProvider {
         });
         data = await response.json().catch(() => ({}));
         if (response.ok && data?.choices?.[0]?.message) break;
-        if (i === 0 && response.status === 400 && tryBodies.length > 1) continue;
+        if (response.status === 400 && i < tryBodies.length - 1) continue;
         if (!response.ok) throw new Error(data?.error?.message || ('LM Studio HTTP ' + response.status));
       }
 
@@ -1000,7 +1002,12 @@ class OllamaProvider {
 
     try {
       const chatMsgs = [{ role: 'system', content: systemPrompt }, ...messages];
-      const baseBody = { model: this.model, messages: chatMsgs, stream: false };
+      const baseBody = {
+        model: this.model,
+        messages: chatMsgs,
+        stream: false,
+        options: { temperature: rPrefs.enabled ? 0.6 : 0.7, repeat_penalty: 1.08 }
+      };
       const thinkVal = /gpt-oss/i.test(this.model) ? rPrefs.effort : rPrefs.enabled;
       const tryBodies = (rPrefs.caps.supportsToggle || rPrefs.caps.forcedEnabled)
         ? [Object.assign({}, baseBody, { think: thinkVal }), baseBody]

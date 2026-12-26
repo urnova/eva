@@ -874,21 +874,23 @@ async function handleSend(customText) {
     var _isLocalProv = (_activeProv === 'lmstudio' || _activeProv === 'ollama' ||
                       _activeProv === 'qwen'    || _activeProv === 'eva' || _activeProv === 'eva-uncensored');
 
+  var historyMsgContent = msgContent;
+  var _searchQueryText = (text && text.trim()) ? text.trim() : msgContent;
   var _isDeep = !!window._evaDeepSearch && !isCWPCTask;
   window._lastAgentMeta = _isDeep ? { key: 'deep-search', label: 'Recherche approfondie', icon: '🔍' } : null;
   var _shouldSearch = !isCWPCTask && (typeof navigator === 'undefined' || navigator.onLine !== false) && window.EVAWebSearch && (
     _isDeep ||
-    window.EVAWebSearch.needsSearch(msgContent) ||
-    (_isLocalProv && window.EVAWebSearch.needsSearchLocal && window.EVAWebSearch.needsSearchLocal(msgContent))
+    window.EVAWebSearch.needsSearch(_searchQueryText) ||
+    (_isLocalProv && window.EVAWebSearch.needsSearchLocal && window.EVAWebSearch.needsSearchLocal(_searchQueryText))
   );
   if (_shouldSearch) {
-    var searchLabel = msgContent.length > 40 ? msgContent.substring(0, 40) + '...' : msgContent;
+    var searchLabel = _searchQueryText.length > 40 ? _searchQueryText.substring(0, 40) + '...' : _searchQueryText;
     window.setThinkingPhase(_SVG_THINK_SEARCH, _isDeep ? 'Recherche approfondie...' : 'Recherche...', (_isDeep ? 'Analyse multi-sources : "' : 'Recherche web : "') + searchLabel + '"');
     setEvaStatus(_isDeep ? '🔍 RECHERCHE APPROFONDIE...' : '🔍 RECHERCHE...', 'thinking');
     try {
       var searchData = (_isDeep && window.EVAWebSearch.deepSearch)
-        ? await window.EVAWebSearch.deepSearch(msgContent)
-        : await window.EVAWebSearch.search(msgContent);
+        ? await window.EVAWebSearch.deepSearch(_searchQueryText)
+        : await window.EVAWebSearch.search(_searchQueryText);
       if (searchData) {
         msgContent = msgContent + '\n\n' + searchData;
       }
@@ -916,6 +918,7 @@ async function handleSend(customText) {
   var aiPromise = window.EVAChatHandler.sendMessage(msgContent, {
     tone: S.tone,
     skipToneAppend: true,
+    historyUserMessage: historyMsgContent,
     signal: _reqAbort ? _reqAbort.signal : undefined,
     reasoningEnabled: S.config ? S.config.reasoningEnabled : undefined,
     reasoningEffort: _rEffortPref,

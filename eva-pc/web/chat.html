@@ -20,8 +20,6 @@
 <meta name="apple-mobile-web-app-title" content="E.V.A">
 <link rel="apple-touch-icon" href="/assets/images/eva-icon.png">
 <link rel="stylesheet" href="/assets/styles/fonts.css">
-<!-- Chart.js pour les statistiques d'utilisation -->
-<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore-compat.js"></script>
@@ -215,144 +213,111 @@
 
 <!-- ════════════════ ABOUT MODAL ════════════════ -->
 <div id="aboutModal" style="display:none;position:fixed;inset:0;z-index:2000;background:rgba(0,0,0,0.75);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);align-items:center;justify-content:center;padding:20px;">
-  <div style="background:var(--surface);border:1px solid var(--border);border-radius:20px;max-width:620px;width:100%;max-height:90vh;display:flex;flex-direction:column;box-shadow:0 30px 80px rgba(0,0,0,0.7);animation:modalIn 0.28s cubic-bezier(0.34,1.56,0.64,1);">
+  <div style="background:var(--surface);border:1px solid var(--border);border-radius:20px;max-width:640px;width:100%;max-height:90vh;display:flex;flex-direction:column;box-shadow:0 30px 80px rgba(0,0,0,0.7);animation:modalIn 0.28s cubic-bezier(0.34,1.56,0.64,1);">
     <!-- Header -->
-    <div style="padding:22px 26px 18px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;flex-shrink:0;">
+    <div style="padding:20px 26px 16px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;flex-shrink:0;">
       <div style="display:flex;align-items:center;gap:12px;">
-        <img src="/assets/images/eva-logo.svg" alt="EVA" style="height:32px;width:auto;">
+        <img src="/assets/images/eva-logo.png" alt="EVA" style="height:28px;width:auto;">
         <div>
-          <div style="font-family:'Orbitron',monospace;font-size:1em;font-weight:900;color:var(--text);letter-spacing:2px;">E.V.A</div>
-          <div style="font-size:0.65em;color:var(--text-muted);margin-top:1px;letter-spacing:1px;">Evolutionary Virtual Assistant — Astral Technologie</div>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <span style="font-family:'Orbitron',monospace;font-size:1em;font-weight:900;color:var(--text);letter-spacing:2px;">E.V.A</span>
+            <span style="font-family:'Orbitron',monospace;font-size:0.55em;font-weight:700;letter-spacing:1.2px;padding:2px 8px;border-radius:99px;background:rgba(0,212,255,0.12);border:1px solid rgba(0,212,255,0.38);color:var(--cyan);">V1.0 STABLE</span>
+          </div>
+          <div style="font-size:0.65em;color:var(--text-muted);margin-top:2px;letter-spacing:0.6px;">Evolutionary Virtual Assistant — Astral Technologie</div>
         </div>
       </div>
-      <button onclick="closeAboutModal()" style="background:none;border:none;color:var(--text-muted);cursor:pointer;padding:6px;border-radius:8px;transition:all 0.15s;font-size:1.1em;" onmouseover="this.style.color='var(--text)'" onmouseout="this.style.color='var(--text-muted)'">✕</button>
+      <button type="button" onclick="closeAboutModal()" aria-label="Fermer" style="background:rgba(255,255,255,0.04);border:1px solid var(--border);color:var(--text-muted);cursor:pointer;width:32px;height:32px;border-radius:8px;transition:all 0.15s;display:flex;align-items:center;justify-content:center;" onmouseover="this.style.color='var(--text)'" onmouseout="this.style.color='var(--text-muted)'"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
     </div>
     <!-- Body -->
-    <div style="overflow-y:auto;padding:22px 26px 26px;display:flex;flex-direction:column;gap:20px;">
+    <div style="overflow-y:auto;padding:20px 26px 24px;display:flex;flex-direction:column;gap:18px;">
 
-      <!-- Description -->
-      <p style="font-size:0.82em;color:var(--text-muted);line-height:1.75;margin:0;">E.V.A est votre assistante IA nouvelle génération, conçue par <strong style="color:var(--cyan)">Astral Technologie</strong>. Elle combine intelligence artificielle avancée, voix naturelle et outils de productivité pour simplifier votre quotidien.</p>
+      <p style="font-size:0.82em;color:var(--text-muted);line-height:1.7;margin:0;">E.V.A est votre assistante IA personnelle conçue par <strong style="color:var(--cyan)">Astral Technologie</strong>. Elle réunit modèles cloud et locaux, raisonnement maîtrisé, voix naturelle, connecteurs et productivité dans une interface unifiée.</p>
 
-      <!-- Section: IA & Chat -->
+      <!-- Section: Intelligence & Raisonnement -->
       <div>
-        <div style="font-size:0.62em;letter-spacing:2px;text-transform:uppercase;color:var(--cyan);margin-bottom:10px;font-family:'Orbitron',monospace;">💬 Intelligence & Chat</div>
+        <div style="display:flex;align-items:center;gap:7px;font-size:0.62em;letter-spacing:1.8px;text-transform:uppercase;color:var(--cyan);margin-bottom:10px;font-family:'Orbitron',monospace;">
+          <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 2A2.5 2.5 0 0 1 12 4.5v15a2.5 2.5 0 0 1-4.96.44 2.5 2.5 0 0 1-2.96-3.08 3 3 0 0 1-.34-5.58 2.5 2.5 0 0 1 1.32-4.24 2.5 2.5 0 0 1 4.44-2.04Z"/><path d="M14.5 2A2.5 2.5 0 0 0 12 4.5v15a2.5 2.5 0 0 0 4.96.44 2.5 2.5 0 0 0 2.96-3.08 3 3 0 0 0 .34-5.58 2.5 2.5 0 0 0-1.32-4.24 2.5 2.5 0 0 0-4.44-2.04Z"/></svg>
+          <span>Intelligence &amp; Raisonnement</span>
+        </div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
           <div style="background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:11px 13px;">
-            <div style="font-size:0.78em;font-weight:700;color:var(--text);margin-bottom:3px;">Multi-providers IA</div>
-            <div style="font-size:0.68em;color:var(--text-muted);line-height:1.5;">E.V.A Local, Pollinations, Puter, Google Gemini, OpenAI, Claude, LM Studio, Ollama</div>
+            <div style="font-size:0.78em;font-weight:700;color:var(--text);margin-bottom:3px;">Multi-providers &amp; Local</div>
+            <div style="font-size:0.68em;color:var(--text-muted);line-height:1.5;">EVA IA &amp; Uncensored (Prochainement), Gemini, Claude, OpenAI, Pollinations, Puter, Qwen WebGPU, Ollama, LM Studio</div>
           </div>
           <div style="background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:11px 13px;">
-            <div style="font-size:0.78em;font-weight:700;color:var(--text);margin-bottom:3px;">Vision (Analyse d'images)</div>
-            <div style="font-size:0.68em;color:var(--text-muted);line-height:1.5;">Glissez une image dans le chat — EVA l'analyse et répond</div>
+            <div style="font-size:0.78em;font-weight:700;color:var(--text);margin-bottom:3px;">Raisonnement contrôlé</div>
+            <div style="font-size:0.68em;color:var(--text-muted);line-height:1.5;">Activation &amp; niveau d'effort Faible / Moyen / Élevé directement dans la barre de chat</div>
           </div>
           <div style="background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:11px 13px;">
-            <div style="font-size:0.78em;font-weight:700;color:var(--text);margin-bottom:3px;">Recherche web</div>
-            <div style="font-size:0.68em;color:var(--text-muted);line-height:1.5;">EVA accède à internet pour les infos en temps réel (météo, actualités…)</div>
+            <div style="font-size:0.78em;font-weight:700;color:var(--text);margin-bottom:3px;">Vision, Fichiers &amp; Web</div>
+            <div style="font-size:0.68em;color:var(--text-muted);line-height:1.5;">Analyse d'images et de documents PDF/Office + recherche temps réel et carte météo animée</div>
           </div>
           <div style="background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:11px 13px;">
-            <div style="font-size:0.78em;font-weight:700;color:var(--text);margin-bottom:3px;">Mémoire contextuelle</div>
-            <div style="font-size:0.68em;color:var(--text-muted);line-height:1.5;">Garde le fil de la conversation et s'adapte à votre profil</div>
+            <div style="font-size:0.78em;font-weight:700;color:var(--text);margin-bottom:3px;">Mémoire évolutive</div>
+            <div style="font-size:0.68em;color:var(--text-muted);line-height:1.5;">Cerveau neuronal personnel éditable et respectueux de votre profil</div>
           </div>
         </div>
       </div>
 
-      <!-- Section: Génération de fichiers -->
+      <!-- Section: Écosystème & Productivité -->
       <div>
-        <div style="font-size:0.62em;letter-spacing:2px;text-transform:uppercase;color:var(--cyan);margin-bottom:10px;font-family:'Orbitron',monospace;">📁 Génération de Fichiers</div>
-        <div style="background:var(--surface2);border:1px solid rgba(0,212,255,0.2);border-radius:12px;padding:14px 16px;">
-          <div style="font-size:0.75em;color:var(--text);margin-bottom:10px;font-weight:600;">Demandez à EVA de créer des fichiers directement dans le chat :</div>
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;">
-            <div style="display:flex;align-items:center;gap:8px;font-size:0.72em;color:var(--text-muted);">
-              <span style="font-size:1.2em;">📄</span>
-              <div><strong style="color:var(--text);">PDF</strong><br>Rapports, lettres, documents</div>
-            </div>
-            <div style="display:flex;align-items:center;gap:8px;font-size:0.72em;color:var(--text-muted);">
-              <span style="font-size:1.2em;">📊</span>
-              <div><strong style="color:var(--text);">Excel (.xlsx)</strong><br>Tableaux, données, budgets</div>
-            </div>
-            <div style="display:flex;align-items:center;gap:8px;font-size:0.72em;color:var(--text-muted);">
-              <span style="font-size:1.2em;">📑</span>
-              <div><strong style="color:var(--text);">PowerPoint</strong><br>Présentations, diaporamas</div>
-            </div>
-            <div style="display:flex;align-items:center;gap:8px;font-size:0.72em;color:var(--text-muted);">
-              <span style="font-size:1.2em;">📃</span>
-              <div><strong style="color:var(--text);">Texte / CSV</strong><br>Fichiers texte, données CSV</div>
-            </div>
-          </div>
-          <div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--border);font-size:0.68em;color:var(--text-muted);font-style:italic;">
-            Exemple : "Crée-moi un PDF avec le résumé de notre conversation" ou "Génère un tableau Excel de mes dépenses du mois"
-          </div>
+        <div style="display:flex;align-items:center;gap:7px;font-size:0.62em;letter-spacing:1.8px;text-transform:uppercase;color:var(--cyan);margin-bottom:10px;font-family:'Orbitron',monospace;">
+          <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+          <span>Écosystème &amp; Productivité</span>
         </div>
-      </div>
-
-      <!-- Section: Productivité -->
-      <div>
-        <div style="font-size:0.62em;letter-spacing:2px;text-transform:uppercase;color:var(--cyan);margin-bottom:10px;font-family:'Orbitron',monospace;">⚡ Productivité</div>
         <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;">
-          <div style="background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:11px 13px;text-align:center;">
-            <div style="font-size:1.4em;margin-bottom:5px;">📝</div>
-            <div style="font-size:0.72em;font-weight:700;color:var(--text);">Notes</div>
-            <div style="font-size:0.62em;color:var(--text-muted);margin-top:3px;">Créées par EVA ou manuellement</div>
+          <div style="background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:12px 11px;text-align:center;">
+            <div style="display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:8px;background:rgba(0,212,255,0.1);color:var(--cyan);margin-bottom:6px;"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/></svg></div>
+            <div style="font-size:0.74em;font-weight:700;color:var(--text);">Notes</div>
+            <div style="font-size:0.62em;color:var(--text-muted);margin-top:3px;">Prise de notes synchronisée</div>
           </div>
-          <div style="background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:11px 13px;text-align:center;">
-            <div style="font-size:1.4em;margin-bottom:5px;">⏰</div>
-            <div style="font-size:0.72em;font-weight:700;color:var(--text);">Alarmes</div>
-            <div style="font-size:0.62em;color:var(--text-muted);margin-top:3px;">Alarmes, rappels et événements</div>
+          <div style="background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:12px 11px;text-align:center;">
+            <div style="display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:8px;background:rgba(0,212,255,0.1);color:var(--cyan);margin-bottom:6px;"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></div>
+            <div style="font-size:0.74em;font-weight:700;color:var(--text);">Agenda</div>
+            <div style="font-size:0.62em;color:var(--text-muted);margin-top:3px;">Agenda natif &amp; Google Agenda</div>
           </div>
-          <div style="background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:11px 13px;text-align:center;">
-            <div style="font-size:1.4em;margin-bottom:5px;">📌</div>
-            <div style="font-size:0.72em;font-weight:700;color:var(--text);">Rappels</div>
-            <div style="font-size:0.62em;color:var(--text-muted);margin-top:3px;">Rappels intelligents avec heure</div>
+          <div style="background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:12px 11px;text-align:center;">
+            <div style="display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:8px;background:rgba(0,212,255,0.1);color:var(--cyan);margin-bottom:6px;"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg></div>
+            <div style="font-size:0.74em;font-weight:700;color:var(--text);">Mails &amp; Drive</div>
+            <div style="font-size:0.62em;color:var(--text-muted);margin-top:3px;">Gmail, Astral Mail &amp; pièces Drive</div>
           </div>
-          <div style="background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:11px 13px;text-align:center;">
-            <div style="font-size:1.4em;margin-bottom:5px;">📅</div>
-            <div style="font-size:0.72em;font-weight:700;color:var(--text);">Agenda</div>
-            <div style="font-size:0.62em;color:var(--text-muted);margin-top:3px;">Événements et rendez-vous</div>
+          <div style="background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:12px 11px;text-align:center;">
+            <div style="display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:8px;background:rgba(0,212,255,0.1);color:var(--cyan);margin-bottom:6px;"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></div>
+            <div style="font-size:0.74em;font-weight:700;color:var(--text);">Fichiers</div>
+            <div style="font-size:0.62em;color:var(--text-muted);margin-top:3px;">Génération PDF, Excel, PPTX, CSV, TXT</div>
           </div>
-          <div style="background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:11px 13px;text-align:center;">
-            <div style="font-size:1.4em;margin-bottom:5px;">🎤</div>
-            <div style="font-size:0.72em;font-weight:700;color:var(--text);">Voix</div>
-            <div style="font-size:0.62em;color:var(--text-muted);margin-top:3px;">TTS + STT + Wake Word</div>
+          <div style="background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:12px 11px;text-align:center;">
+            <div style="display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:8px;background:rgba(0,212,255,0.1);color:var(--cyan);margin-bottom:6px;"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/></svg></div>
+            <div style="font-size:0.74em;font-weight:700;color:var(--text);">Voix &amp; Live</div>
+            <div style="font-size:0.62em;color:var(--text-muted);margin-top:3px;">TTS neuronal, STT, Hey EVA &amp; Gemini Live</div>
           </div>
-          <div style="background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:11px 13px;text-align:center;">
-            <div style="font-size:1.4em;margin-bottom:5px;">👁️</div>
-            <div style="font-size:0.72em;font-weight:700;color:var(--text);">Vision IA</div>
-            <div style="font-size:0.62em;color:var(--text-muted);margin-top:3px;">Analyse caméra en temps réel</div>
+          <div style="background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:12px 11px;text-align:center;">
+            <div style="display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:8px;background:rgba(0,212,255,0.1);color:var(--cyan);margin-bottom:6px;"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></svg></div>
+            <div style="font-size:0.74em;font-weight:700;color:var(--text);">CloudWorks</div>
+            <div style="font-size:0.62em;color:var(--text-muted);margin-top:3px;">Pilotage distant de vos PC Windows x64</div>
           </div>
         </div>
       </div>
 
-      
-        <!-- Section: CloudWorks & Desktop -->
-        <div>
-          <div style="font-size:0.62em;letter-spacing:2px;text-transform:uppercase;color:var(--cyan);margin-bottom:10px;font-family:'Orbitron',monospace;">☁️ Cloud Works Node</div>
-          <div style="background:rgba(0,212,255,0.05);border:1px solid rgba(0,212,255,0.2);border-radius:12px;padding:14px 16px;">
-            <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;">
-              <div style="width:10px;height:10px;border-radius:50%;background:#4ade80;box-shadow:0 0 10px #4ade80;"></div>
-              <div style="font-size:0.75em;color:var(--text);font-weight:600;">Agent Local Connecté</div>
-            </div>
-            <div style="font-size:0.68em;color:var(--text-muted);line-height:1.6;">Ce PC (E.V.A Desktop) est actif sur CloudWorks. Les commandes à distance envoyées depuis le site web seront exécutées ici.</div>
-            <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;">
-              <span style="font-size:0.62em;padding:3px 9px;border-radius:20px;background:rgba(74,222,128,0.1);border:1px solid rgba(74,222,128,0.25);color:#4ade80;">Prêt</span>
-            </div>
-          </div>
-        </div>
-      <!-- Section: Comment parler à EVA -->
+      <!-- Section: CloudWorks Node -->
       <div>
-        <div style="font-size:0.62em;letter-spacing:2px;text-transform:uppercase;color:var(--cyan);margin-bottom:10px;font-family:'Orbitron',monospace;">💡 Exemples de commandes</div>
-        <div style="background:var(--surface2);border:1px solid var(--border);border-radius:12px;overflow:hidden;">
-          <div style="padding:10px 14px;border-bottom:1px solid var(--border);font-size:0.71em;color:var(--text-muted);">"<span style="color:var(--text);">Crée un PDF de résumé de notre conversation</span>"</div>
-          <div style="padding:10px 14px;border-bottom:1px solid var(--border);font-size:0.71em;color:var(--text-muted);">"<span style="color:var(--text);">Génère un tableau Excel avec 5 recettes et leurs ingrédients</span>"</div>
-          <div style="padding:10px 14px;border-bottom:1px solid var(--border);font-size:0.71em;color:var(--text-muted);">"<span style="color:var(--text);">Crée une présentation PowerPoint sur le changement climatique</span>"</div>
-          <div style="padding:10px 14px;border-bottom:1px solid var(--border);font-size:0.71em;color:var(--text-muted);">"<span style="color:var(--text);">Rappelle-moi d'appeler le dentiste demain à 9h</span>"</div>
-          <div style="padding:10px 14px;font-size:0.71em;color:var(--text-muted);">"<span style="color:var(--text);">Analyse cette image et dis-moi ce que tu vois</span>"</div>
+        <div style="display:flex;align-items:center;gap:7px;font-size:0.62em;letter-spacing:1.8px;text-transform:uppercase;color:var(--cyan);margin-bottom:10px;font-family:'Orbitron',monospace;">
+          <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></svg>
+          <span>CloudWorks Node — Windows x64</span>
+        </div>
+        <div style="background:rgba(0,212,255,0.05);border:1px solid rgba(0,212,255,0.2);border-radius:12px;padding:14px 16px;">
+          <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;">
+            <div style="width:9px;height:9px;border-radius:50%;background:#4ade80;box-shadow:0 0 10px #4ade80;"></div>
+            <div style="font-size:0.76em;color:var(--text);font-weight:600;">Agent Local Connecté — E.V.A Desktop (Windows x64)</div>
+          </div>
+          <div style="font-size:0.69em;color:var(--text-muted);line-height:1.6;">Ce PC est synchronisé sur CloudWorks. Les commandes à distance, le mode vocal arrière-plan et les modèles locaux sont disponibles.</div>
         </div>
       </div>
 
       <!-- Footer -->
-      <div style="display:flex;align-items:center;justify-content:space-between;padding-top:6px;border-top:1px solid var(--border);">
-        <div style="font-size:0.65em;color:var(--text-dim);"><span id="aboutVersionLabel">EVA D2 · V5.6</span> · Astral Technologie © 2026 · <a href="/download" target="_blank" style="color:var(--cyan);text-decoration:none;">Téléchargements</a></div>
-        <a href="mailto:contact@astral-technologie.fr" style="font-size:0.65em;color:var(--cyan);text-decoration:none;">Contact</a>
+      <div style="display:flex;align-items:center;justify-content:space-between;padding-top:8px;border-top:1px solid var(--border);gap:10px;flex-wrap:wrap;">
+        <div style="font-size:0.66em;color:var(--text-dim);"><span id="aboutVersionLabel">E.V.A · V1.0 Stable</span> · Astral Technologie © 2026 · <a href="/download" target="_blank" style="color:var(--cyan);text-decoration:none;">Téléchargements</a></div>
+        <a href="mailto:contact@astraltechnologie.fr" style="font-size:0.66em;color:var(--cyan);text-decoration:none;">contact@astraltechnologie.fr</a>
       </div>
     </div>
   </div>
@@ -1067,18 +1032,6 @@
     <div class="rsubmit-row">
       <button class="btn-rcancel" onclick="closeReportModal()">Annuler</button>
       <button class="btn-rsubmit" id="reportSubmitBtn" onclick="submitReport()">ENVOYER LE RAPPORT</button>
-    </div>
-  </div>
-</div>
-<!-- ════ ALARM OVERLAY ════ -->
-<div class="alarm-overlay" id="alarmOverlay">
-  <div class="alarm-box">
-    <div class="alarm-box-icon">⏰</div>
-    <div class="alarm-box-label" id="alarmOverlayLabel">Alarme</div>
-    <div class="alarm-box-time" id="alarmOverlayTime"></div>
-    <div class="alarm-box-btns">
-      <button class="alarm-btn-stop" onclick="alarmStop()">⛔ ARRÊTER</button>
-      <button class="alarm-btn-snooze" onclick="alarmSnooze()">💤 +5 MIN</button>
     </div>
   </div>
 </div>

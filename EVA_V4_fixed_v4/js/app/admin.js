@@ -212,6 +212,12 @@ window._confirmDeleteWithOtp = _confirmDeleteWithOtp;
 function openAboutModal() {
   var m = document.getElementById('aboutModal');
   if (!m) return;
+  if (window.eva && window.eva.app && typeof window.eva.app.version === 'function') {
+    window.eva.app.version().then(function(v) {
+      var lbl = document.getElementById('aboutVersionLabel');
+      if (lbl && v) lbl.textContent = 'E.V.A Desktop · v' + v + ' (V1.0 Stable)';
+    }).catch(function() {});
+  }
   m.style.display = 'flex';
   document.body.style.overflow = 'hidden';
 }
