@@ -638,6 +638,20 @@ app.whenReady().then(async () => {
 
   globalShortcut.register('CommandOrControl+E', toggleWindow);
   globalShortcut.register('Alt+E', toggleWindow);
+  globalShortcut.register('CommandOrControl+Alt+Escape', () => {
+    logMain('[EVA Main] Emergency kill-switch triggered (Ctrl+Alt+Escape)');
+    try { cwRuntime?.cancelAll?.(); } catch(_) {}
+    try { activeAbortController?.abort(); } catch(_) {}
+    try { _killTtsProcess(); } catch(_) {}
+    try {
+      if (overlayWindow && !overlayWindow.isDestroyed()) overlayWindow.hide();
+    } catch(_) {}
+    _lastOverlayState = null;
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send('cw:emergency-stop');
+      mainWindow.webContents.send('tts:force-stop');
+    }
+  });
 })
 
 function launchMainApp() {
@@ -1747,7 +1761,7 @@ function assertCWLocalSender(event: any) {
     path.resolve(fileURLToPath(url)).startsWith(path.resolve(__dirname, '../dist') + path.sep);
   if (!local && !localFile) throw new Error('IPC_ORIGIN_DENIED');
 }
-installCWRuntime({ ipcMain, dialog, shell, BrowserWindow, store,
+const cwRuntime = installCWRuntime({ ipcMain, dialog, shell, BrowserWindow, store,
   mainWindow: () => mainWindow,
   assertSender: assertCWLocalSender,
   abortLLM: (id: string) => { if (_cwPromptTask === id) activeAbortController?.abort(); },
@@ -2223,19 +2237,30 @@ ipcMain.handle('stt:start', async () => {
                   mainWindow.webContents.send('stt:result', { text: ev.text, isFinal: true });
                 }
               } else if (ev.type === 'wakeword') {
-                console.log(`[STT] Wake word détecté: "${ev.phrase}" (Cmd: "${ev.command}")`);
+                const rawPhrase = String(ev.phrase || '').trim();
+                const rawCmd = String(ev.command || '').trim();
+                const isInterrupt = /\b(stop|annule|annuler|arr[eê]te|chut|tais[- ]toi)\b/i.test(rawCmd || rawPhrase);
+                console.log(`[STT] Wake word détecté: "${rawPhrase}" (Cmd: "${rawCmd}", Interrupt: ${isInterrupt})`);
                 const isForeground = mainWindow && !mainWindow.isDestroyed() && mainWindow.isVisible() && !mainWindow.isMinimized();
-                const cmd = ev.command || ev.phrase;
                 const busyOverlay = _lastOverlayState && ['thinking', 'speaking', 'cloudworks', 'working', 'remote', 'approval'].includes(_lastOverlayState.state);
-                if (isForeground && mainWindow) {
-                  mainWindow.webContents.send('stt:result', { text: ev.phrase || cmd, isFinal: true });
+                if (isInterrupt) {
+                  try { _killTtsProcess(); } catch(_) {}
+                  if (mainWindow && !mainWindow.isDestroyed()) {
+                    mainWindow.webContents.send('tts:force-stop');
+                  }
+                  if (overlayWindow && !overlayWindow.isDestroyed()) {
+                    overlayWindow.hide();
+                  }
+                  _lastOverlayState = null;
+                } else if (isForeground && mainWindow) {
+                  mainWindow.webContents.send('stt:result', { text: rawPhrase || rawCmd, isFinal: true });
                 } else if (!busyOverlay) {
                   if (overlayWindow && !overlayWindow.isDestroyed()) {
-                    overlayWindow.webContents.send('overlay:setState', 'listening', ev.phrase);
+                    overlayWindow.webContents.send('overlay:setState', 'listening', rawPhrase || 'Je vous écoute...');
                     overlayWindow.showInactive();
                   }
                   if (mainWindow && !mainWindow.isDestroyed()) {
-                    mainWindow.webContents.send('jarvis:voiceCommand', { phrase: ev.phrase, command: cmd });
+                    mainWindow.webContents.send('jarvis:voiceCommand', { phrase: rawPhrase, command: rawCmd });
                   }
                 }
               }

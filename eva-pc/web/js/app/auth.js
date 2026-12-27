@@ -176,7 +176,10 @@ function initAuth() {
     var _isDesktopPcInit = !!(window.eva && (window.eva.app || window.eva.window || window.eva.tts));
     if (_isDesktopPcInit && window.EVAWakeWord) {
       window.EVAWakeWord.init({
-        wakeWords: ['eva', 'u00e9va', 'hey eva', 'e.v.a', 'eh va', 'eva,', 'u00e9va,']
+        wakeWords: ['eva', 'éva', 'hey eva', 'e.v.a', 'eh va', 'ok eva', 'dis eva', 'salut eva'],
+        onCommand: function(cmd) {
+          if (typeof window.sendVoiceCommand === 'function') window.sendVoiceCommand(cmd);
+        }
       });
     }
   });

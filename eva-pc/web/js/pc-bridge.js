@@ -130,13 +130,12 @@
   if (window.eva.onNavigate) {
     window.eva.onNavigate(function(route) {
       console.log('[PC Bridge] Navigation vers', route);
-      if (route === 'chat' && window.openChat) window.openChat();
-      else if (route === 'notes' && window.openNotes) window.openNotes();
-      else if (route === 'alarms' && window.openAlarms) window.openAlarms();
-      else if (route === 'cloudworks') {
-        // Ouvrir le panneau CloudWorks dans le chat
-        if (window.openSection) window.openSection('cloudworks');
-        else if (window.showCloudWorks) window.showCloudWorks();
+      if (typeof window.setView === 'function') {
+        if (route === 'chat' || route === 'notes' || route === 'calendar' || route === 'mail' || route === 'drive' || route === 'cloudworks') {
+          window.setView(route);
+        } else if (route === 'settings' && typeof window.openSettings === 'function') {
+          window.openSettings('profile');
+        }
       }
     });
   }
@@ -182,8 +181,8 @@
       window.S.conv = {};
       _jarvisConvInitialized = true;
 
-      var prov = (typeof window.getActiveProvider === 'function' ? window.getActiveProvider() : (window.S.config && window.S.config.aiProvider)) || 'eva';
-      var mdl = (typeof window.getActiveModel === 'function' ? window.getActiveModel() : (window.S.config && window.S.config.evaModel)) || '';
+      var prov = (typeof window.getActiveProvider === 'function' ? window.getActiveProvider() : (window.S.config && window.S.config.aiProvider)) || 'gemini';
+      var mdl = (typeof window.getActiveModel === 'function' ? window.getActiveModel() : (window.S.config && window.S.config.geminiModel)) || '';
 
       var data = {
         title: title,
@@ -417,10 +416,12 @@
       _startJarvisThinkingWatchdog();
       _submitWakeWordCommand(trimmedCmd);
     } else {
-      // L'utilisateur a dit "Eva" seul : affichage visuel en écoute pure
+      // L'utilisateur a dit "Eva" seul : affichage visuel en écoute pure et armement immédiat du listener
       // ZÉRO synthèse vocale ici pour éviter tout risque d'écho / auto-écoute !
       window._jarvisState = 'awaiting_command';
-      if (window.eva && window.eva.overlay) {
+      if (typeof startJarvisListeningWindow === 'function') {
+        startJarvisListeningWindow('Je vous écoute... Posez votre question.');
+      } else if (window.eva && window.eva.overlay) {
         window.eva.overlay.show('listening', 'Je vous écoute... Posez votre question.');
         window.eva.overlay.setState('listening', 'Je vous écoute... Posez votre question.');
       }
@@ -457,8 +458,9 @@
 
   if (window.eva && window.eva.jarvis && window.eva.jarvis.onVoiceCommand) {
     window.eva.jarvis.onVoiceCommand(function(data) {
-      var cmd = (data && data.command) || (data && data.phrase) || '';
-      if (cmd && cmd.trim()) handleJarvisVoiceCommand(cmd.trim());
+      var phrase = (data && data.phrase) || '';
+      var cmd = (data && data.command !== undefined && data.command !== null) ? String(data.command).trim() : '';
+      handleJarvisWakeWord(phrase, cmd);
     });
   }
 
@@ -582,9 +584,9 @@
   window.handleJarvisFollowUp = handleJarvisFollowUp;
 
   // Fenêtre d'écoute interactive pour la réponse utilisateur (dynamiquement prolongée pendant la parole)
-  function startJarvisListeningWindow() {
+  function startJarvisListeningWindow(customPrompt) {
     if (!window._isJarvisActive) return;
-    window._jarvisState = 'awaiting_followup';
+    if (window._jarvisState !== 'awaiting_command') window._jarvisState = 'awaiting_followup';
     var listenOpenedAt = Date.now();
     var latestUtterance = '';
     if (typeof window.evaResetWakeWordState === 'function') window.evaResetWakeWordState();
@@ -596,7 +598,7 @@
     function _armFollowUpIdleTimeout(ms) {
       if (_jarvisFollowUpTimer) clearTimeout(_jarvisFollowUpTimer);
       _jarvisFollowUpTimer = setTimeout(function() {
-        if (!window._isJarvisActive || window._jarvisState !== 'awaiting_followup') return;
+        if (!window._isJarvisActive || (window._jarvisState !== 'awaiting_followup' && window._jarvisState !== 'awaiting_command')) return;
         // Si une phrase longue est en cours de dictée sans silence final, la valider plutôt que couper au nez !
         if (latestUtterance && latestUtterance.length > 3 && !CLOSING_REGEX.test(latestUtterance)) {
           console.log('[Jarvis] Fin fenêtre avec texte en cours -> validation :', latestUtterance);
@@ -626,7 +628,7 @@
     }
 
     if (window.eva && window.eva.overlay) {
-      window.eva.overlay.show('listening', 'Je vous écoute...');
+      window.eva.overlay.show('listening', customPrompt || 'Je vous écoute...');
     }
 
     window._jarvisListener = function(text, isFinal) {
@@ -723,7 +725,18 @@
     window.eva.window.onVisibility(function(visible) {
       if (visible && window._isJarvisActive) {
         if (window.eva.overlay) try { window.eva.overlay.hide(); } catch(_) {}
-        closeJarvisConversation();
+        var hasMsgs = !!(window.S && Array.isArray(window.S.messages) && window.S.messages.length > 0);
+        if (hasMsgs) {
+          _clearJarvisThinkingWatchdog();
+          if (_jarvisFollowUpTimer) { clearTimeout(_jarvisFollowUpTimer); _jarvisFollowUpTimer = null; }
+          if (_jarvisFollowUpSilence) { clearTimeout(_jarvisFollowUpSilence); _jarvisFollowUpSilence = null; }
+          window._jarvisListener = null;
+          window._isJarvisActive = false;
+          window._jarvisState = 'idle';
+          if (typeof window.evaResetWakeWordState === 'function') window.evaResetWakeWordState();
+        } else {
+          closeJarvisConversation();
+        }
       }
     });
   }

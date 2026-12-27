@@ -121,6 +121,11 @@ const evaAPI = {
       const listener = (_: unknown, data: any) => callback(data)
       ipcRenderer.on('cw:approval-pending', listener)
       return () => ipcRenderer.removeListener('cw:approval-pending', listener)
+    },
+    onEmergencyStop: (callback: () => void) => {
+      const listener = () => callback()
+      ipcRenderer.on('cw:emergency-stop', listener)
+      return () => ipcRenderer.removeListener('cw:emergency-stop', listener)
     }
   },
 

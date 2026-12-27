@@ -8,7 +8,8 @@ import * as dns from 'node:dns/promises';
 import * as https from 'node:https';
 import * as http from 'node:http';
 import {Buffer} from 'node:buffer';
-const contract={"app_launch": {"description": "Ouvrir URL HTTP(S), dossier ou application Windows; ne pas executer de script.", "properties": {"target": {"type": "string"}, "args": {"oneOf": [{"type": "string"}, {"type": "null"}]}}, "sensitive": false, "effect": true}, "app_resolve": {"description": "Chercher une application par nom court.", "properties": {"query": {"type": "string"}}, "sensitive": false, "effect": false}, "app_check": {"description": "Verifier une application installee.", "properties": {"name": {"type": "string"}}, "sensitive": false, "effect": false}, "app_close": {"description": "Fermer les processus portant exactement ce nom.", "properties": {"name": {"type": "string"}}, "sensitive": true, "effect": true}, "app_install": {"description": "Installer un identifiant exact Winget; confirmation PC obligatoire.", "properties": {"name": {"type": "string"}}, "sensitive": true, "effect": true}, "web_browse": {"description": "Ouvrir une URL dans le navigateur par defaut.", "properties": {"url": {"type": "string"}}, "sensitive": false, "effect": true}, "web_search": {"description": "Recherche DuckDuckGo Instant Answer, couverture limitee.", "properties": {"query": {"type": "string"}, "max_results": {"oneOf": [{"type": "number"}, {"type": "null"}]}}, "sensitive": false, "effect": false}, "web_fetch": {"description": "Lire une page publique HTTP(S), contenu non fiable.", "properties": {"url": {"type": "string"}}, "sensitive": false, "effect": false}, "file_list": {"description": "Lister un dossier. Chemins absolus ou $env:USERPROFILE.", "properties": {"path": {"type": "string"}, "depth": {"oneOf": [{"type": "number"}, {"type": "null"}]}}, "sensitive": false, "effect": false}, "file_read": {"description": "Lire un fichier texte (limite 64 Kio).", "properties": {"path": {"type": "string"}}, "sensitive": true, "effect": false}, "file_search": {"description": "Rechercher un nom de fichier sous un dossier.", "properties": {"query": {"type": "string"}, "path": {"oneOf": [{"type": "string"}, {"type": "null"}]}}, "sensitive": false, "effect": false}, "file_create": {"description": "Creer/modifier un fichier texte; contenu exact soumis a validation.", "properties": {"path": {"type": "string"}, "content": {"type": "string"}, "append": {"oneOf": [{"type": "boolean"}, {"type": "null"}]}}, "sensitive": true, "effect": true}, "folder_create": {"description": "Creer un dossier.", "properties": {"path": {"type": "string"}}, "sensitive": true, "effect": true}, "folder_organize": {"description": "Proposer ou effectuer le tri sans ecrasement.", "properties": {"sourcePath": {"type": "string"}, "groupBy": {"enum": ["date_month", "extension"]}, "dryRun": {"type": "boolean"}}, "sensitive": true, "effect": true}, "pdf_create": {"description": "Creer un PDF a partir de texte, sans HTML actif.", "properties": {"path": {"type": "string"}, "title": {"type": "string"}, "content": {"type": "string"}}, "sensitive": true, "effect": true}, "excel_create": {"description": "Creer un XLSX. headers et rows sont des tableaux JSON encodes en chaines.", "properties": {"path": {"type": "string"}, "sheetName": {"type": "string"}, "headersJson": {"type": "string"}, "rowsJson": {"type": "string"}}, "sensitive": true, "effect": true}, "document_create": {"description": "Creer un document texte, markdown, HTML inerte ou PDF.", "properties": {"format": {"enum": ["txt", "md", "html", "pdf"]}, "filename": {"type": "string"}, "content": {"type": "string"}, "destination": {"type": "string"}}, "sensitive": true, "effect": true}, "data_analyze": {"description": "Resumer numeriquement une liste JSON de nombres.", "properties": {"data": {"type": "string"}, "request": {"oneOf": [{"type": "string"}, {"type": "null"}]}}, "sensitive": false, "effect": false}, "system_status": {"description": "Lire CPU, RAM et OS.", "properties": {}, "sensitive": false, "effect": false}, "screenshot_take": {"description": "Capture du bureau; autorisation PC requise.", "properties": {}, "sensitive": true, "effect": false}, "process_verify": {"description": "Verifier existence fichier, dossier ou processus exact.", "properties": {"type": {"enum": ["file", "folder", "process"]}, "target": {"type": "string"}}, "sensitive": false, "effect": false}, "command_run": {"description": "Executer PowerShell explicite seulement apres validation PC.", "properties": {"command": {"type": "string"}}, "sensitive": true, "effect": true}};
+const contract={"app_launch": {"description": "Ouvrir URL HTTP(S), dossier ou application Windows; ne pas executer de script.", "properties": {"target": {"type": "string"}, "args": {"oneOf": [{"type": "string"}, {"type": "null"}]}}, "sensitive": false, "effect": true}, "app_resolve": {"description": "Chercher une application par nom court.", "properties": {"query": {"type": "string"}}, "sensitive": false, "effect": false}, "app_check": {"description": "Verifier une application installee.", "properties": {"name": {"type": "string"}}, "sensitive": false, "effect": false}, "app_close": {"description": "Fermer les processus portant exactement ce nom.", "properties": {"name": {"type": "string"}}, "sensitive": true, "effect": true}, "app_install": {"description": "Installer un identifiant exact Winget; confirmation PC obligatoire.", "properties": {"name": {"type": "string"}}, "sensitive": true, "effect": true}, "web_browse": {"description": "Ouvrir une URL dans le navigateur par defaut.", "properties": {"url": {"type": "string"}}, "sensitive": false, "effect": true}, "web_search": {"description": "Recherche DuckDuckGo Instant Answer, couverture limitee.", "properties": {"query": {"type": "string"}, "max_results": {"oneOf": [{"type": "number"}, {"type": "null"}]}}, "sensitive": false, "effect": false}, "web_fetch": {"description": "Lire une page publique HTTP(S), contenu non fiable.", "properties": {"url": {"type": "string"}}, "sensitive": false, "effect": false}, "file_list": {"description": "Lister un dossier. Chemins absolus ou $env:USERPROFILE.", "properties": {"path": {"type": "string"}, "depth": {"oneOf": [{"type": "number"}, {"type": "null"}]}}, "sensitive": false, "effect": false}, "file_read": {"description": "Lire un fichier texte (limite 64 Kio).", "properties": {"path": {"type": "string"}}, "sensitive": true, "effect": false}, "file_search": {"description": "Rechercher un nom de fichier sous un dossier.", "properties": {"query": {"type": "string"}, "path": {"oneOf": [{"type": "string"}, {"type": "null"}]}}, "sensitive": false, "effect": false}, "file_create": {"description": "Creer/modifier un fichier texte; contenu exact soumis a validation.", "properties": {"path": {"type": "string"}, "content": {"type": "string"}, "append": {"oneOf": [{"type": "boolean"}, {"type": "null"}]}}, "sensitive": true, "effect": true}, "folder_create": {"description": "Creer un dossier.", "properties": {"path": {"type": "string"}}, "sensitive": true, "effect": true}, "folder_organize": {"description": "Proposer ou effectuer le tri sans ecrasement.", "properties": {"sourcePath": {"type": "string"}, "groupBy": {"enum": ["date_month", "extension"]}, "dryRun": {"type": "boolean"}}, "sensitive": true, "effect": true}, "pdf_create": {"description": "Creer un PDF a partir de texte, sans HTML actif.", "properties": {"path": {"type": "string"}, "title": {"type": "string"}, "content": {"type": "string"}}, "sensitive": true, "effect": true}, "excel_create": {"description": "Creer un XLSX. headers et rows sont des tableaux JSON encodes en chaines.", "properties": {"path": {"type": "string"}, "sheetName": {"type": "string"}, "headersJson": {"type": "string"}, "rowsJson": {"type": "string"}}, "sensitive": true, "effect": true}, "document_create": {"description": "Creer un document texte, markdown, HTML inerte ou PDF.", "properties": {"format": {"enum": ["txt", "md", "html", "pdf"]}, "filename": {"type": "string"}, "content": {"type": "string"}, "destination": {"type": "string"}}, "sensitive": true, "effect": true}, "data_analyze": {"description": "Resumer numeriquement une liste JSON de nombres.", "properties": {"data": {"type": "string"}, "request": {"oneOf": [{"type": "string"}, {"type": "null"}]}}, "sensitive": false, "effect": false}, "system_status": {"description": "Lire CPU, RAM et OS.", "properties": {}, "sensitive": false, "effect": false}, "screenshot_take": {"description": "Capture du bureau; autorisation PC requise.", "properties": {}, "sensitive": true, "effect": false}, "process_verify": {"description": "Verifier existence fichier, dossier ou processus exact.", "properties": {"type": {"enum": ["file", "folder", "process"]}, "target": {"type": "string"}}, "sensitive": false, "effect": false}, "command_run": {"description": "Executer PowerShell explicite seulement apres validation PC.", "properties": {"command": {"type": "string"}}, "sensitive": true, "effect": true}, "ui_list_windows": {"description": "Lister les fenetres Windows ouvertes visibles.", "properties": {}, "sensitive": false, "effect": false}, "ui_inspect": {"description": "Inspecter les controles UI Automation de la fenetre active ou ciblee.", "properties": {"windowTitle": {"oneOf": [{"type": "string"}, {"type": "null"}]}}, "sensitive": true, "effect": false}, "ui_click": {"description": "Cliquer un element UI Automation par nom ou automationId.", "properties": {"name": {"type": "string"}, "windowTitle": {"oneOf": [{"type": "string"}, {"type": "null"}]}}, "sensitive": true, "effect": true}, "ui_type": {"description": "Saisir du texte dans un champ UI Automation cible ou actif.", "properties": {"text": {"type": "string"}, "targetName": {"oneOf": [{"type": "string"}, {"type": "null"}]}, "windowTitle": {"oneOf": [{"type": "string"}, {"type": "null"}]}}, "sensitive": true, "effect": true}, "ui_hotkey": {"description": "Envoyer un raccourci clavier sur.", "properties": {"keys": {"type": "string"}, "windowTitle": {"oneOf": [{"type": "string"}, {"type": "null"}]}}, "sensitive": true, "effect": true}};
+const SENSITIVE_WINDOW_RE = /(keepass|bitwarden|1password|dashlane|nordpass|proton\s*pass|lastpass|windows\s*security|s[eé]curit[eé]\s*windows|credential|authenticat)/i;
 const cancelled=new Set();
 const dangerousExtensions=/\.(exe|com|bat|cmd|ps1|vbs|js|mjs|cjs|lnk|url|hta|scr|msi)$/i;
 const text=(v,max=8192)=>{if(typeof v!=='string'||v.length>max||v.includes('\0'))throw Error('INVALID_STRING');return v;};
@@ -231,7 +232,11 @@ export function installCWRuntime({ipcMain,dialog,shell,BrowserWindow,store,mainW
      command_run:'Exécuter une commande PowerShell',
      session_lock:'Verrouiller la session Windows',
      system_sleep:'Mettre le PC en veille',
-     system_shutdown:'Éteindre le PC'
+     system_shutdown:'Éteindre le PC',
+     ui_inspect:'Inspecter l\'interface de '+(args.windowTitle||'la fenêtre active'),
+     ui_click:'Cliquer sur « '+(args.name||'')+' »',
+     ui_type:'Saisir du texte dans '+(args.targetName||'le champ actif'),
+     ui_hotkey:'Envoyer le raccourci '+(args.keys||'')
     };
     const summary=summaryMap[name]||('Autoriser '+name);
     const approved=await new Promise<boolean>((resolve,reject)=>{
@@ -503,7 +508,163 @@ export function installCWRuntime({ipcMain,dialog,shell,BrowserWindow,store,mainW
     case 'data_analyze':{const data=JSON.parse(args.data);if(!Array.isArray(data)||!data.length||data.length>10000||data.some(n=>typeof n!=='number'||!Number.isFinite(n)))throw Error('NUMERIC_JSON_ARRAY_REQUIRED');result={count:data.length,min:Math.min(...data),max:Math.max(...data),mean:data.reduce((a,b)=>a+b,0)/data.length};break;}
     case 'session_lock':await execFile('rundll32.exe',['user32.dll,LockWorkStation'],signal);result={summary:'Verrouillage demande'};break;
     case 'system_shutdown':await execFile('shutdown.exe',['/s','/t','30'],signal);result={summary:'Extinction programmee dans 30 secondes'};break;
-    case 'system_sleep':throw Error('SLEEP_NOT_IMPLEMENTED_SAFELY');
+    case 'system_sleep':{
+     await ps("Add-Type -AssemblyName System.Windows.Forms; [System.Windows.Forms.Application]::SetSuspendState('Suspend', $false, $false) | Out-Null",{},signal);
+     result={summary:'Mise en veille Windows demandee'};break;
+    }
+    case 'ui_list_windows':{
+     const psWin=`Get-Process | Where-Object { $_.MainWindowTitle -and $_.MainWindowHandle -ne 0 } | ForEach-Object { @{ title=$_.MainWindowTitle; process=$_.ProcessName; pid=$_.Id } } | ConvertTo-Json -Compress`;
+     const rawW=(await ps(psWin,{},signal)).trim();
+     const parsedW=rawW?JSON.parse(rawW):[];
+     const listW=Array.isArray(parsedW)?parsedW:[parsedW];
+     const windows=listW.slice(0,40).map((w:any)=>{
+      const blocked=SENSITIVE_WINDOW_RE.test(String(w.title||''))||SENSITIVE_WINDOW_RE.test(String(w.process||''));
+      return {title:blocked?'[FENÊTRE PROTÉGÉE]':String(w.title||''),process:String(w.process||''),pid:Number(w.pid)||0,protected:blocked};
+     });
+     result={windows,summary:windows.length+' fenêtre(s) ouverte(s)'};break;
+    }
+    case 'ui_inspect':{
+     const wt=args.windowTitle?text(args.windowTitle,200).trim():'';
+     if(wt&&SENSITIVE_WINDOW_RE.test(wt))throw Error('SENSITIVE_WINDOW_BLOCKED');
+     const psInsp=`Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes;
+      $wt=$p.wt; $target=$null;
+      if($wt){
+       $proc=Get-Process | Where-Object { $_.MainWindowHandle -ne 0 -and ($_.MainWindowTitle -like ("*"+$wt+"*") -or $_.ProcessName -like ("*"+$wt+"*")) } | Select-Object -First 1;
+       if(-not $proc){ throw 'WINDOW_NOT_FOUND' };
+       $target=[System.Windows.Automation.AutomationElement]::FromHandle($proc.MainWindowHandle);
+       $wTitle=$proc.MainWindowTitle; $wProc=$proc.ProcessName;
+      } else {
+       Add-Type -MemberDefinition '[DllImport("user32.dll")] public static extern System.IntPtr GetForegroundWindow();' -Name WinFG -Namespace EvaUIA -ErrorAction SilentlyContinue | Out-Null;
+       $h=[EvaUIA.WinFG]::GetForegroundWindow();
+       if($h -eq [IntPtr]::Zero){ throw 'NO_FOREGROUND_WINDOW' };
+       $target=[System.Windows.Automation.AutomationElement]::FromHandle($h);
+       $wTitle=$target.Current.Name; $wProc='';
+      }
+      $cond=[System.Windows.Automation.Condition]::TrueCondition;
+      $els=$target.FindAll([System.Windows.Automation.TreeScope]::Descendants,$cond);
+      $out=@(); $i=0;
+      foreach($el in $els){
+       if($out.Count -ge 45){ break };
+       $ct=$el.Current.ControlType.ProgrammaticName -replace '^ControlType\\.','';
+       if(@('Button','Edit','TabItem','MenuItem','Hyperlink','CheckBox','RadioButton','ComboBox','ListItem') -notcontains $ct){ continue };
+       $nm=[string]$el.Current.Name; $aid=[string]$el.Current.AutomationId;
+       if(-not $nm -and -not $aid){ continue };
+       $out+=@{type=$ct;name=($nm.Substring(0,[Math]::Min(80,$nm.Length)));id=$aid};
+      }
+      ConvertTo-Json -InputObject @{windowTitle=[string]$wTitle;process=[string]$wProc;elements=@($out)} -Compress`;
+     const outI=JSON.parse((await ps(psInsp,{wt},signal)).trim()||'{}');
+     if(SENSITIVE_WINDOW_RE.test(String(outI.windowTitle||''))||SENSITIVE_WINDOW_RE.test(String(outI.process||''))){
+      throw Error('SENSITIVE_WINDOW_BLOCKED');
+     }
+     result={windowTitle:outI.windowTitle||'',elements:Array.isArray(outI.elements)?outI.elements:[],summary:(outI.elements||[]).length+' contrôle(s) UI détecté(s)'};break;
+    }
+    case 'ui_click':{
+     const nm=text(args.name,160).trim();
+     const wt=args.windowTitle?text(args.windowTitle,200).trim():'';
+     if(wt&&SENSITIVE_WINDOW_RE.test(wt))throw Error('SENSITIVE_WINDOW_BLOCKED');
+     const psClk=`Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes;
+      $wt=$p.wt; $nm=$p.nm; $target=$null;
+      if($wt){
+       $proc=Get-Process | Where-Object { $_.MainWindowHandle -ne 0 -and ($_.MainWindowTitle -like ("*"+$wt+"*") -or $_.ProcessName -like ("*"+$wt+"*")) } | Select-Object -First 1;
+       if(-not $proc){ throw 'WINDOW_NOT_FOUND' };
+       if($proc.MainWindowTitle -match '(?i)keepass|bitwarden|1password|dashlane|nordpass|proton\\s*pass|lastpass|windows\\s*security|s[eé]curit[eé]\\s*windows|credential|authenticat'){ throw 'SENSITIVE_WINDOW_BLOCKED' };
+       $target=[System.Windows.Automation.AutomationElement]::FromHandle($proc.MainWindowHandle);
+      } else {
+       Add-Type -MemberDefinition '[DllImport("user32.dll")] public static extern System.IntPtr GetForegroundWindow();' -Name WinFG -Namespace EvaUIA -ErrorAction SilentlyContinue | Out-Null;
+       $h=[EvaUIA.WinFG]::GetForegroundWindow();
+       $target=[System.Windows.Automation.AutomationElement]::FromHandle($h);
+       if($target.Current.Name -match '(?i)keepass|bitwarden|1password|dashlane|nordpass|proton\\s*pass|lastpass|windows\\s*security|s[eé]curit[eé]\\s*windows|credential|authenticat'){ throw 'SENSITIVE_WINDOW_BLOCKED' };
+      }
+      $cName=New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty,$nm,[System.Windows.Automation.PropertyConditionFlags]::IgnoreCase);
+      $cId=New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::AutomationIdProperty,$nm,[System.Windows.Automation.PropertyConditionFlags]::IgnoreCase);
+      $orCond=New-Object System.Windows.Automation.OrCondition($cName,$cId);
+      $el=$target.FindFirst([System.Windows.Automation.TreeScope]::Descendants,$orCond);
+      if(-not $el){ throw 'ELEMENT_NOT_FOUND' };
+      $ip=$null;
+      if($el.TryGetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern,[ref]$ip)){
+       ([System.Windows.Automation.InvokePattern]$ip).Invoke(); Write-Output 'INVOKED';
+      } else {
+       $sp=$null;
+       if($el.TryGetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern,[ref]$sp)){
+        ([System.Windows.Automation.SelectionItemPattern]$sp).Select(); Write-Output 'SELECTED';
+       } else {
+        $el.SetFocus(); Write-Output 'FOCUSED';
+       }
+      }`;
+     const mode=(await ps(psClk,{nm,wt},signal)).trim();
+     result={clicked:nm,mode,summary:'Élément UI activé : '+nm};break;
+    }
+    case 'ui_type':{
+     const txtVal=text(args.text,2000);
+     const tn=args.targetName?text(args.targetName,160).trim():'';
+     const wt=args.windowTitle?text(args.windowTitle,200).trim():'';
+     if(wt&&SENSITIVE_WINDOW_RE.test(wt))throw Error('SENSITIVE_WINDOW_BLOCKED');
+     const psType=`Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes,System.Windows.Forms;
+      $wt=$p.wt; $tn=$p.tn; $txt=$p.txt;
+      Add-Type -MemberDefinition '[DllImport("user32.dll")] public static extern System.IntPtr GetForegroundWindow(); [DllImport("user32.dll")] public static extern bool SetForegroundWindow(System.IntPtr hWnd);' -Name WinFG2 -Namespace EvaUIA -ErrorAction SilentlyContinue | Out-Null;
+      if($wt){
+       $proc=Get-Process | Where-Object { $_.MainWindowHandle -ne 0 -and ($_.MainWindowTitle -like ("*"+$wt+"*") -or $_.ProcessName -like ("*"+$wt+"*")) } | Select-Object -First 1;
+       if(-not $proc){ throw 'WINDOW_NOT_FOUND' };
+       if($proc.MainWindowTitle -match '(?i)keepass|bitwarden|1password|dashlane|nordpass|proton\\s*pass|lastpass|windows\\s*security|s[eé]curit[eé]\\s*windows|credential|authenticat'){ throw 'SENSITIVE_WINDOW_BLOCKED' };
+       [EvaUIA.WinFG2]::SetForegroundWindow($proc.MainWindowHandle) | Out-Null;
+       $target=[System.Windows.Automation.AutomationElement]::FromHandle($proc.MainWindowHandle);
+      } else {
+       $h=[EvaUIA.WinFG2]::GetForegroundWindow();
+       $target=[System.Windows.Automation.AutomationElement]::FromHandle($h);
+       if($target.Current.Name -match '(?i)keepass|bitwarden|1password|dashlane|nordpass|proton\\s*pass|lastpass|windows\\s*security|s[eé]curit[eé]\\s*windows|credential|authenticat'){ throw 'SENSITIVE_WINDOW_BLOCKED' };
+      }
+      if($tn){
+       $cName=New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty,$tn,[System.Windows.Automation.PropertyConditionFlags]::IgnoreCase);
+       $el=$target.FindFirst([System.Windows.Automation.TreeScope]::Descendants,$cName);
+       if(-not $el){ throw 'ELEMENT_NOT_FOUND' };
+       $vp=$null;
+       if($el.TryGetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern,[ref]$vp)){
+        ([System.Windows.Automation.ValuePattern]$vp).SetValue($txt); Write-Output 'VALUE_SET'; exit 0;
+       }
+       $el.SetFocus();
+      }
+      $escaped=[regex]::Replace($txt,'([+^%~(){}\\[\\]])','{$1}');
+      [System.Windows.Forms.SendKeys]::SendWait($escaped);
+      Write-Output 'TYPED'`;
+     const modeT=(await ps(psType,{txt:txtVal,tn,wt},signal)).trim();
+     result={typed:true,mode:modeT,summary:'Texte saisi via UI Automation'};break;
+    }
+    case 'ui_hotkey':{
+     const rawKeys=text(args.keys,60).trim();
+     if(/ctrl\s*\+\s*alt\s*\+\s*(del|delete|suppr)/i.test(rawKeys))throw Error('HOTKEY_BLOCKED');
+     const wt=args.windowTitle?text(args.windowTitle,200).trim():'';
+     if(wt&&SENSITIVE_WINDOW_RE.test(wt))throw Error('SENSITIVE_WINDOW_BLOCKED');
+     const keyTokens=rawKeys.split('+').map((k:string)=>k.trim().toLowerCase()).filter(Boolean);
+     const special:Record<string,string>={enter:'{ENTER}',tab:'{TAB}',esc:'{ESC}',escape:'{ESC}',backspace:'{BACKSPACE}',delete:'{DELETE}',del:'{DELETE}',suppr:'{DELETE}',up:'{UP}',down:'{DOWN}',left:'{LEFT}',right:'{RIGHT}',home:'{HOME}',end:'{END}',pgup:'{PGUP}',pgdn:'{PGDN}',space:' '};
+     let sendKeys='';
+     let mainKey='';
+     for(const tok of keyTokens){
+      if(tok==='ctrl'||tok==='control')sendKeys+='^';
+      else if(tok==='alt')sendKeys+='%';
+      else if(tok==='shift')sendKeys+='+';
+      else if(special[tok])mainKey+=special[tok];
+      else if(/^f([1-9]|1[0-2])$/.test(tok))mainKey+='{'+tok.toUpperCase()+'}';
+      else if(tok.length===1&&/^[a-z0-9]$/.test(tok))mainKey+=tok;
+      else throw Error('INVALID_HOTKEY_TOKEN: '+tok);
+     }
+     if(!mainKey)throw Error('INVALID_HOTKEY');
+     const psHk=`Add-Type -AssemblyName System.Windows.Forms;
+      Add-Type -MemberDefinition '[DllImport("user32.dll")] public static extern System.IntPtr GetForegroundWindow(); [DllImport("user32.dll")] public static extern bool SetForegroundWindow(System.IntPtr hWnd);' -Name WinFG2 -Namespace EvaUIA -ErrorAction SilentlyContinue | Out-Null;
+      $wt=$p.wt;
+      if($wt){
+       $proc=Get-Process | Where-Object { $_.MainWindowHandle -ne 0 -and ($_.MainWindowTitle -like ("*"+$wt+"*") -or $_.ProcessName -like ("*"+$wt+"*")) } | Select-Object -First 1;
+       if(-not $proc){ throw 'WINDOW_NOT_FOUND' };
+       if($proc.MainWindowTitle -match '(?i)keepass|bitwarden|1password|dashlane|nordpass|proton\\s*pass|lastpass|windows\\s*security|s[eé]curit[eé]\\s*windows|credential|authenticat'){ throw 'SENSITIVE_WINDOW_BLOCKED' };
+       [EvaUIA.WinFG2]::SetForegroundWindow($proc.MainWindowHandle) | Out-Null;
+      } else {
+       $h=[EvaUIA.WinFG2]::GetForegroundWindow();
+       $pCur=Get-Process | Where-Object { $_.MainWindowHandle -eq $h } | Select-Object -First 1;
+       if($pCur -and $pCur.MainWindowTitle -match '(?i)keepass|bitwarden|1password|dashlane|nordpass|proton\\s*pass|lastpass|windows\\s*security|s[eé]curit[eé]\\s*windows|credential|authenticat'){ throw 'SENSITIVE_WINDOW_BLOCKED' };
+      }
+      [System.Windows.Forms.SendKeys]::SendWait($p.keys);`;
+     await ps(psHk,{keys:sendKeys+mainKey,wt},signal);
+     result={keys:rawKeys,summary:'Raccourci envoyé : '+rawKeys};break;
+    }
     default:throw Error('TOOL_NOT_IMPLEMENTED');
    }
    if(signal.aborted||cancelled.has(id))return {success:false,error:'CANCELLED_OR_TIMEOUT_AFTER_DISPATCH',indeterminate:true};
@@ -511,4 +672,19 @@ export function installCWRuntime({ipcMain,dialog,shell,BrowserWindow,store,mainW
   }catch(e){if(controller?.signal.aborted||cancelled.has(id))return {success:false,error:'CANCELLED_OR_TIMEOUT',cancelled:cancelled.has(id),indeterminate:true};return fail(e);}
   finally{if(timer)clearTimeout(timer);if(controller&&running.get(id)===controller)running.delete(id);}
  });
+ return {
+  cancelAll:()=>{
+   for(const [tid,entry] of pendingApprovals.entries()){
+    clearTimeout(entry.timer);
+    pendingApprovals.delete(tid);
+    cancelled.add(tid);
+    try{entry.reject(Error('CANCELLED'));}catch(_){}
+   }
+   for(const [tid,ctrl] of running.entries()){
+    cancelled.add(tid);
+    try{ctrl.abort();}catch(_){}
+    try{abortLLM(tid);}catch(_){}
+   }
+  }
+ };
 }

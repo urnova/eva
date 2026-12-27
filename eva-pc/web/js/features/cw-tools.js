@@ -26,7 +26,12 @@ const specs={
  system_status:S('Lire CPU, RAM et OS.',{}),
  screenshot_take:S('Capture du bureau; autorisation PC requise.',{},true),
  process_verify:S('Verifier existence fichier, dossier ou processus exact.',{type:{enum:['file','folder','process']},target:str}),
- command_run:S('Executer PowerShell explicite seulement apres validation PC.',{command:str},true,true)
+ command_run:S('Executer PowerShell explicite seulement apres validation PC.',{command:str},true,true),
+ ui_list_windows:S('Lister les fenetres Windows ouvertes visibles (gestionnaires de mots de passe masques).',{}),
+ ui_inspect:S('Inspecter les controles interactifs UI Automation de la fenetre Windows active ou ciblee.',{windowTitle:opt(str)},true),
+ ui_click:S('Cliquer/invoquer un element UI Automation par son nom ou automationId.',{name:str,windowTitle:opt(str)},true,true),
+ ui_type:S('Saisir du texte dans un champ UI Automation cible ou actif.',{text:str,targetName:opt(str),windowTitle:opt(str)},true,true),
+ ui_hotkey:S('Envoyer un raccourci clavier sur (ex: Ctrl+S, Alt+Tab, Enter, Escape, Ctrl+L).',{keys:str,windowTitle:opt(str)},true,true)
 };
 const classification=Object.fromEntries(Object.entries(specs).map(([n,s])=>[n,s.sensitive?'SENSITIVE':'SAFE']));
 
