@@ -11,24 +11,15 @@ function showOverlay(state,text,data){
 }
 function updateOverlay(state,text,data){
  try{
-  clearTimeout(overlayHideTimer);overlayHideTimer=null;
   if(w.eva?.overlay?.show)w.eva.overlay.show(state,String(text||'').slice(0,140),data);
   else if(w.eva?.overlay?.setState)w.eva.overlay.setState(state,String(text||'').slice(0,140),data);
  }catch(_){}
 }
 function hideOverlaySoon(state,text){
  try{
-  if(w._isJarvisActive){
-   clearTimeout(overlayHideTimer);overlayHideTimer=null;
-   return;
-  }
   updateOverlay(state,text);
   clearTimeout(overlayHideTimer);
-  overlayHideTimer=setTimeout(()=>{
-   try{
-    if(!w._isJarvisActive&&w.eva?.overlay?.hide)w.eva.overlay.hide();
-   }catch(_){}
-  },3500);
+  overlayHideTimer=setTimeout(()=>{try{if(w.eva?.overlay?.hide)w.eva.overlay.hide();}catch(_){}},3500);
  }catch(_){}
 }
 
@@ -78,13 +69,24 @@ async function routeMessage(id,prompt){
   {role:'assistant',content:'{"route":"action"}'},
   {role:'user',content:'N\'ouvre pas YouTube et ne fais rien'},
   {role:'assistant',content:'{"route":"conversation"}'},
-  {role:'user',content:'Tu as cherché sur une période de combien de jours ?'},
-  {role:'assistant',content:'{"route":"conversation"}'},
   {role:'user',content:prompt}
  ];
- const response=await w.eva.system.llmChat(messages,{sessionId:id,jsonSchema:schema,maxTokens:64,temperature:0,stopTriggers:[]});
- if(response.aborted)throw Error('CANCELLED');
- return JSON.parse(response.choices[0].message.content).route;
+ const llmCall=(typeof w._cwSmartLlmChat==='function')?w._cwSmartLlmChat:w.eva?.system?.llmChat;
+ if(typeof llmCall!=='function')return 'conversation';
+ let response;
+ try{
+  response=await llmCall(messages,{sessionId:id,jsonSchema:schema,maxTokens:64,temperature:0,stopTriggers:[],timeoutMs:15000});
+ }catch(e){
+  if(String(e?.message||e)==='CANCELLED')throw e;
+  console.warn('[CW] routeMessage fallback conversation:',e?.message||e);
+  return 'conversation';
+ }
+ if(response?.aborted)throw Error('CANCELLED');
+ try{
+  return JSON.parse(response.choices[0].message.content).route||'conversation';
+ }catch(_){
+  return 'conversation';
+ }
 }
 async function consume(uid,id,epoch){
  if(epoch!==generation||uid!==user)return;
@@ -184,7 +186,7 @@ async function consume(uid,id,epoch){
    if(overlayShown){
     hideOverlaySoon(status==='done'?'done':'error',safe.output||safe.error||(status==='done'?'Action terminée':'Échec de la tâche'));
    }
-  }else if(overlayShown&&!w._isJarvisActive){
+  }else if(overlayShown){
    try{w.eva?.overlay?.hide?.();}catch(_){}
   }
   current=null;
@@ -222,7 +224,7 @@ async function setup(uid){
   const status=await w.eva.cloudworks.status(),chk=await w.eva.system.llmCheck();
   const stale=await w.db.collection('cloudworks').doc(uid).collection('commands').where('deviceId','==',deviceId).get();
   for(const d of stale.docs){const x=d.data(),started=x.startedAt?.toMillis?.()||0;if(x.status==='running'&&started&&Date.now()-started>360000){await w.db.runTransaction(async tx=>{const now=await tx.get(d.ref);if(now.exists&&now.data().status==='running'&&now.data().owner===x.owner)tx.update(d.ref,{status:'error',state:'indeterminate',step:'Execution abandonnee ou interrompue; verifier avant de relancer',result:{success:false,indeterminate:true,error:'STALE_EXECUTION'},updatedAt:ts()});});}}
-  await device.set({deviceId,deviceName:status.hostname||sysHostname||'PC',deviceType:'windows',platform:'win32',appMode:isPackagedApp?'app':'dev',linkedSessionId:w.S?.sessionId||null,online:status.enabled,llmModelInstalled:!!chk.exists,lastSeen:ts(),updatedAt:ts(),workerVersion:3},{merge:true});
+  await device.set({deviceId,deviceName:status.hostname||sysHostname||'PC',deviceType:'windows',platform:'win32',appMode:isPackagedApp?'app':'dev',linkedSessionId:w.S?.sessionId||null,online:status.enabled,llmModelInstalled:!!chk.exists,aiFallbackReady:!!(w.EVAProviders&&w.S&&w.S.config),lastSeen:ts(),updatedAt:ts(),workerVersion:3},{merge:true});
  };
  await beat();if(epoch!==generation)return;
  heartbeat=setInterval(()=>beat().catch(console.error),30000);

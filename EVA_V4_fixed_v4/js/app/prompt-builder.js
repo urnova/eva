@@ -112,8 +112,8 @@
     }
     if (needsCw && (online.length > 0 || isDesktop)) {
       parts.push(
-        'Action PC: écris une phrase courte avant [ACTION:{"type":"agentic_task","prompt":"tâche précise","command":"PowerShell optionnel","deviceId":"id_pc_en_ligne"}]. ' +
-        'Types directs: screenshot, sysinfo, run_script, lock, sleep, shutdown, open_ide_file.'
+        'Action PC: écris une phrase courte avant [ACTION:{"type":"agentic_task","prompt":"tâche précise","deviceId":"id_pc_en_ligne"}]. ' +
+        'Types directs: screenshot, sysinfo, open_explorer, lock, sleep, shutdown.'
       );
     }
     return parts.join('\n');

@@ -64,6 +64,111 @@ function stripOuterCodeFences(str){
  return m?m[1]:String(str||'');
 }
 
+function extractJsonObject(raw){
+ const cleaned=stripOuterCodeFences(String(raw||'').replace(/<think>[\s\S]*?<\/think>/gi,'').trim());
+ try{ JSON.parse(cleaned); return cleaned; }catch(_){}
+ const start=cleaned.indexOf('{');
+ if(start===-1)return cleaned;
+ let depth=0,inStr=false,escCh=false;
+ for(let i=start;i<cleaned.length;i++){
+  const ch=cleaned[i];
+  if(escCh){escCh=false;continue;}
+  if(ch==='\\'){escCh=true;continue;}
+  if(ch==='"'){inStr=!inStr;continue;}
+  if(inStr)continue;
+  if(ch==='{')depth++;
+  else if(ch==='}'){
+   depth--;
+   if(depth===0)return cleaned.slice(start,i+1);
+  }
+ }
+ return cleaned.slice(start);
+}
+
+function _buildFallbackProviderList(cfg){
+ const active=String(cfg?.aiProvider||'').trim();
+ const order=[];
+ const push=p=>{
+  if(!p||order.includes(p))return;
+  if(p==='eva'||p==='eva-uncensored')return; // comingSoon
+  if(p==='qwen'&&!(w.EVAProviders&&w.EVAProviders.isLocalModelReady))return;
+  if(p==='gemini'&&!(cfg?.geminiApiKey||'').trim())return;
+  if(p==='openai'&&!(cfg?.openaiApiKey||'').trim())return;
+  if(p==='claude'&&!(cfg?.claudeApiKey||'').trim())return;
+  order.push(p);
+ };
+ push(active);
+ push('gemini');
+ push('openai');
+ push('claude');
+ if(cfg?.lmstudioUrl||active==='lmstudio')push('lmstudio');
+ if(cfg?.ollamaUrl||active==='ollama')push('ollama');
+ push('pollinations');
+ return order;
+}
+
+async function smartLlmChat(messages,opts){
+ opts=opts||{};
+ // 1. Prefer native local GGUF engine (with GBNF jsonSchema) when available on Desktop
+ if(w.eva?.system?.llmChat){
+  try{
+   const localRes=await w.eva.system.llmChat(messages,opts);
+   if(localRes?.aborted)return localRes;
+   if(localRes?.choices?.[0]?.message?.content)return localRes;
+  }catch(le){
+   const lm=String(le?.message||le);
+   if(!/MODEL_MISSING_OR_START_FAILED|LOCAL_MODEL_REQUIRED|LLM_BUSY/.test(lm))throw le;
+   console.warn('[CWAgent] LLM local indisponible ('+lm+'), bascule vers provider IA actif...');
+  }
+ }
+ // 2. Resilient fallback to active / configured E.V.A provider
+ const cfg=(w.S&&w.S.config)||{};
+ if(!w.EVAProviders?.createProvider)throw Error('LOCAL_MODEL_REQUIRED');
+ const candidates=_buildFallbackProviderList(cfg);
+ if(!candidates.length)throw Error('LOCAL_MODEL_REQUIRED');
+
+ let sysPrompt='';
+ const chatMsgs=[];
+ for(const m of (messages||[])){
+  if(!m)continue;
+  if(m.role==='system')sysPrompt+=(sysPrompt?'\n\n':'')+String(m.content||'');
+  else chatMsgs.push({role:m.role==='assistant'?'assistant':'user',content:String(m.content||'')});
+ }
+ if(opts.jsonSchema){
+  sysPrompt+=(sysPrompt?'\n\n':'')+
+   'FORMAT STRICT : réponds UNIQUEMENT par un objet JSON valide respectant ce schéma (zéro texte autour, zéro balise markdown) :\n'+
+   JSON.stringify(opts.jsonSchema);
+ }
+ if(!chatMsgs.length)chatMsgs.push({role:'user',content:'Réponds en JSON.'});
+
+ const timeoutMs=Math.max(8000,Math.min(45000,Number(opts.timeoutMs)||25000));
+ let lastErr=null;
+ for(const provName of candidates){
+  try{
+   const provider=w.EVAProviders.createProvider(provName,cfg);
+   if(!provider||typeof provider.sendMessage!=='function')continue;
+   const tmoPromise=new Promise((_,rej)=>setTimeout(()=>rej(Error('CW_FALLBACK_TIMEOUT_'+provName)),timeoutMs));
+   const res=await Promise.race([
+    provider.sendMessage(chatMsgs,sysPrompt,{reasoningEnabled:false}),
+    tmoPromise
+   ]);
+   if(res&&res.success&&res.content&&res.content.trim()){
+    const out=opts.jsonSchema?extractJsonObject(res.content):stripOuterCodeFences(res.content);
+    if(opts.jsonSchema){
+     JSON.parse(out); // validate before accepting
+    }
+    return {choices:[{message:{content:out}}],fallbackProvider:provName};
+   }
+   lastErr=Error((res&&res.error)||('EMPTY_RESPONSE_'+provName));
+  }catch(fe){
+   lastErr=fe;
+   console.warn('[CWAgent] Fallback provider '+provName+' échoué:',fe?.message||fe);
+  }
+ }
+ throw lastErr||Error('LOCAL_MODEL_REQUIRED');
+}
+w._cwSmartLlmChat=smartLlmChat;
+
 function safeParseDecision(raw,forcedStep){
  try{return JSON.parse(raw);}catch(e){
   const str=String(raw||'');
@@ -89,26 +194,26 @@ async function generateRichFileContent(fullPrompt,stepGoal,filePath,existingArti
   (existingArtifacts?.length?('Autres fichiers de la tache :\n'+existingArtifacts.map(a=>'- '+a.path+': '+String(a.preview||'').slice(0,500)).join('\n')+'\n'):'')+
   'Ecris maintenant le contenu complet et directement utilisable du fichier.';
  const provName=w.S?.config?.aiProvider||'';
- if(w.EVAProviders?.createProvider&&w.S?.config&&!['qwen','eva'].includes(provName)){
+ if(w.EVAProviders?.createProvider&&w.S?.config&&!['qwen','eva','eva-uncensored'].includes(provName)){
   try{
    const provider=w.EVAProviders.createProvider(provName,w.S.config);
-   const aiPromise=provider.chat([{role:'user',content:userMsg}],sysPrompt);
-   const tmoPromise=new Promise((_,rej)=>setTimeout(()=>rej(Error('RICH_CONTENT_TIMEOUT')),22000));
-   const res=await Promise.race([aiPromise,tmoPromise]);
-   if(res&&res.success&&res.content&&res.content.trim().length>10){
-    return stripOuterCodeFences(res.content);
+   if(provider&&typeof provider.sendMessage==='function'){
+    const aiPromise=provider.sendMessage([{role:'user',content:userMsg}],sysPrompt,{reasoningEnabled:false});
+    const tmoPromise=new Promise((_,rej)=>setTimeout(()=>rej(Error('RICH_CONTENT_TIMEOUT')),22000));
+    const res=await Promise.race([aiPromise,tmoPromise]);
+    if(res&&res.success&&res.content&&res.content.trim().length>10){
+     return stripOuterCodeFences(res.content);
+    }
    }
   }catch(e){
-   console.warn('[CWAgent] Fallback contenu 3B local:',e?.message||e);
+   console.warn('[CWAgent] Fallback contenu provider actif:',e?.message||e);
   }
  }
- if(w.eva?.system?.llmChat){
-  try{
-   const rl=await w.eva.system.llmChat([{role:'system',content:sysPrompt},{role:'user',content:userMsg}],{sessionId:taskId,maxTokens:2048,temperature:0.2,stopTriggers:[],timeoutMs:60000});
-   const txt=stripOuterCodeFences(content(rl));
-   if(txt&&txt.trim().length>5)return txt;
-  }catch(e2){console.warn('[CWAgent] Fallback texte libre 3B echoue:',e2?.message||e2);}
- }
+ try{
+  const rl=await smartLlmChat([{role:'system',content:sysPrompt},{role:'user',content:userMsg}],{sessionId:taskId,maxTokens:2048,temperature:0.2,stopTriggers:[],timeoutMs:60000});
+  const txt=stripOuterCodeFences(content(rl));
+  if(txt&&txt.trim().length>5)return txt;
+ }catch(e2){console.warn('[CWAgent] Fallback texte libre echoue:',e2?.message||e2);}
  return null;
 }
 
@@ -124,7 +229,8 @@ CWAgent.prototype.run=async function(prompt,emit){
  const finish=(success,message,extra={})=>({success,response:message,output:success?message:null,error:success?null:message,observations,...extra});
 
  try{
-  if(!w.CWTools||!w.eva?.system?.llmChat)throw Error('LOCAL_MODEL_REQUIRED');
+  if(!w.CWTools)throw Error('CW_TOOLS_REQUIRED');
+  if(!w.eva?.system?.llmChat&&!w.EVAProviders?.createProvider)throw Error('LOCAL_MODEL_REQUIRED');
   await output('Planification des étapes sur le PC...','running');
 
   let plan=[];
@@ -136,7 +242,7 @@ CWAgent.prototype.run=async function(prompt,emit){
     '- Si l utilisateur demande d ouvrir Chrome (ou Firefox, Edge, Brave...) sans URL precise, utilise app_launch avec target="Chrome" et args=null (jamais Edge ou google.com a la place).\n'+
     '- Si une app locale Windows/Store (WhatsApp, Spotify, Discord...) doit etre ouverte, mets d abord app_resolve puis app_launch.\n'+
     '- N invente pas d etapes inutiles.';
-   const rp=await w.eva.system.llmChat(
+   const rp=await smartLlmChat(
     [{role:'system',content:sysPlan},{role:'user',content:prompt}],
     {sessionId:this._taskId,maxTokens:512,temperature:0,jsonSchema:planSchema(),stopTriggers:[],timeoutMs:60000}
    );
@@ -179,7 +285,7 @@ CWAgent.prototype.run=async function(prompt,emit){
     })}
    ];
 
-   const r=await w.eva.system.llmChat(messages,{sessionId:this._taskId,maxTokens:2048,temperature:0,jsonSchema:currentSchema,stopTriggers:[],timeoutMs:120000});
+   const r=await smartLlmChat(messages,{sessionId:this._taskId,maxTokens:2048,temperature:0,jsonSchema:currentSchema,stopTriggers:[],timeoutMs:120000});
    if(this.stopped)throw Error('CANCELLED');
    const decision=safeParseDecision(content(r),forcedStep);
    if(!decision||!['tool','done','clarify','fail'].includes(decision.kind))throw Error('INVALID_DECISION');
@@ -192,7 +298,7 @@ CWAgent.prototype.run=async function(prompt,emit){
      {role:'assistant',content:JSON.stringify(decision)},
      {role:'user',content:'REFUS : le fichier "'+decision.args.path+'" existe deja. Donne un NOUVEAU chemin distinct correspondant a l objectif : '+(forcedStep?.goal||prompt)}
     ];
-    const r2=await w.eva.system.llmChat(retryMsgs,{sessionId:this._taskId,maxTokens:2048,temperature:0,jsonSchema:currentSchema,stopTriggers:[],timeoutMs:60000});
+    const r2=await smartLlmChat(retryMsgs,{sessionId:this._taskId,maxTokens:2048,temperature:0,jsonSchema:currentSchema,stopTriggers:[],timeoutMs:60000});
     if(this.stopped)throw Error('CANCELLED');
     const dec2=safeParseDecision(content(r2),forcedStep);
     if(dec2?.kind==='tool')decision.args=w.CWTools.validate(decision.name,dec2.args||{});

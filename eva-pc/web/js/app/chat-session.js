@@ -397,9 +397,14 @@ function updateReasoningBarUI(provOverride, modelOverride) {
     ? window.EVAProviders.getReasoningCapabilities(prov, modelId)
     : { supportsToggle: false, forcedEnabled: false, defaultEnabled: false, supportsEffort: false, defaultEffort: 'high', note: 'Mode par défaut.' };
 
+  var _tr = (window.EVAI18n && typeof window.EVAI18n.t === 'function') ? window.EVAI18n.t : function(k, f) { return f; };
   var effCfg = (S.config && S.config.reasoningEffort) || caps.defaultEffort || 'high';
   if (['low', 'medium', 'high'].indexOf(effCfg) === -1) effCfg = 'high';
-  var effLabels = { low: 'Faible', medium: 'Moyen', high: 'Élevé' };
+  var effLabels = {
+    low: _tr('reasoning.low', 'Faible'),
+    medium: _tr('reasoning.medium', 'Moyen'),
+    high: _tr('reasoning.high', 'Élevé')
+  };
 
   var rawOn = (S.config && S.config.reasoningEnabled !== undefined) ? S.config.reasoningEnabled : caps.defaultEnabled;
   var effectiveOn = caps.forcedEnabled ? true : (caps.supportsToggle ? !!rawOn : false);
@@ -409,34 +414,34 @@ function updateReasoningBarUI(provOverride, modelOverride) {
     btn.classList.toggle('is-active', effectiveOn);
     btn.classList.toggle('is-unavailable', !caps.supportsToggle && !caps.forcedEnabled);
     btn.title = caps.forcedEnabled
-      ? ('Raisonnement obligatoire · ' + (caps.supportsEffort ? ('Effort : ' + effLabels[effCfg]) : 'Mode par défaut'))
+      ? (_tr('reasoning.tooltipForced', 'Raisonnement obligatoire') + ' · ' + (caps.supportsEffort ? (_tr('reasoning.effort', 'Effort') + ' : ' + effLabels[effCfg]) : _tr('reasoning.defaultMode', 'Mode par défaut')))
       : (!caps.supportsToggle
-        ? 'Raisonnement non disponible sur ce modèle'
-        : ('Raisonnement : ' + (effectiveOn ? ('Activé · ' + (caps.supportsEffort ? effLabels[effCfg] : 'Auto')) : 'Désactivé')));
+        ? _tr('reasoning.tooltipUnavailable', 'Raisonnement non disponible sur ce modèle')
+        : (_tr('reasoning.title', 'Raisonnement') + ' : ' + (effectiveOn ? (_tr('reasoning.on', 'Activé') + ' · ' + (caps.supportsEffort ? effLabels[effCfg] : _tr('reasoning.auto', 'Auto'))) : _tr('reasoning.offFull', 'Désactivé'))));
   }
   if (lbl) {
-    if (!caps.supportsToggle && !caps.forcedEnabled) lbl.textContent = 'Défaut';
-    else if (!effectiveOn) lbl.textContent = 'Off';
+    if (!caps.supportsToggle && !caps.forcedEnabled) lbl.textContent = _tr('reasoning.default', 'Défaut');
+    else if (!effectiveOn) lbl.textContent = _tr('reasoning.off', 'Off');
     else if (caps.supportsEffort) lbl.textContent = effLabels[effCfg];
-    else lbl.textContent = 'Auto';
+    else lbl.textContent = _tr('reasoning.auto', 'Auto');
   }
 
   if (dd) {
     var swDisabled = (!caps.supportsToggle || caps.forcedEnabled) ? ' disabled' : '';
     var swChecked = effectiveOn ? ' checked' : '';
     var statusText = caps.forcedEnabled
-      ? '<span style="color:#38bdf8;font-weight:600;">Activé par défaut (obligatoire)</span>'
+      ? '<span style="color:#38bdf8;font-weight:600;">' + _tr('reasoning.forcedOn', 'Activé par défaut (obligatoire)') + '</span>'
       : (!caps.supportsToggle
-        ? '<span style="color:var(--text-dim);">Désactivé (non disponible)</span>'
-        : (effectiveOn ? 'Activé' : 'Désactivé'));
+        ? '<span style="color:var(--text-dim);">' + _tr('reasoning.unavailable', 'Désactivé (non disponible)') + '</span>'
+        : (effectiveOn ? _tr('reasoning.on', 'Activé') : _tr('reasoning.offFull', 'Désactivé')));
     var effortStatus = (!caps.supportsEffort || !effectiveOn)
-      ? 'Mode par défaut' + (!caps.supportsEffort ? ' · non réglable' : ' · coupé')
-      : ('Niveau : ' + effLabels[effCfg] + (effCfg === 'high' ? ' (défaut)' : ''));
+      ? _tr('reasoning.defaultMode', 'Mode par défaut') + ' · ' + (!caps.supportsEffort ? _tr('reasoning.notAdjustable', 'non réglable') : _tr('reasoning.turnedOff', 'coupé'))
+      : (_tr('reasoning.level', 'Niveau') + ' : ' + effLabels[effCfg] + (effCfg === 'high' ? ' ' + _tr('reasoning.defaultSuffix', '(défaut)') : ''));
 
     dd.innerHTML =
       '<div class="reasoning-dd-head">' +
         '<div>' +
-          '<div class="reasoning-dd-title">Raisonnement</div>' +
+          '<div class="reasoning-dd-title">' + _tr('reasoning.title', 'Raisonnement') + '</div>' +
           '<div class="reasoning-dd-sub">' + statusText + '</div>' +
         '</div>' +
         '<label class="eva-switch" style="opacity:' + (caps.forcedEnabled ? '0.62' : (!caps.supportsToggle ? '0.45' : '1')) + ';">' +
@@ -446,7 +451,7 @@ function updateReasoningBarUI(provOverride, modelOverride) {
       '</div>' +
       '<div class="reasoning-dd-sep"></div>' +
       '<div class="reasoning-dd-effort-head">' +
-        '<span class="reasoning-dd-label">Effort</span>' +
+        '<span class="reasoning-dd-label">' + _tr('reasoning.effort', 'Effort') + '</span>' +
         '<span class="reasoning-dd-sub">' + effortStatus + '</span>' +
       '</div>' +
       '<div class="reasoning-dd-seg" style="opacity:' + (effortEnabled ? '1' : '0.45') + ';">' +

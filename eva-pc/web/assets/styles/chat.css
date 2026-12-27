@@ -2954,10 +2954,16 @@ body {
   box-shadow: 0 8px 30px rgba(0, 0, 0, 0.42), 0 0 18px rgba(0, 212, 255, 0.1);
 }
 .input-box.d2-input-pill #msgInput {
+  flex: 0 0 auto;
+  box-sizing: border-box;
   width: 100%;
+  min-height: 24px;
+  max-height: 220px;
+  overflow-y: hidden;
   padding: 2px 4px;
   font-size: 0.93em;
   color: var(--text);
+  transition: none;
 }
 .input-toolbar {
   display: flex;
@@ -4034,9 +4040,11 @@ html.eva-pwa .sb-footer {
   }
   #msgInput,
   .input-box textarea {
+    flex: 0 0 auto !important;
     font-size: 16px !important;
     line-height: 1.45 !important;
     min-height: 24px !important;
+    max-height: 160px !important;
   }
   .input-toolbar {
     display: flex !important;
@@ -4234,9 +4242,11 @@ html.eva-pwa .sb-footer {
   }
   #msgInput,
   .input-box textarea {
+    flex: 0 0 auto !important;
     font-size: 15px !important;
     line-height: 1.38 !important;
     min-height: 22px !important;
+    max-height: 160px !important;
     padding: 2px 4px !important;
   }
   .input-toolbar {

@@ -12,13 +12,22 @@ function setupUI() {
   // Send
   document.getElementById('sendBtn').addEventListener('click', handleSend);
   document.getElementById('sendBtn').disabled = false; /* FIX v5.6.15 : toujours actif */
-  document.getElementById('msgInput').addEventListener('keydown', function(e) {
+  var _msgInputEl = document.getElementById('msgInput');
+  _msgInputEl.addEventListener('keydown', function(e) {
     if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSend(); }
   });
-  document.getElementById('msgInput').addEventListener('input', function() {
+  _msgInputEl.addEventListener('input', function() {
     autoResize(this);
     var hasAttach = S.image || S.document || (S.images && S.images.length) || (S.documents && S.documents.length);
     document.getElementById('sendBtn').disabled = !this.value.trim() && !hasAttach;
+  });
+  _msgInputEl.addEventListener('paste', function() {
+    var el = this;
+    setTimeout(function() { autoResize(el); }, 0);
+  });
+  window.addEventListener('resize', function() {
+    var el = document.getElementById('msgInput');
+    if (el && el.value) autoResize(el);
   });
 
   // TTS — état chargé depuis localStorage
@@ -370,9 +379,14 @@ function setupUI() {
 }
 
 function autoResize(el) {
+  if (!el) return;
+  var maxH = (typeof window !== 'undefined' && window.innerWidth && window.innerWidth <= 640) ? 160 : 220;
   el.style.height = 'auto';
-  el.style.height = Math.min(el.scrollHeight, 150) + 'px';
+  var sh = el.scrollHeight || 0;
+  el.style.height = Math.max(24, Math.min(sh, maxH)) + 'px';
+  el.style.overflowY = sh > maxH ? 'auto' : 'hidden';
 }
+window.autoResize = autoResize;
 
 /* ═══ SIDEBAR ═══ */
 function toggleSidebar() {

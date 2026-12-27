@@ -192,6 +192,7 @@ function sendVoiceCommand(cmd) {
   var input = document.getElementById('msgInput');
   if (input) {
     input.value = clean;
+    if (typeof autoResize === 'function') autoResize(input);
     var sendBtn = document.getElementById('sendBtn');
     if (sendBtn) sendBtn.disabled = false;
   }
@@ -610,7 +611,7 @@ async function handleSend(customText) {
       }
     }
   } catch(_) {}
-  if (input && !customText) { input.value = ''; input.style.height = 'auto'; }
+  if (input && !customText) { input.value = ''; input.style.height = ''; input.style.overflowY = 'hidden'; }
   /* CW_UNIFIED_V2 */
   if (window.CWChat && await window.CWChat.route(text)) return;
   text = text.replace(/^\/chat\s+/i, '');
@@ -669,7 +670,8 @@ async function handleSend(customText) {
   // Nettoyer immédiatement le champ pour qu'aucun texte ne reste coincé dans l'UI
   if (input) {
     input.value = '';
-    input.style.height = 'auto';
+    input.style.height = '';
+    input.style.overflowY = 'hidden';
   }
   var sendBtn = document.getElementById('sendBtn');
   if (sendBtn) sendBtn.disabled = true;

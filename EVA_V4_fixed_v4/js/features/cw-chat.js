@@ -23,7 +23,8 @@ async function route(text){
  const forced=/^\/pc\s/i.test(text),prompt=forced?text.replace(/^\/pc\s/i,''):text;
  const isPureWebInfo=/\b(m[eé]t[eé]o|quel temps|temp[eé]rature|actualit[eé]s?|news|qui est|qu['’]est[- ]ce|d[eé]finition|prix|cours)\b/i.test(prompt)&&!/\b(dossier|fichier|bureau|app|appli|logiciel|programme|chrome|edge|tetris|pdf|excel)\b/i.test(prompt);
  const isEvaWorkspaceOrMeta=/\b(p[ée]riode|combien\s+de\s+jours|rendez[-\s]?vous|agenda|calendrier|e-?mails?|gmail|drive|contacts?)\b/i.test(prompt)&&!/\b(bureau|desktop|disque|\bpc\b|windows|explorer|chrome|edge|firefox|brave|app\b|appli|logiciel)\b/i.test(prompt);
- if(!forced&&(isPureWebInfo||isEvaWorkspaceOrMeta||!PC_HINT_RE.test(prompt)))return false;
+ const isChatDocExport=/(\.pdf\b|\b(?:pdf|excel|xlsx|pptx|power\s*point|csv|word)\b)/i.test(prompt)&&!/\b(bureau|desktop|sur\s+(?:mon|le)\s+pc|dossier|explorateur|windows|c:\\)/i.test(prompt);
+ if(!forced&&(isPureWebInfo||isEvaWorkspaceOrMeta||isChatDocExport||!PC_HINT_RE.test(prompt)))return false;
  if(!forced&&w.eva?.cloudworks?.status){
   try{const st=await w.eva.cloudworks.status();if(!st?.enabled)return false;}catch(_){return false;}
  }
@@ -31,7 +32,7 @@ async function route(text){
  try{deviceId=await w.CWBus.target();}catch(e){if(!forced)return false;w.toast?.(e.message,'error');return true;}
  routing=true;
  const input=document.getElementById('msgInput');
- if(input){input.value='';input.style.height='auto';}
+ if(input){input.value='';input.style.height='';input.style.overflowY='hidden';}
  if(typeof w.appendMsg==='function'&&w._cwPreRenderedUserText!==text){
   w._cwPreRenderedUserText=text;
   w.appendMsg('user',text);
@@ -42,7 +43,9 @@ async function route(text){
  try{
   const id=await w.CWBus.submit(forced?'agentic_task':'chat_request',{prompt},{deviceId});
   const result=forced?{handled:true,id}:await w.CWBus.wait(id,null,true);
-  if(!result.handled||(!forced&&result.error==='CLOUDWORKS_DISABLED')){
+  const cwErr=String(result?.error||'');
+  const isUnavailable=/^(CLOUDWORKS_DISABLED|MODEL_MISSING_OR_START_FAILED|LOCAL_MODEL_REQUIRED|NO_PC_ONLINE)\b/.test(cwErr);
+  if(!result.handled||(!forced&&isUnavailable)){
    w._cwPreRenderedUserText=null;
    if(typeof w.hideTyping==='function')w.hideTyping();
    return false;
@@ -59,7 +62,11 @@ async function route(text){
   w._cwPreRenderedUserText=null;
   if(typeof w.hideTyping==='function')w.hideTyping();
   if(w.S)w.S.cwRunning=false;
-  w.toast?.('CloudWorks : '+e.message,'error');
+  const em=String(e?.message||e);
+  if(!forced&&/MODEL_MISSING_OR_START_FAILED|LOCAL_MODEL_REQUIRED|CLOUDWORKS_DISABLED|NO_PC_ONLINE/.test(em)){
+   return false;
+  }
+  w.toast?.('CloudWorks : '+em,'error');
   return true;
  }finally{
   routing=false;

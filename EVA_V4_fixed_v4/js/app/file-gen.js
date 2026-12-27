@@ -674,42 +674,18 @@ async function executeEvaAction(action) {
     window.appendCloudWorksTracker(taskId, action.prompt || 'Tache PC');
     return;
   }
+  var _cwQuickTypes = ['screenshot', 'sysinfo', 'open_explorer', 'lock', 'sleep', 'shutdown'];
+  if (action && _cwQuickTypes.indexOf(action.type) !== -1) {
+    if (!window.CWBus) throw new Error('CW_BUS_REQUIRED');
+    var qTaskId = await window.CWBus.submit(action.type, {}, { deviceId: action.deviceId });
+    if (window.appendCloudWorksTracker) window.appendCloudWorksTracker(qTaskId, action.type);
+    return;
+  }
 
   if (!action || !action.type || !S.user) return;
   var uid = S.user.uid;
   try {
-    if (action.type === 'agentic_task') {
-      try {
-        var onlineDevice = action.deviceId || window._cwDeviceId || (typeof localStorage !== 'undefined' ? localStorage.getItem('cw_device_id') : null) || null;
-        if (!onlineDevice || onlineDevice === 'PC-principal' || onlineDevice === 'PC-inconnu') {
-          var snap = await window.db.collection('cloudworks').doc(uid).collection('devices').get();
-          snap.forEach(function(d) {
-            var data = d.data();
-            if (data.online) onlineDevice = d.id;
-          });
-          if (!onlineDevice && !snap.empty) {
-            onlineDevice = snap.docs[0].id;
-          }
-        }
-        if (onlineDevice) {
-          if(window.setEvaStatus) window.setEvaStatus('🚀 MISSION AGENTIQUE...', 'action');
-          var cmdRef = await window.db.collection('cloudworks').doc(uid).collection('commands').add({
-            deviceId: onlineDevice,
-            type: 'agentic_task',
-            payload: {
-              prompt: action.prompt || "Trouve un moyen de le faire.",
-              command: action.command || null
-            },
-            status: 'pending',
-            createdAt: typeof window.timestamp === 'function' ? window.timestamp() : new Date()
-          });
-          if (window.appendCloudWorksTracker) window.appendCloudWorksTracker(cmdRef.id, action.prompt || "Trouve un moyen de le faire.");
-          if (window.toast) window.toast('Agent Local : Tâche envoyée avec succès au PC !', 'success');
-        } else {
-          if (window.toast) window.toast('Action échouée : Le PC Agent est déconnecté.', 'error');
-        }
-      } catch(e) { console.error('Erreur agentic_task:', e); }
-        } else if (action.type === 'note') {
+    if (action.type === 'note') {
       setEvaStatus('📝 CRÉATION NOTE...', 'action');
       var nTitle = action.title || 'Note d\'EVA';
       var nBody = action.body || action.content || '';

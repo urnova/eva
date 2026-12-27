@@ -196,9 +196,13 @@ function _getEngine(config) {
   if (prov === 'edge-neural') {
     return {
       speak: function(text, cfg, onStart, onEnd) {
+        var _activeLang = (window.S && window.S.profile && window.S.profile.lang) ||
+                          (window.EVAI18n && typeof window.EVAI18n.getLang === 'function' && window.EVAI18n.getLang()) || 'fr';
+        var _defaultEdgeVoice = /^en/i.test(_activeLang) ? 'en-US-JennyNeural'
+                              : (/^es/i.test(_activeLang) ? 'es-ES-ElviraNeural' : 'fr-FR-DeniseNeural');
         var voice = (cfg && cfg.edgeVoice) ||
                     (window.S && window.S.config && window.S.config.edgeVoice) ||
-                    'fr-FR-DeniseNeural';
+                    _defaultEdgeVoice;
         var sr = parseFloat((cfg && cfg.speechRate) || (window.S && window.S.config && window.S.config.speechRate) || 1) || 1;
         var pct = Math.round((sr - 1) * 100);
         var rateStr = (pct >= 0 ? '+' : '') + pct + '%';
@@ -219,6 +223,22 @@ function _getEngine(config) {
           if (!aborted && myGen === _ttsGen && onEnd) onEnd();
         };
 
+        var fallbackEdge = function() {
+          if (_edgeAbort || myGen !== _ttsGen) { finishEdge(true); return; }
+          _edgeAudio = null;
+          if (window.eva && window.eva.tts && typeof window.eva.tts.speak === 'function') {
+            window.eva.tts.speak(text).then(function() {
+              finishEdge(_edgeAbort || myGen !== _ttsGen);
+            }).catch(function() {
+              try { _speakNative(text, cfg); } catch(_) {}
+              finishEdge(_edgeAbort || myGen !== _ttsGen);
+            });
+          } else {
+            try { _speakNative(text, cfg); } catch(_) {}
+            finishEdge(_edgeAbort || myGen !== _ttsGen);
+          }
+        };
+
         var playBlobOrB64 = function(src, isBlob) {
           if (_edgeAbort || myGen !== _ttsGen) {
             if (isBlob) try { URL.revokeObjectURL(src); } catch(_) {}
@@ -232,12 +252,12 @@ function _getEngine(config) {
           };
           _edgeAudio.onerror = function() {
             if (isBlob) try { URL.revokeObjectURL(src); } catch(_) {}
-            finishEdge(_edgeAbort || myGen !== _ttsGen);
+            fallbackEdge();
           };
           _edgeAudio.play().catch(function(err) {
-            console.warn('[EVA TTS Edge] Lecture bloquée (aucun fallback):', err);
+            console.warn('[EVA TTS Edge] Lecture bloquée, repli vocal natif:', err);
             if (isBlob) try { URL.revokeObjectURL(src); } catch(_) {}
-            finishEdge(_edgeAbort || myGen !== _ttsGen);
+            fallbackEdge();
           });
         };
 
@@ -251,8 +271,8 @@ function _getEngine(config) {
             }
           }).catch(function(err) {
             if (_edgeAbort || myGen !== _ttsGen) { finishEdge(true); return; }
-            console.warn('[EVA TTS Edge PC] Indisponible (aucun fallback):', err);
-            finishEdge(false);
+            console.warn('[EVA TTS Edge PC] Indisponible, repli SAPI/natif:', err);
+            fallbackEdge();
           });
         } else {
           fetch('/api/tts', {
@@ -268,8 +288,8 @@ function _getEngine(config) {
             playBlobOrB64(URL.createObjectURL(blob), true);
           }).catch(function(err) {
             if (_edgeAbort || myGen !== _ttsGen || (err && err.name === 'AbortError')) { finishEdge(true); return; }
-            console.warn('[EVA TTS Edge API] Indisponible (aucun fallback):', err);
-            finishEdge(false);
+            console.warn('[EVA TTS Edge API] Indisponible, repli natif:', err);
+            fallbackEdge();
           });
         }
       },
@@ -433,7 +453,7 @@ function _getEngine(config) {
         var pKey = ((cfg && cfg.pollinationsApiKey) || (window.S && window.S.config && window.S.config.pollinationsApiKey) || '').trim();
         if (!pKey) {
           /* Classic text.pollinations.ai/?model=openai-audio n'existe plus (404). Sans clé Pollinations, basculer proprement sur Edge Neural gratuit. */
-          var edgeFallback = getTTSEngine('edge-neural');
+          var edgeFallback = _getEngine(Object.assign({}, cfg || {}, { voiceProvider: 'edge-neural' }));
           if (edgeFallback && edgeFallback.speak) {
             edgeFallback.speak(text, cfg, onStart, onEnd);
             return;

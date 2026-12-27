@@ -39,7 +39,8 @@ function buildRecognition() {
   var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SR) return null;
   var r = new SR();
-  r.lang = 'fr-FR';
+  r.lang = (window.S && window.S.config && window.S.config.voiceLang) ||
+    (window.EVAI18n && typeof window.EVAI18n.getLang === 'function' && window.EVAI18n.getLang() === 'en' ? 'en-US' : 'fr-FR');
   r.continuous = true;
   r.interimResults = true;
   r.maxAlternatives = 1;

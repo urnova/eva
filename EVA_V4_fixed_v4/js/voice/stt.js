@@ -221,7 +221,8 @@ function _buildWebRecognition() {
   try {
     var r = new SR();
     var isMob = _isMobile();
-    r.lang = (window.S && window.S.config && window.S.config.voiceLang) || 'fr-FR';
+    r.lang = (window.S && window.S.config && window.S.config.voiceLang) ||
+      (window.EVAI18n && typeof window.EVAI18n.getLang === 'function' && window.EVAI18n.getLang() === 'en' ? 'en-US' : 'fr-FR');
     // Mobile Android Chrome / iOS Safari : continuous=false évite les doublons & pertes de flux
     r.continuous = !isMob;
     r.interimResults = true;

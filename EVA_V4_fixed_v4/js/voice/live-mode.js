@@ -1629,8 +1629,8 @@
     if (w.EVAWakeWord && typeof w.EVAWakeWord.stop === 'function') {
       try { w.EVAWakeWord.stop(); } catch (_) {}
     }
-    if (w.EVASTT && typeof w.EVASTT.isListening === 'function' && w.EVASTT.isListening() && typeof w.EVASTT.stop === 'function') {
-      try { w.EVASTT.stop(); } catch (_) {}
+    if (w.EVASTS && typeof w.EVASTS.getIsListening === 'function' && w.EVASTS.getIsListening() && typeof w.EVASTS.stopListening === 'function') {
+      try { w.EVASTS.stopListening(); } catch (_) {}
     }
 
     _setLiveState('listening', 'Initialisation audio...', '');
