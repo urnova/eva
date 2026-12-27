@@ -571,6 +571,19 @@ async function _showDirectNotif(title, body, data) {
     }
   }
 
+  /* 1b. Application Mobile Android (Capacitor APK) */
+  if (window.EVAMobile && window.EVAMobile.isNativeAndroid && window.EVAMobile.isNativeAndroid() && typeof window.evaMobileNotify === 'function') {
+    try {
+      var mobOk = await window.evaMobileNotify(safeTitle, safeBody, { category: cat, data: data });
+      if (mobOk) {
+        _recordNotifLog(safeTitle, safeBody, 'Android App', true, cat);
+        return true;
+      }
+    } catch (me) {
+      console.warn('[Mobile] evaMobileNotify error:', me);
+    }
+  }
+
   if (!('Notification' in window) || Notification.permission !== 'granted') {
     _recordNotifLog(safeTitle, safeBody, 'Refusé / Non autorisé', false, cat);
     return false;
@@ -834,8 +847,25 @@ function initCalendar() {
 /* ── Events state ── */
 var _eventsCache = [];
 var _calSelectedDate = '';
+var _calFilter = 'all';
 var _eventSelectedCat = 'work';
 var _eventCatColors = { work:'var(--cyan)', personal:'#a855f7', health:'#22c55e', social:'#f59e0b', other:'#8b9bb4' };
+
+function setCalFilter(f) {
+  _calFilter = f || 'all';
+  if (_calFilter === 'today') {
+    var t = new Date();
+    _calSelectedDate = t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + String(t.getDate()).padStart(2, '0');
+  } else if (_calFilter !== 'all') {
+    _calSelectedDate = '';
+  }
+  document.querySelectorAll('#calTopBar .cal-filter-pill').forEach(function(btn) {
+    btn.classList.toggle('active', btn.getAttribute('data-cal-filter') === _calFilter);
+  });
+  renderCalendar();
+  _renderFilteredEvents();
+}
+window.setCalFilter = setCalFilter;
 
 function goToday() {
   var now = new Date();
@@ -1062,11 +1092,25 @@ async function loadEvents() {
 function _renderFilteredEvents() {
   var list = document.getElementById('eventsList');
   if (!list) return;
-  var events = _calSelectedDate
-    ? _eventsCache.filter(function(ev){ return ev.date === _calSelectedDate; })
-    : _eventsCache;
+  var now = new Date();
+  var todayStr = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0');
+  var events = _eventsCache.slice();
+  if (_calSelectedDate) {
+    events = events.filter(function(ev){ return ev.date === _calSelectedDate; });
+  } else if (_calFilter === 'today') {
+    events = events.filter(function(ev){ return ev.date === todayStr; });
+  } else if (_calFilter === 'upcoming') {
+    events = events.filter(function(ev){ return String(ev.date || '') >= todayStr; });
+  } else if (_calFilter && _calFilter !== 'all') {
+    events = events.filter(function(ev){ return (ev.category || 'work') === _calFilter; });
+  }
+  var titleEl = document.getElementById('eventsListTitle');
+  if (titleEl && !_calSelectedDate) {
+    var fLabels = { all: 'TOUS LES ÉVÉNEMENTS', today: "AUJOURD'HUI", upcoming: 'À VENIR', work: 'TRAVAIL', personal: 'PERSONNEL', health: 'SANTÉ', social: 'SOCIAL' };
+    titleEl.textContent = (fLabels[_calFilter] || 'ÉVÉNEMENTS') + (events.length ? ' (' + events.length + ')' : '');
+  }
   if (!events.length) {
-    list.innerHTML = '<div class="empty-state" style="padding:18px 0"><p>Aucun événement'+(_calSelectedDate?' ce jour-là':'')+' — créez-en un !</p></div>';
+    list.innerHTML = '<div class="empty-state cal-empty-modern"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.6" style="opacity:0.45;margin-bottom:6px;"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg><p>Aucun événement'+(_calSelectedDate?' ce jour-là':(_calFilter!=='all'?' dans ce filtre':''))+'</p></div>';
     return;
   }
   list.innerHTML = events.map(function(ev) {
@@ -1075,13 +1119,13 @@ function _renderFilteredEvents() {
     var dateDisp = ev.date ? (function(d){
       try {
         var dt = new Date(d + 'T12:00:00');
-        return dt.toLocaleDateString('fr-FR', { weekday:'short', day:'2-digit', month:'short', year:'numeric' });
+        return dt.toLocaleDateString('fr-FR', { weekday:'short', day:'2-digit', month:'short' });
       } catch(_) { return d.split('-').reverse().join('/'); }
     })(ev.date) : '';
     var srcBadge = isGoogle
-      ? '<span class="cal-g-tag">' + esc(ev.accountEmail || 'Google') + '</span>'
+      ? '<span class="cal-g-tag">Google</span>'
       : '<span class="cal-local-tag">E.V.A</span>';
-    return '<div class="event-item" style="border-left-color:'+color+'">' +
+    return '<div class="event-item event-card-modern" style="border-left-color:'+color+'">' +
       '<div class="event-item-body">' +
         '<div class="event-item-meta-top">' +
           '<span class="event-date-pill">' + esc(dateDisp) + (ev.time ? ' · ' + esc(ev.time) : '') + '</span>' +

@@ -599,6 +599,15 @@
             </div>
           </div>
         </div>
+        <div id="calTopBar" class="cal-top-bar">
+          <button type="button" class="cal-filter-pill active" data-cal-filter="all" onclick="setCalFilter('all')">Tous</button>
+          <button type="button" class="cal-filter-pill" data-cal-filter="today" onclick="setCalFilter('today')">Aujourd'hui</button>
+          <button type="button" class="cal-filter-pill" data-cal-filter="upcoming" onclick="setCalFilter('upcoming')">À venir</button>
+          <button type="button" class="cal-filter-pill" data-cal-filter="work" onclick="setCalFilter('work')">Travail</button>
+          <button type="button" class="cal-filter-pill" data-cal-filter="personal" onclick="setCalFilter('personal')">Personnel</button>
+          <button type="button" class="cal-filter-pill" data-cal-filter="health" onclick="setCalFilter('health')">Santé</button>
+          <button type="button" class="cal-filter-pill" data-cal-filter="social" onclick="setCalFilter('social')">Social</button>
+        </div>
         <div class="cal-bento">
           <div class="card cal-card" style="padding:16px 18px">
             <div class="cal-header">
@@ -633,7 +642,7 @@
           <div class="view-sub">Gmail &amp; Astral Mail (@astraltechnologie.fr) — templates officiels &amp; confirmation humaine</div>
         </div>
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-          <button class="btn btn-secondary" id="mailRefreshBtn" onclick="EVAMail && EVAMail.load()">↻ Synchroniser</button>
+          <button class="btn btn-secondary" id="mailRefreshBtn" onclick="EVAMail && EVAMail.load(true)">↻ Synchroniser</button>
           <button class="btn btn-primary" id="mailComposeBtn" onclick="EVAMail && EVAMail.openCompose()">+ Nouveau mail</button>
         </div>
       </div>
@@ -650,7 +659,7 @@
           <div class="view-sub">Fichiers &amp; documents Google Drive connectés à E.V.A</div>
         </div>
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-          <button class="btn btn-secondary" id="driveRefreshBtn" onclick="EVADrive && EVADrive.load()">↻ Synchroniser</button>
+          <button class="btn btn-secondary" id="driveRefreshBtn" onclick="EVADrive && EVADrive.load(true)">↻ Synchroniser</button>
           <button class="btn btn-primary" onclick="openSettings('connectors')">Connecteurs</button>
         </div>
       </div>
@@ -1156,7 +1165,7 @@
     </div>
   </div>
   <div style="display:flex;gap:8px;">
-    <button onclick="document.getElementById('evaUpdateBanner').style.display='none'" style="padding:9px 12px;border-radius:10px;border:1px solid rgba(255,255,255,0.12);background:rgba(255,255,255,0.04);color:#cbd5e1;font-weight:600;font-size:12px;cursor:pointer;">Plus tard</button>
+    <button id="evaUpdLaterBtn" onclick="document.getElementById('evaUpdateBanner').style.display='none'" style="padding:9px 12px;border-radius:10px;border:1px solid rgba(255,255,255,0.12);background:rgba(255,255,255,0.04);color:#cbd5e1;font-weight:600;font-size:12px;cursor:pointer;">Plus tard</button>
     <button id="evaUpdDownloadBtn" style="flex:1;padding:9px 14px;border-radius:10px;border:none;background:linear-gradient(135deg,#00d4ff,#8b5cf6);color:#fff;font-weight:700;font-size:12.5px;cursor:pointer;box-shadow:0 4px 18px rgba(0,212,255,0.28);">Télécharger la mise à jour</button>
     <button id="evaUpdInstallBtn" style="display:none;flex:1;padding:9px 14px;border-radius:10px;border:none;background:linear-gradient(135deg,#10b981,#06b6d4);color:#fff;font-weight:700;font-size:12.5px;cursor:pointer;box-shadow:0 4px 18px rgba(16,185,129,0.28);">Redémarrer &amp; installer</button>
   </div>
@@ -1173,10 +1182,18 @@
   var progPct = document.getElementById('evaUpdPct');
   var dlBtn = document.getElementById('evaUpdDownloadBtn');
   var instBtn = document.getElementById('evaUpdInstallBtn');
+  var laterBtn = document.getElementById('evaUpdLaterBtn');
+  var closeBtn = document.getElementById('evaUpdClose');
   if (!banner) return;
+
+  function setDismissDisabled(disabled) {
+    if (laterBtn) { laterBtn.disabled = !!disabled; laterBtn.style.opacity = disabled ? '0.45' : ''; laterBtn.style.pointerEvents = disabled ? 'none' : ''; }
+    if (closeBtn) { closeBtn.disabled = !!disabled; closeBtn.style.opacity = disabled ? '0.45' : ''; closeBtn.style.pointerEvents = disabled ? 'none' : ''; }
+  }
 
   u.onUpdateAvailable && u.onUpdateAvailable(function(info) {
     banner.style.display = 'block';
+    setDismissDisabled(false);
     var v = (info && info.version) ? ('v' + info.version) : '';
     title.textContent = 'Mise à jour ' + v + ' disponible';
     desc.textContent = 'Une nouvelle version d’E.V.A Desktop est disponible.';
@@ -1190,9 +1207,14 @@
     banner.style.display = 'block';
     progWrap.style.display = 'block';
     dlBtn.style.display = 'none';
+    setDismissDisabled(true);
     var pct = Math.min(100, Math.max(0, Math.round((p && p.percent) || 0)));
     progBar.style.width = pct + '%';
-    progPct.textContent = pct + '%';
+    var mbTxt = '';
+    if (p && p.transferred && p.total) {
+      mbTxt = ' (' + (p.transferred / (1024 * 1024)).toFixed(1) + ' / ' + (p.total / (1024 * 1024)).toFixed(1) + ' Mo)';
+    }
+    progPct.textContent = pct + '%' + mbTxt;
     title.textContent = 'Téléchargement en cours...';
   });
 
@@ -1201,11 +1223,15 @@
     progWrap.style.display = 'none';
     dlBtn.style.display = 'none';
     instBtn.style.display = 'block';
-    title.textContent = 'Mise à jour prête !';
-    desc.textContent = 'L’application va redémarrer pour installer la mise à jour.';
+    instBtn.disabled = false;
+    instBtn.textContent = 'Redémarrer & installer';
+    setDismissDisabled(true);
+    title.textContent = 'Installation en cours...';
+    desc.textContent = 'Mise à jour téléchargée. E.V.A va redémarrer automatiquement pour l’installer.';
   });
 
   u.onUpdateError && u.onUpdateError(function(err) {
+    setDismissDisabled(false);
     if (banner.style.display === 'none') return;
     progWrap.style.display = 'none';
     dlBtn.style.display = 'block';
@@ -1217,9 +1243,11 @@
   if (dlBtn) dlBtn.onclick = function() {
     dlBtn.disabled = true;
     dlBtn.textContent = 'Connexion...';
+    setDismissDisabled(true);
     if (progWrap) progWrap.style.display = 'block';
     if (u.startDownload) {
       Promise.resolve(u.startDownload()).catch(function(err) {
+        setDismissDisabled(false);
         if (progWrap) progWrap.style.display = 'none';
         dlBtn.disabled = false;
         dlBtn.textContent = 'Réessayer';

@@ -46,15 +46,23 @@ function evaResetAccountMemory() {
 }
 window.evaResetAccountMemory = evaResetAccountMemory;
 
+function _isEvaMobileApp() {
+  return !!(
+    (window.EVAMobile && typeof window.EVAMobile.isNativeAndroid === 'function' && window.EVAMobile.isNativeAndroid()) ||
+    (window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform())
+  );
+}
+
 window.evaSignOut = function(redirectUrl) {
   evaPurgeLegacyLocalData();
   evaResetAccountMemory();
   window._evaLastAuthUid = null;
   try { localStorage.removeItem('eva_session_id'); } catch(_) {}
-  /* Sur Electron Desktop, ne JAMAIS rediriger vers '/' (splash.html figé) ou '/login' */
+  /* Sur Electron Desktop -> /app-login.html ; sur APK Android -> /app-mobile-login */
+  var _isMobOut = _isEvaMobileApp();
   var target = window.eva
     ? '/app-login.html'
-    : (redirectUrl || '/login');
+    : (_isMobOut ? '/app-mobile-login' : (redirectUrl || '/login'));
   if (typeof auth !== 'undefined' && auth && typeof auth.signOut === 'function') {
     return auth.signOut().catch(function() {}).then(function() {
       window.location.href = target;
@@ -66,12 +74,20 @@ window.evaSignOut = function(redirectUrl) {
 /* ═══ AUTH ═══ */
 function initAuth() {
   evaPurgeLegacyLocalData();
+  var _isMobileAppInit = _isEvaMobileApp();
+  if (_isMobileAppInit && document.documentElement) {
+    document.documentElement.classList.add('eva-mobile-app');
+  }
   auth.onAuthStateChanged(function(user) {
     evaPurgeLegacyLocalData();
+    var _isMobileApp = _isEvaMobileApp();
+    if (_isMobileApp && document.documentElement) {
+      document.documentElement.classList.add('eva-mobile-app');
+    }
     if (!user) {
       evaResetAccountMemory();
       window._evaLastAuthUid = null;
-      window.location.href = window.eva ? '/app-login.html' : '/login';
+      window.location.href = window.eva ? '/app-login.html' : (_isMobileApp ? '/app-mobile-login' : '/login');
       return;
     }
     if (window._evaLastAuthUid && window._evaLastAuthUid !== user.uid) {
@@ -82,33 +98,35 @@ function initAuth() {
 
     
     // Empreinte appareil/session déterministe + lien CloudWorks
-    var appMode = window.eva ? ((location.protocol === 'file:' || location.protocol === 'app:') ? 'app' : 'dev') : 'web';
+    var appMode = window.eva
+      ? ((location.protocol === 'file:' || location.protocol === 'app:') ? 'app' : 'dev')
+      : (_isMobileApp ? 'mobile-app' : 'web');
     var fp = localStorage.getItem('eva_device_fp');
     if (!fp) {
-      fp = (window._cwDeviceId || localStorage.getItem('cw_device_id') || ('WEB-' + navigator.platform.replace(/\W/g,'') + '-' + (Math.random().toString(36).substr(2, 8).toUpperCase())));
+      fp = (window._cwDeviceId || localStorage.getItem('cw_device_id') || ((_isMobileApp ? 'MOB-' : 'WEB-') + navigator.platform.replace(/\W/g,'') + '-' + (Math.random().toString(36).substr(2, 8).toUpperCase())));
       localStorage.setItem('eva_device_fp', fp);
     }
     S.deviceFingerprint = fp;
     S.sessionId = localStorage.getItem('eva_session_id') || ('SES-' + appMode.toUpperCase() + '-' + fp);
     localStorage.setItem('eva_session_id', S.sessionId);
     
-    var devType = window.eva ? 'Application PC' : (/Mobi|Android/i.test(navigator.userAgent) ? 'Mobile' : 'Navigateur Web');
-    var browserName = window.eva ? 'E.V.A OS Agent' : 'Navigateur';
-    var osName = window.eva ? 'Windows' : (/Windows/i.test(navigator.userAgent) ? 'Windows' : (/Mac/i.test(navigator.userAgent) ? 'MacOS' : 'Inconnu'));
+    var devType = window.eva ? 'Application PC' : (_isMobileApp ? 'Application Mobile' : (/Mobi|Android/i.test(navigator.userAgent) ? 'Mobile' : 'Navigateur Web'));
+    var browserName = window.eva ? 'E.V.A OS Agent' : (_isMobileApp ? 'E.V.A Mobile APK' : 'Navigateur');
+    var osName = window.eva ? 'Windows' : (_isMobileApp ? 'Android' : (/Windows/i.test(navigator.userAgent) ? 'Windows' : (/Mac/i.test(navigator.userAgent) ? 'MacOS' : 'Inconnu')));
     
-    if (typeof UAParser !== 'undefined') {
+    if (typeof UAParser !== 'undefined' && !window.eva && !_isMobileApp) {
       var parser = new UAParser();
       var ua = parser.getResult();
-      if (!window.eva && ua.device.type) devType = ua.device.type;
-      if (!window.eva && ua.browser.name) browserName = ua.browser.name;
-      if (!window.eva && ua.os.name) osName = ua.os.name;
+      if (ua.device.type) devType = ua.device.type;
+      if (ua.browser.name) browserName = ua.browser.name;
+      if (ua.os.name) osName = ua.os.name;
     }
     
     // Vérifier uniquement si le compte est désactivé ou supprimé (ne jamais déconnecter sur erreur réseau/horloge transitoire)
     user.getIdToken().catch(function(err) {
       if (err && (err.code === 'auth/user-disabled' || err.code === 'auth/user-not-found')) {
         console.warn('[AUTH] Compte désactivé ou supprimé :', err);
-        window.evaSignOut(window.eva ? '/app-login.html' : '/login');
+        window.evaSignOut(window.eva ? '/app-login.html' : (_isMobileApp ? '/app-mobile-login' : '/login'));
       }
     });
 
@@ -116,7 +134,7 @@ function initAuth() {
     sessionRef.get().then(function(docSnap) {
       if (docSnap.exists && docSnap.data().revoke === true) {
         console.warn('[AUTH] Session marquée comme révoquée, déconnexion immédiate...');
-        window.evaSignOut(window.eva ? '/app-login.html' : '/login');
+        window.evaSignOut(window.eva ? '/app-login.html' : (_isMobileApp ? '/app-mobile-login' : '/login'));
         return;
       }
 
@@ -159,7 +177,7 @@ function initAuth() {
     sessionRef.onSnapshot(function(doc) {
       if (doc.exists && doc.data().revoke === true) {
         console.warn('[AUTH] Session révoquée en temps réel');
-        window.evaSignOut(window.eva ? '/app-login.html' : '/login');
+        window.evaSignOut(window.eva ? '/app-login.html' : (_isMobileApp ? '/app-mobile-login' : '/login'));
       }
     });
 

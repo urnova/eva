@@ -5310,3 +5310,239 @@ html.eva-pwa .sb-footer {
   .gws-drive-chip-open span { display: none; }
 }
 
+
+/* ═══ v5.6.85 — Native Android APK & Redesigned Mail / Agenda / Drive ═══ */
+.eva-mobile-app #installAppBtn,
+.eva-mobile-app #pwaBanner,
+.eva-mobile-app #viewCloudworks .cw-add-btn,
+.eva-mobile-app .pc-only-block {
+  display: none !important;
+}
+
+/* Unified Mail Top Bar & Multi-Select */
+.mail-top-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: rgba(24, 24, 28, 0.92);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  margin-bottom: 12px;
+}
+.mail-top-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.mail-switcher-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  flex: 1;
+  min-width: 0;
+}
+.mail-acc-pill.is-astral.active {
+  background: rgba(167, 139, 250, 0.22);
+  border-color: rgba(167, 139, 250, 0.55);
+  color: #ede9fe;
+}
+.mail-acc-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  margin-right: 6px;
+  background: #00d4ff;
+  vertical-align: middle;
+}
+.mail-acc-dot.astral { background: #a78bfa; }
+.mail-sync-chip {
+  font-size: 0.7em;
+  color: #38bdf8;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.12);
+  border: 1px solid rgba(56, 189, 248, 0.28);
+}
+.mail-select-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  background: rgba(0, 212, 255, 0.04);
+  flex-wrap: wrap;
+}
+.mail-select-all {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.76em;
+  color: #cbd5e1;
+  cursor: pointer;
+  user-select: none;
+}
+.mail-row-check {
+  width: 15px;
+  height: 15px;
+  accent-color: #00d4ff;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.mail-bulk-btns {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.mail-bulk-btn {
+  padding: 4px 9px;
+  border-radius: 7px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.05);
+  color: #e2e8f0;
+  font-size: 0.71em;
+  font-weight: 600;
+  cursor: pointer;
+  transition: 0.15s;
+}
+.mail-bulk-btn:hover { background: rgba(0, 212, 255, 0.14); border-color: rgba(0, 212, 255, 0.35); }
+.mail-bulk-btn.danger:hover { background: rgba(239, 68, 68, 0.18); border-color: rgba(239, 68, 68, 0.45); color: #fca5a5; }
+.mail-row-ava {
+  position: relative;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 0.8em;
+  color: #fff;
+  flex-shrink: 0;
+  overflow: hidden;
+}
+.mail-ava-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 50%;
+  background: #1c1c21;
+}
+.mail-prio-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  margin-right: 6px;
+  border-radius: 999px;
+  font-size: 0.66em;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  background: rgba(244, 63, 94, 0.16);
+  border: 1px solid rgba(244, 63, 94, 0.42);
+  color: #fda4af;
+  vertical-align: middle;
+}
+.mail-row-date {
+  font-size: 0.68em;
+  color: #94a3b8;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.mail-empty-reader {
+  margin: auto;
+  text-align: center;
+  color: #94a3b8;
+  font-size: 0.88em;
+  padding: 36px 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+/* Agenda top filter bar & modern cards */
+.cal-top-bar {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+  padding: 8px 10px;
+  border-radius: 14px;
+  background: rgba(24, 24, 28, 0.88);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+}
+.cal-filter-pill {
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  background: transparent;
+  color: #94a3b8;
+  font-size: 0.76em;
+  font-weight: 600;
+  cursor: pointer;
+  transition: 0.15s;
+}
+.cal-filter-pill:hover { color: #f1f5f9; border-color: rgba(0, 212, 255, 0.35); }
+.cal-filter-pill.active {
+  background: rgba(0, 212, 255, 0.16);
+  border-color: rgba(0, 212, 255, 0.48);
+  color: #e0f2fe;
+}
+.event-card-modern {
+  border-radius: 12px !important;
+  transition: transform 0.15s ease, border-color 0.15s ease;
+}
+.event-card-modern:hover { transform: translateY(-1px); }
+.cal-empty-modern { padding: 28px 12px; }
+
+/* Drive Grid / List view toggle */
+.drive-view-toggle {
+  display: inline-flex;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 9px;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+.drive-view-btn {
+  padding: 6px 10px;
+  border: none;
+  background: transparent;
+  color: #94a3b8;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.drive-view-btn.active {
+  background: rgba(0, 212, 255, 0.18);
+  color: #00d4ff;
+}
+.drive-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.drive-list .drive-file-card {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+  gap: 14px;
+}
+.drive-list .drive-file-foot {
+  border-top: none;
+  padding-top: 0;
+  flex-shrink: 0;
+}
+@media (max-width: 680px) {
+  .drive-list .drive-file-card { flex-direction: column; align-items: stretch; }
+}

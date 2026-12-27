@@ -433,14 +433,31 @@ function handleAstralConnect(){
   }
   var urlParams = new URLSearchParams(window.location.search);
   var isDesktopRedirect = urlParams.get('redirect') === 'eva-desktop';
+  var isMobileRedirect = urlParams.get('redirect') === 'eva-mobile' || urlParams.get('mobile') === '1';
   if (window.EVAAstral && typeof window.EVAAstral.loginWithAstralConnect === 'function') {
-    window.EVAAstral.loginWithAstralConnect({ desktop: isDesktopRedirect, mode: 'login' });
+    window.EVAAstral.loginWithAstralConnect({ desktop: isDesktopRedirect, mobile: isMobileRedirect, mode: 'login' });
   }
 }
 
 function showRedirectBanner(user){
   var urlParams = new URLSearchParams(window.location.search);
   var isDesktop  = urlParams.get('redirect') === 'eva-desktop';
+  var isMobile   = urlParams.get('redirect') === 'eva-mobile' || urlParams.get('mobile') === '1';
+
+  if (isMobile) {
+    document.getElementById('loginSection').style.display = 'none';
+    document.getElementById('authMessage').className = 'auth-message';
+    var mBanner = document.getElementById('redirectBanner');
+    mBanner.style.display = 'block';
+    var mName = (user.displayName || user.email || 'vous').split(' ')[0];
+    var mLink = 'eva-mobile://auth?refreshToken=' + encodeURIComponent(user.refreshToken || '');
+    document.getElementById('redirectText').innerHTML =
+      'Connecté en tant que <strong>' + mName + '</strong><br>Retour vers E.V.A Mobile…';
+    document.getElementById('redirectBtns').innerHTML =
+      '<a href="' + mLink + '" class="redirect-btn app">OUVRIR E.V.A MOBILE</a>';
+    setTimeout(function(){ window.location.href = mLink; }, 700);
+    return;
+  }
 
   if (isDesktop) {
     // Redirection directe vers l'app desktop

@@ -344,6 +344,8 @@ let _pendingUpdateInfo: any = null;
 let _pendingUpdateDownloaded: any = null;
 let _isDownloadingUpdate = false;
 let _isInstallingUpdate = false;
+let _manualUpdateCheck = false;
+let _autoInstallTimer: NodeJS.Timeout | null = null;
 
 function positionOverlayWindow() {
   if (!overlayWindow || overlayWindow.isDestroyed()) return
@@ -590,6 +592,12 @@ app.whenReady().then(async () => {
     _pendingUpdateInfo = info;
     logMain('[AutoUpdater] Mise à jour disponible:', info?.version || JSON.stringify(info));
     if (mainWindow && !mainWindow.isDestroyed()) {
+      if (_manualUpdateCheck) {
+        _manualUpdateCheck = false;
+        mainWindow.show();
+        if (mainWindow.isMinimized()) mainWindow.restore();
+        mainWindow.focus();
+      }
       mainWindow.webContents.send('splash:status', 'Mise à jour trouvée.');
       mainWindow.webContents.send('updater:available', info);
     }
@@ -605,6 +613,12 @@ app.whenReady().then(async () => {
   autoUpdater.on('update-not-available', (_info) => {
     clearTimeout(updateSafetyTimeout);
     logMain('[AutoUpdater] update-not-available');
+    if (_manualUpdateCheck) {
+      _manualUpdateCheck = false;
+      try {
+        new Notification({ title: 'E.V.A Assistant', body: 'E.V.A est déjà à jour (v' + app.getVersion() + ').' }).show();
+      } catch (_) {}
+    }
     if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('splash:status', 'Système à jour. Démarrage...');
     finishSplash(600);
   });
@@ -623,12 +637,19 @@ app.whenReady().then(async () => {
   autoUpdater.on('update-downloaded', (info) => {
     _pendingUpdateDownloaded = info;
     _isDownloadingUpdate = false;
-    logMain('[AutoUpdater] Mise à jour téléchargée:', info?.version || JSON.stringify(info));
+    logMain('[AutoUpdater] Mise à jour téléchargée:', info?.version || JSON.stringify(info), '| file:', info?.downloadedFile || '(unknown)');
     if (mainWindow && !mainWindow.isDestroyed()) {
-      mainWindow.webContents.send('splash:status', 'Mise à jour prête. Redémarrage...');
+      mainWindow.show();
+      if (mainWindow.isMinimized()) mainWindow.restore();
+      mainWindow.focus();
+      mainWindow.webContents.send('splash:status', 'Mise à jour prête. Installation...');
       mainWindow.webContents.send('updater:downloaded', info);
     }
-    setTimeout(performQuitAndInstall, 1500);
+    if (_autoInstallTimer) { clearTimeout(_autoInstallTimer); _autoInstallTimer = null; }
+    _autoInstallTimer = setTimeout(() => {
+      _autoInstallTimer = null;
+      if (!_isInstallingUpdate) performQuitAndInstall();
+    }, 1800);
   });
 
   const shouldAutoLaunch = store.get('autoLaunch');
@@ -674,17 +695,21 @@ function _checkForUpdatesIfNeeded(manual: boolean = false) {
   // Max 1 check automatique toutes les 15 minutes
   if (!manual && (now - _lastUpdateCheck < 15 * 60 * 1000)) return;
   _lastUpdateCheck = now;
+  _manualUpdateCheck = !!manual;
   try {
     if (manual) {
       new Notification({ title: 'E.V.A Assistant', body: 'Recherche de mise à jour en cours...' }).show();
     }
     autoUpdater.checkForUpdates().catch((err) => {
+      _manualUpdateCheck = false;
       console.error('[AutoUpdater] Erreur:', err);
       if (manual) {
         new Notification({ title: 'E.V.A Assistant', body: 'Impossible de vérifier les mises à jour actuellement.' }).show();
       }
     });
-  } catch(e) {}
+  } catch(e) {
+    _manualUpdateCheck = false;
+  }
 }
 
 // Vérification périodique des mises à jour toutes les 30 minutes
@@ -1493,11 +1518,38 @@ function _prepareUpdaterEnv(): string {
   return sysTmp;
 }
 
+function _resolveDownloadedInstallerPath(): string | null {
+  try {
+    const direct = _pendingUpdateDownloaded?.downloadedFile;
+    if (direct && fs.existsSync(direct) && fs.statSync(direct).size > 10 * 1024 * 1024) {
+      return direct;
+    }
+  } catch (_) {}
+  try {
+    const pendingDir = path.join(process.env.LOCALAPPDATA || '', 'eva-assistant-pc-updater', 'pending');
+    if (fs.existsSync(pendingDir)) {
+      const files = fs.readdirSync(pendingDir)
+        .filter((f) => /^E\.V\.A-Setup-.*\.exe$/i.test(f))
+        .map((f) => {
+          const full = path.join(pendingDir, f);
+          const st = fs.statSync(full);
+          return { full, mtime: st.mtimeMs, size: st.size };
+        })
+        .filter((x) => x.size > 10 * 1024 * 1024)
+        .sort((a, b) => b.mtime - a.mtime);
+      if (files.length > 0) return files[0].full;
+    }
+  } catch (_) {}
+  return null;
+}
+
 function performQuitAndInstall() {
   if (_isInstallingUpdate) return;
   _isInstallingUpdate = true;
+  if (_autoInstallTimer) { clearTimeout(_autoInstallTimer); _autoInstallTimer = null; }
   const updTmp = _prepareUpdaterEnv();
-  logMain('[AutoUpdater] performQuitAndInstall started | dir:', (autoUpdater as any).installDirectory || '(default)', '| TEMP:', updTmp);
+  const installDir = app.isPackaged ? path.dirname(app.getPath('exe')) : ((autoUpdater as any).installDirectory || '');
+  logMain('[AutoUpdater] performQuitAndInstall started | dir:', installDir || '(default)', '| TEMP:', updTmp);
   forceQuit = true;
   app.isQuitting = true;
   try { activeAbortController?.abort(); } catch(_) {}
@@ -1506,8 +1558,32 @@ function performQuitAndInstall() {
   try { if (_ttsProcess) { _ttsProcess.kill(); _ttsProcess = null; } } catch(_) {}
   try { if (activeExecProcess) { child_process.execSync(`taskkill /F /T /PID ${activeExecProcess.pid}`); activeExecProcess = null; } } catch(_) {}
   try { globalShortcut.unregisterAll(); } catch(_) {}
+
+  const installerExe = _resolveDownloadedInstallerPath();
+  if (installerExe) {
+    try {
+      const args = ['/updated'];
+      if (installDir) args.push(`/D=${installDir}`);
+      const child = child_process.spawn(installerExe, args, {
+        detached: true,
+        stdio: 'ignore',
+        windowsHide: false
+      });
+      child.unref();
+      logMain('[AutoUpdater] Detached NSIS installer spawned:', installerExe, '| PID:', child.pid, '| args:', args.join(' '));
+      setTimeout(() => {
+        try { if (overlayWindow && !overlayWindow.isDestroyed()) overlayWindow.destroy(); } catch(_) {}
+        try { if (tray) { tray.destroy(); tray = null; } } catch(_) {}
+        try { if (mainWindow && !mainWindow.isDestroyed()) mainWindow.destroy(); } catch(_) {}
+        app.exit(0);
+      }, 400);
+      return;
+    } catch (spawnErr) {
+      logMain('[AutoUpdater] Detached spawn error, fallback quitAndInstall:', String(spawnErr));
+    }
+  }
+
   try { if (tray) { tray.destroy(); tray = null; } } catch(_) {}
-  // IMPORTANT: laisser autoUpdater.quitAndInstall gerer l'arret d'Electron APRES avoir lance l'installeur NSIS
   setImmediate(() => {
     try {
       autoUpdater.quitAndInstall(false, true);
@@ -1536,6 +1612,9 @@ ipcMain.handle('updater:start-download', async () => {
   if (_pendingUpdateDownloaded) {
     performQuitAndInstall();
     return { ok: true, alreadyDownloaded: true };
+  }
+  if (_isDownloadingUpdate) {
+    return { ok: true, alreadyDownloading: true };
   }
   _prepareUpdaterEnv();
   _isDownloadingUpdate = true;

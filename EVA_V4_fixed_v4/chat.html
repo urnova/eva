@@ -543,6 +543,15 @@
             </div>
           </div>
         </div>
+        <div id="calTopBar" class="cal-top-bar">
+          <button type="button" class="cal-filter-pill active" data-cal-filter="all" onclick="setCalFilter('all')">Tous</button>
+          <button type="button" class="cal-filter-pill" data-cal-filter="today" onclick="setCalFilter('today')">Aujourd'hui</button>
+          <button type="button" class="cal-filter-pill" data-cal-filter="upcoming" onclick="setCalFilter('upcoming')">À venir</button>
+          <button type="button" class="cal-filter-pill" data-cal-filter="work" onclick="setCalFilter('work')">Travail</button>
+          <button type="button" class="cal-filter-pill" data-cal-filter="personal" onclick="setCalFilter('personal')">Personnel</button>
+          <button type="button" class="cal-filter-pill" data-cal-filter="health" onclick="setCalFilter('health')">Santé</button>
+          <button type="button" class="cal-filter-pill" data-cal-filter="social" onclick="setCalFilter('social')">Social</button>
+        </div>
         <div class="cal-bento">
           <div class="card cal-card" style="padding:16px 18px">
             <div class="cal-header">
@@ -577,7 +586,7 @@
           <div class="view-sub">Gmail &amp; Astral Mail (@astraltechnologie.fr) — templates officiels &amp; confirmation humaine</div>
         </div>
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-          <button class="btn btn-secondary" id="mailRefreshBtn" onclick="EVAMail && EVAMail.load()">↻ Synchroniser</button>
+          <button class="btn btn-secondary" id="mailRefreshBtn" onclick="EVAMail && EVAMail.load(true)">↻ Synchroniser</button>
           <button class="btn btn-primary" id="mailComposeBtn" onclick="EVAMail && EVAMail.openCompose()">+ Nouveau mail</button>
         </div>
       </div>
@@ -594,7 +603,7 @@
           <div class="view-sub">Fichiers &amp; documents Google Drive connectés à E.V.A</div>
         </div>
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-          <button class="btn btn-secondary" id="driveRefreshBtn" onclick="EVADrive && EVADrive.load()">↻ Synchroniser</button>
+          <button class="btn btn-secondary" id="driveRefreshBtn" onclick="EVADrive && EVADrive.load(true)">↻ Synchroniser</button>
           <button class="btn btn-primary" onclick="openSettings('connectors')">Connecteurs</button>
         </div>
       </div>

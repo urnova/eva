@@ -2,8 +2,11 @@
    E.V.A — CAPACITOR ANDROID MOBILE BRIDGE
    No-op strict sur navigateur Web et Desktop PC/Electron/Tauri.
    Sur l'APK Android Capacitor :
+   - Blocage de la page vitrine (/ -> /chat)
+   - Splash animé au démarrage (#evaMobileSplash)
+   - Deep-link eva-mobile://auth?refreshToken=...
    - StatusBar sombre #111113
-   - Permissions Push & LocalNotifications + stockage token Firestore
+   - Canaux & notifications natives personnalisées (Agenda, CloudWorks, Général)
    - Vérification automatique des mises à jour APK sur GitHub Releases
    ═══════════════════════════════════════════════════════════════════════ */
 (function (w) {
@@ -39,6 +42,110 @@
     var apk = assets.find(function (a) { return a && /\.apk$/i.test(a.name || '') && a.browser_download_url; });
     if (!apk || !release.tag_name) return null;
     return { tag: release.tag_name, url: apk.browser_download_url, name: apk.name || '' };
+  }
+
+  // Marquer le DOM immédiatement si on tourne dans l'APK Android natif
+  if (isNativeAndroid() && w.document && w.document.documentElement) {
+    try { w.document.documentElement.classList.add('eva-mobile-app'); } catch (_) {}
+    try {
+      var p = (w.location && w.location.pathname) || '';
+      if (p === '/' || p === '/index.html' || p === '/download' || p === '/download.html') {
+        w.location.replace('/chat');
+      }
+    } catch (_) {}
+  }
+
+  function mountMobileSplash() {
+    if (!isNativeAndroid() || !w.document || !w.document.body) return;
+    if (w.document.getElementById('evaMobileSplash')) return;
+    try {
+      if (w.sessionStorage && w.sessionStorage.getItem('eva_mobile_splash_shown')) return;
+      if (w.sessionStorage) w.sessionStorage.setItem('eva_mobile_splash_shown', '1');
+    } catch (_) {}
+
+    var p = (w.location && w.location.pathname) || '';
+    if (p.indexOf('app-mobile-login') !== -1) return;
+
+    var splash = w.document.createElement('div');
+    splash.id = 'evaMobileSplash';
+    splash.setAttribute('aria-hidden', 'true');
+    splash.style.cssText =
+      'position:fixed;inset:0;z-index:999999;background:#111113;' +
+      'display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;' +
+      'transition:opacity 0.42s ease,transform 0.42s ease;opacity:1;';
+
+    var stage = w.document.createElement('div');
+    stage.style.cssText = 'position:relative;width:112px;height:112px;display:flex;align-items:center;justify-content:center;';
+
+    var ring = w.document.createElement('div');
+    ring.style.cssText =
+      'position:absolute;inset:0;border-radius:50%;border:2.5px solid transparent;' +
+      'border-top-color:#00d4ff;border-right-color:rgba(167,139,250,0.65);' +
+      'animation:evaMobSplashSpin 1.15s linear infinite;';
+    stage.appendChild(ring);
+
+    var logo = w.document.createElement('img');
+    logo.src = '/assets/images/eva-icon.png';
+    logo.alt = 'E.V.A';
+    logo.style.cssText = 'width:66px;height:66px;object-fit:contain;border-radius:16px;filter:drop-shadow(0 0 20px rgba(0,212,255,0.45));';
+    stage.appendChild(logo);
+
+    var lbl = w.document.createElement('div');
+    lbl.textContent = 'E.V.A · MOBILE V1';
+    lbl.style.cssText = 'font-family:Orbitron,system-ui,sans-serif;font-size:12px;letter-spacing:3px;color:#00d4ff;opacity:0.9;';
+
+    var styleTag = w.document.createElement('style');
+    styleTag.textContent = '@keyframes evaMobSplashSpin{to{transform:rotate(360deg);}}';
+    w.document.head && w.document.head.appendChild(styleTag);
+
+    splash.appendChild(stage);
+    splash.appendChild(lbl);
+    w.document.body.appendChild(splash);
+
+    var hidden = false;
+    function hideSplash() {
+      if (hidden) return;
+      hidden = true;
+      splash.style.opacity = '0';
+      splash.style.transform = 'scale(1.03)';
+      setTimeout(function () { if (splash.parentNode) splash.parentNode.removeChild(splash); }, 460);
+    }
+    w.document.addEventListener('eva:authReady', function () { setTimeout(hideSplash, 260); }, { once: true });
+    setTimeout(hideSplash, 1800);
+  }
+
+  function bindGlobalDeepLink() {
+    if (!isNativeAndroid()) return;
+    var p = (w.location && w.location.pathname) || '';
+    if (p.indexOf('app-mobile-login') !== -1) return;
+    try {
+      var AppPlugin = w.Capacitor && w.Capacitor.Plugins && w.Capacitor.Plugins.App;
+      if (AppPlugin && typeof AppPlugin.addListener === 'function') {
+        AppPlugin.addListener('appUrlOpen', function (data) {
+          if (!data || !data.url || data.url.indexOf('eva-mobile://') !== 0) return;
+          try {
+            var parsed = new URL(data.url);
+            var tok = parsed.searchParams.get('refreshToken') || parsed.searchParams.get('token');
+            if (tok) {
+              w.location.replace('/app-mobile-login?refreshToken=' + encodeURIComponent(tok));
+            }
+          } catch (_) {}
+        });
+      }
+    } catch (_) {}
+  }
+
+  async function ensureNotificationChannels() {
+    var LN = w.Capacitor && w.Capacitor.Plugins && w.Capacitor.Plugins.LocalNotifications;
+    if (!LN || typeof LN.createChannel !== 'function') return;
+    var channels = [
+      { id: 'eva_agenda', name: 'Agenda & Rappels', description: 'Rappels et événements Google Agenda', importance: 4, vibration: true, lights: true, lightColor: '#00d4ff' },
+      { id: 'eva_cloudworks', name: 'CloudWorks', description: 'Alertes et fin de tâches PC', importance: 4, vibration: true, lights: true, lightColor: '#a78bfa' },
+      { id: 'eva_general', name: 'E.V.A', description: 'Notifications générales E.V.A', importance: 3, vibration: true, lights: true, lightColor: '#00d4ff' }
+    ];
+    for (var i = 0; i < channels.length; i++) {
+      try { await LN.createChannel(channels[i]); } catch (_) {}
+    }
   }
 
   function showUpdateBanner(tag, apkUrl) {
@@ -155,8 +262,10 @@
 
   async function initMobileBridge() {
     if (!isNativeAndroid()) return false;
-    var plugins = (w.Capacitor && w.Capacitor.Plugins) || {};
+    mountMobileSplash();
+    bindGlobalDeepLink();
 
+    var plugins = (w.Capacitor && w.Capacitor.Plugins) || {};
     try {
       if (plugins.StatusBar && typeof plugins.StatusBar.setBackgroundColor === 'function') {
         await plugins.StatusBar.setBackgroundColor({ color: '#111113' });
@@ -165,6 +274,8 @@
         await plugins.StatusBar.setStyle({ style: 'DARK' });
       }
     } catch (_) {}
+
+    await ensureNotificationChannels();
 
     try {
       if (plugins.LocalNotifications && typeof plugins.LocalNotifications.requestPermissions === 'function') {
@@ -190,16 +301,21 @@
     return true;
   }
 
-  w.evaMobileNotify = async function (title, body) {
+  w.evaMobileNotify = async function (title, body, opts) {
     if (!isNativeAndroid()) return false;
     var LN = w.Capacitor && w.Capacitor.Plugins && w.Capacitor.Plugins.LocalNotifications;
     if (!LN || typeof LN.schedule !== 'function') return false;
+    var cat = (opts && opts.category) || 'general';
+    var channelId = cat === 'calendar' ? 'eva_agenda' : (cat === 'cloudworks' ? 'eva_cloudworks' : 'eva_general');
     try {
       await LN.schedule({
         notifications: [{
           id: Math.floor(Date.now() % 2147483647),
           title: String(title || 'E.V.A'),
           body: String(body || ''),
+          channelId: channelId,
+          smallIcon: 'ic_stat_eva',
+          iconColor: '#00d4ff',
           schedule: { at: new Date(Date.now() + 200) }
         }]
       });
@@ -215,6 +331,8 @@
     checkApkUpdate: checkApkUpdate,
     checkNow: checkNow,
     showUpdateBanner: showUpdateBanner,
+    mountMobileSplash: mountMobileSplash,
+    ensureNotificationChannels: ensureNotificationChannels,
     init: initMobileBridge
   };
 

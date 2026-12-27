@@ -114,6 +114,7 @@ body::before{
   var astralToken = params.get('astral_token') || params.get('token') || '';
   var mode = params.get('mode') || 'login';
   var isDesktop = params.get('desktop') === '1' || params.get('redirect') === 'eva-desktop';
+  var isMobile = params.get('mobile') === '1' || params.get('redirect') === 'eva-mobile';
   var errParam = params.get('error') || '';
 
   var spinnerEl = document.getElementById('cbSpinner');
@@ -133,7 +134,7 @@ body::before{
     if (actionsEl) {
       actionsEl.style.display = 'flex';
       actionsEl.innerHTML =
-        '<a class="cb-btn cb-btn-primary" href="' + (isDesktop ? '/app-login.html?redirect=eva-desktop' : '/login') + '">RETOUR À LA CONNEXION</a>' +
+        '<a class="cb-btn cb-btn-primary" href="' + (isDesktop ? '/app-login.html?redirect=eva-desktop' : (isMobile ? '/app-login.html?redirect=eva-mobile' : '/login')) + '">RETOUR À LA CONNEXION</a>' +
         '<a class="cb-btn cb-btn-secondary" href="/">Accueil E.V.A</a>';
     }
   }
@@ -201,6 +202,20 @@ body::before{
       await auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL);
       var cred = await auth.signInWithCustomToken(data.customToken);
       var refreshToken = (cred && cred.user && cred.user.refreshToken) || '';
+
+      if (isMobile && refreshToken) {
+        if (spinnerEl) spinnerEl.style.display = 'none';
+        if (titleEl) titleEl.textContent = 'CONNEXION RÉUSSIE ✓';
+        if (subEl) subEl.textContent = 'Retour automatique vers E.V.A Mobile…';
+        var mDeepLink = 'eva-mobile://auth?refreshToken=' + encodeURIComponent(refreshToken);
+        if (actionsEl) {
+          actionsEl.style.display = 'flex';
+          actionsEl.innerHTML =
+            '<a class="cb-btn cb-btn-primary" href="' + mDeepLink + '">OUVRIR E.V.A MOBILE</a>';
+        }
+        setTimeout(function() { window.location.href = mDeepLink; }, 500);
+        return;
+      }
 
       if (isDesktop && refreshToken) {
         if (spinnerEl) spinnerEl.style.display = 'none';

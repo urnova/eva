@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const MOBILE_ROOT = path.resolve(__dirname, '..');
+const REPO_ROOT = path.resolve(MOBILE_ROOT, '..');
 const PKG = JSON.parse(fs.readFileSync(path.join(MOBILE_ROOT, 'package.json'), 'utf8'));
 
 function versionToCode(ver) {
@@ -27,7 +28,7 @@ const REQUIRED_PERMISSIONS = [
   'android.permission.REQUEST_INSTALL_PACKAGES'
 ];
 
-// 1. Patch AndroidManifest.xml with required permissions
+// 1. Patch AndroidManifest.xml with required permissions + eva-mobile:// deep-link
 const manifestPath = path.join(MOBILE_ROOT, 'android', 'app', 'src', 'main', 'AndroidManifest.xml');
 if (fs.existsSync(manifestPath)) {
   let manifest = fs.readFileSync(manifestPath, 'utf8');
@@ -39,13 +40,49 @@ if (fs.existsSync(manifestPath)) {
       );
     }
   }
+  if (!manifest.includes('android:scheme="eva-mobile"')) {
+    const deepLinkFilter = `
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="eva-mobile" />
+            </intent-filter>`;
+    manifest = manifest.replace('</activity>', `${deepLinkFilter}\n        </activity>`);
+  }
   fs.writeFileSync(manifestPath, manifest, 'utf8');
-  console.log('[eva-mobile] AndroidManifest.xml permissions configured');
+  console.log('[eva-mobile] AndroidManifest.xml permissions & eva-mobile:// deep-link configured');
 } else {
   console.log('[eva-mobile] AndroidManifest.xml not present yet (run cap add android first)');
 }
 
-// 2. Sync versionName & versionCode in android/app/build.gradle
+// 2. Copy real E.V.A icon into mipmap densities + notification smallIcon + dark adaptive background
+const resRoot = path.join(MOBILE_ROOT, 'android', 'app', 'src', 'main', 'res');
+const evaIconSrc = path.join(REPO_ROOT, 'EVA_V4_fixed_v4', 'assets', 'images', 'eva-icon.png');
+if (fs.existsSync(resRoot) && fs.existsSync(evaIconSrc)) {
+  const densities = ['mipmap-mdpi', 'mipmap-hdpi', 'mipmap-xhdpi', 'mipmap-xxhdpi', 'mipmap-xxxhdpi'];
+  for (const d of densities) {
+    const dir = path.join(resRoot, d);
+    fs.mkdirSync(dir, { recursive: true });
+    for (const name of ['ic_launcher.png', 'ic_launcher_round.png', 'ic_launcher_foreground.png']) {
+      fs.copyFileSync(evaIconSrc, path.join(dir, name));
+    }
+  }
+  const drawableDir = path.join(resRoot, 'drawable');
+  fs.mkdirSync(drawableDir, { recursive: true });
+  fs.copyFileSync(evaIconSrc, path.join(drawableDir, 'ic_stat_eva.png'));
+
+  const valuesDir = path.join(resRoot, 'values');
+  fs.mkdirSync(valuesDir, { recursive: true });
+  fs.writeFileSync(
+    path.join(valuesDir, 'ic_launcher_background.xml'),
+    `<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="ic_launcher_background">#111113</color>\n</resources>\n`,
+    'utf8'
+  );
+  console.log('[eva-mobile] Real E.V.A launcher icon, dark background & ic_stat_eva copied');
+}
+
+// 3. Sync versionName & versionCode in android/app/build.gradle
 const gradlePath = path.join(MOBILE_ROOT, 'android', 'app', 'build.gradle');
 if (fs.existsSync(gradlePath)) {
   let gradle = fs.readFileSync(gradlePath, 'utf8');
@@ -58,7 +95,7 @@ if (fs.existsSync(gradlePath)) {
   console.log(`[eva-mobile] build.gradle synced to versionName="${vName}", versionCode=${vCode}`);
 }
 
-// 3. Extend BridgeWebChromeClient so both file pickers and mic/camera grants work seamlessly
+// 4. Extend BridgeWebChromeClient so both file pickers and mic/camera grants work seamlessly
 const mainActivityPath = path.join(
   MOBILE_ROOT,
   'android',

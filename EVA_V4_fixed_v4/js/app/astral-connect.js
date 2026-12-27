@@ -48,19 +48,21 @@
   function buildAstralConnectUrl(options) {
     var opts = options || {};
     var isDesktop = typeof opts.desktop === 'boolean' ? opts.desktop : _isDesktopApp();
+    var isMobile = !!opts.mobile;
     var mode = opts.mode === 'link' ? 'link' : 'login';
 
-    var origin = isDesktop
+    var origin = (isDesktop || isMobile)
       ? EVA_PUBLIC_ORIGIN
       : ((w.location && w.location.origin && /^https?:/i.test(w.location.origin)) ? w.location.origin : EVA_PUBLIC_ORIGIN);
 
     var cbUrl = origin.replace(/\/+$/, '') + '/auth/astral-callback';
     var q = [];
     if (isDesktop) q.push('desktop=1');
-    if (mode === 'link' && !isDesktop) q.push('mode=link');
+    if (isMobile) q.push('mobile=1');
+    if (mode === 'link' && !isDesktop && !isMobile) q.push('mode=link');
     if (q.length) cbUrl += '?' + q.join('&');
 
-    var appName = isDesktop ? 'E.V.A Desktop' : 'E.V.A';
+    var appName = isDesktop ? 'E.V.A Desktop' : (isMobile ? 'E.V.A Mobile' : 'E.V.A');
     return ASTRAL_HUB_ORIGIN + '/astral-connect?app=' + encodeURIComponent(appName) +
       '&redirect=' + encodeURIComponent(cbUrl) +
       '&scope=' + encodeURIComponent('profile grade discord');

@@ -385,10 +385,23 @@ async function handleGoogle(){
 function showConfirmation(name){
   var urlParams = new URLSearchParams(window.location.search);
   var isDesktop  = urlParams.get('redirect') === 'eva-desktop';
+  var isMobile   = urlParams.get('redirect') === 'eva-mobile' || urlParams.get('mobile') === '1';
 
   document.getElementById('signupSection').style.display = 'none';
   var screen = document.getElementById('confirmScreen');
   screen.style.display = 'block';
+
+  if (isMobile) {
+    document.getElementById('confirmText').innerHTML = 'Compte créé ! Bienvenue ' + (name||'') + ' !<br>Retour vers E.V.A Mobile…';
+    var mUser = auth.currentUser;
+    var mTarget = (mUser && mUser.refreshToken)
+      ? ('eva-mobile://auth?refreshToken=' + encodeURIComponent(mUser.refreshToken))
+      : '/app-login.html?redirect=eva-mobile';
+    document.getElementById('confirmLink').href = mTarget;
+    document.getElementById('confirmLink').textContent = 'OUVRIR E.V.A MOBILE';
+    setTimeout(function(){ window.location.href = mTarget; }, 1000);
+    return;
+  }
 
   if (isDesktop) {
     var msg = '✅ Compte créé ! Bienvenue ' + (name||'') + ' !<br>Retour vers E.V.A Desktop…';
