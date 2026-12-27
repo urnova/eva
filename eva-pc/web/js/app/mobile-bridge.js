@@ -163,7 +163,7 @@
     var msg = isEn
       ? ('E.V.A Android update available (' + tag + ')')
       : ('Mise à jour E.V.A Android disponible (' + tag + ')');
-    var btnLbl = isEn ? 'Download' : 'Télécharger';
+    var btnLbl = isEn ? 'Update' : 'Mettre à jour';
 
     var textSpan = w.document.createElement('span');
     textSpan.textContent = msg;
@@ -179,9 +179,52 @@
     dl.textContent = btnLbl;
     dl.style.cssText =
       'padding:6px 12px;border-radius:9px;background:#00d4ff;color:#05131a;' +
-      'font-weight:700;text-decoration:none;font-size:12px;';
-    dl.onclick = function (ev) {
-      var Browser = w.Capacitor && w.Capacitor.Plugins && w.Capacitor.Plugins.Browser;
+      'font-weight:700;text-decoration:none;font-size:12px;white-space:nowrap;';
+    var busy = false;
+    dl.onclick = async function (ev) {
+      var plugins = (w.Capacitor && w.Capacitor.Plugins) || {};
+      var Updater = plugins.EvaUpdater;
+      if (Updater && typeof Updater.downloadAndInstall === 'function') {
+        ev.preventDefault();
+        if (busy) return;
+        busy = true;
+        dl.style.opacity = '0.75';
+        dl.textContent = isEn ? 'Downloading…' : 'Téléchargement…';
+        var progHandle = null;
+        try {
+          if (typeof Updater.addListener === 'function') {
+            progHandle = await Updater.addListener('downloadProgress', function (d) {
+              if (d && typeof d.progress === 'number' && d.progress >= 0) {
+                dl.textContent = (isEn ? 'Downloading… ' : 'Téléchargement… ') + d.progress + '%';
+              }
+            });
+          }
+          var out = await Updater.downloadAndInstall({ url: apkUrl });
+          if (out && out.needsPermission) {
+            textSpan.textContent = isEn
+              ? 'Allow install permission, then tap Update again.'
+              : 'Autorisez l\'installation puis réappuyez sur Mettre à jour.';
+            dl.textContent = btnLbl;
+            dl.style.opacity = '1';
+            busy = false;
+          } else {
+            dl.textContent = isEn ? 'Installing…' : 'Installation…';
+          }
+        } catch (_) {
+          busy = false;
+          dl.style.opacity = '1';
+          dl.textContent = isEn ? 'Retry' : 'Réessayer';
+          if (plugins.Browser && typeof plugins.Browser.open === 'function') {
+            plugins.Browser.open({ url: apkUrl }).catch(function () {});
+          }
+        } finally {
+          if (progHandle && typeof progHandle.remove === 'function') {
+            try { await progHandle.remove(); } catch (_) {}
+          }
+        }
+        return;
+      }
+      var Browser = plugins.Browser;
       if (Browser && typeof Browser.open === 'function') {
         ev.preventDefault();
         Browser.open({ url: apkUrl }).catch(function () {});

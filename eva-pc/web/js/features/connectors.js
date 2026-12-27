@@ -3043,13 +3043,15 @@
     'orange.fr': 1, 'wanadoo.fr': 1, 'free.fr': 1, 'laposte.net': 1,
     'sfr.fr': 1, 'bbox.fr': 1, 'proton.me': 1, 'protonmail.com': 1
   };
-  var _AVA_GRADS = [
-    'linear-gradient(135deg,#0ea5e9,#6366f1)',
-    'linear-gradient(135deg,#8b5cf6,#ec4899)',
-    'linear-gradient(135deg,#10b981,#06b6d4)',
-    'linear-gradient(135deg,#f59e0b,#ef4444)',
-    'linear-gradient(135deg,#3b82f6,#14b8a6)',
-    'linear-gradient(135deg,#a855f7,#6366f1)'
+  var _AVA_COLORS = [
+    '#0284c7',
+    '#7c3aed',
+    '#059669',
+    '#d97706',
+    '#e11d48',
+    '#0891b2',
+    '#4f46e5',
+    '#be185d'
   ];
 
   function _mailCacheKey() {
@@ -3060,16 +3062,14 @@
   function _senderAvatarHtml(fromStr, isUnread, isAstral) {
     var raw = String(fromStr || '?');
     var cleanName = raw.replace(/<[^>]+>/g, '').replace(/"/g, '').trim() || raw;
-    var ini = (cleanName.charAt(0) || '?').toUpperCase();
-    var emailMatch = raw.match(/([a-zA-Z0-9._%+-]+@([a-zA-Z0-9.-]+\.[a-zA-Z]{2,}))/);
-    var domain = emailMatch ? emailMatch[2].toLowerCase() : '';
+    var parts = cleanName.split(/[\s.@_-]+/).filter(Boolean);
+    var ini = parts.length >= 2
+      ? (parts[0].charAt(0) + parts[1].charAt(0)).toUpperCase()
+      : (cleanName.charAt(0) || '?').toUpperCase();
     var hash = 0;
     for (var i = 0; i < cleanName.length; i++) hash = ((hash << 5) - hash) + cleanName.charCodeAt(i);
-    var grad = isAstral ? 'linear-gradient(135deg,#7c3aed,#a78bfa)' : _AVA_GRADS[Math.abs(hash) % _AVA_GRADS.length];
-    var imgTag = (domain && !_GENERIC_MAIL_DOMAINS[domain])
-      ? '<img class="mail-ava-img" src="https://www.google.com/s2/favicons?sz=64&domain=' + encodeURIComponent(domain) + '" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">'
-      : '';
-    return '<span class="mail-row-ava" style="background:' + grad + ';">' + _esc(ini) + imgTag + (isUnread ? '<span class="mail-unread-dot" title="Non lu"></span>' : '') + '</span>';
+    var bg = isAstral ? '#7c3aed' : _AVA_COLORS[Math.abs(hash) % _AVA_COLORS.length];
+    return '<span class="mail-row-ava" style="background:' + bg + ';">' + _esc(ini) + (isUnread ? '<span class="mail-unread-dot" title="Non lu"></span>' : '') + '</span>';
   }
 
   function _fmtMailDate(raw) {
@@ -3337,17 +3337,25 @@
   function _mountMailIframe(item) {
     var frame = document.getElementById('mailHtmlFrame');
     if (!frame || !item || !item.html) return;
+    frame.setAttribute('scrolling', 'no');
     frame.srcdoc = _sanitizeEmailHtml(item.html);
-    frame.onload = function() {
+    var resizeFrame = function() {
       try {
-        var doc = frame.contentDocument || (frame.contentWindow && frame.contentWindow.document);
+        var f = document.getElementById('mailHtmlFrame');
+        if (!f || f !== frame) return;
+        var doc = f.contentDocument || (f.contentWindow && f.contentWindow.document);
         if (doc && doc.documentElement) {
           var h = Math.max(doc.documentElement.scrollHeight || 0, doc.body ? doc.body.scrollHeight : 0);
-          frame.style.height = Math.max(240, Math.min(h + 24, 1800)) + 'px';
+          f.style.height = Math.max(300, h + 32) + 'px';
         }
       } catch(_) {
-        frame.style.height = '480px';
+        frame.style.height = '560px';
       }
+    };
+    frame.onload = function() {
+      resizeFrame();
+      setTimeout(resizeFrame, 350);
+      setTimeout(resizeFrame, 1200);
     };
   }
 
@@ -3763,7 +3771,7 @@
       var listHtml = shown.length
         ? shown.map(function(m) { return _gmRowHtml(m, true); }).join('')
         : '<div class="gm-empty">Aucun e-mail dans ce dossier.</div>';
-      mainHtml = _gmListBarHtml(shown, true) + '<div class="gm-rows">' + listHtml + '</div>';
+      mainHtml = _gmListBarHtml(shown, true) + '<div class="gm-rows' + (_mailSelectedIds.size > 0 ? ' has-bulk-sel' : '') + '">' + listHtml + '</div>';
     }
 
     root.innerHTML =
@@ -3951,7 +3959,7 @@
       var listHtml = _mailItems.length
         ? _mailItems.map(function(m) { return _gmRowHtml(m, false); }).join('')
         : '<div class="gm-empty">Aucun e-mail dans ce dossier.</div>';
-      mainHtml = _gmListBarHtml(_mailItems, false) + '<div class="gm-rows">' + listHtml + '</div>';
+      mainHtml = _gmListBarHtml(_mailItems, false) + '<div class="gm-rows' + (_mailSelectedIds.size > 0 ? ' has-bulk-sel' : '') + '">' + listHtml + '</div>';
     }
 
     root.innerHTML =
@@ -4800,22 +4808,24 @@
       : '<div style="padding:28px;text-align:center;color:#9a9aa8;font-size:0.84em;grid-column:1/-1;">Aucun fichier trouvé sur Google Drive.</div>';
 
     root.innerHTML =
-      '<div class="mail-shell">' +
-        '<div class="mail-top-bar">' +
-          '<div class="mail-top-row">' +
-            '<div class="mail-tabs">' +
+      '<div class="mail-shell drive-shell">' +
+        '<div class="mail-top-bar gm-topbar drive-topbar">' +
+          '<div class="gm-search-wrap drive-search-wrap">' +
+            '<span class="gm-search-ic">' + _GM_ICONS.search + '</span>' +
+            '<input type="search" class="gm-search-input" placeholder="Rechercher sur Drive..." value="' + _esc(_driveQuery) + '" onkeydown="if(event.key===\'Enter\')EVADrive.search(this.value)">' +
+            (_driveQuery ? '<button type="button" class="gm-search-clear" title="Effacer" onclick="EVADrive.search(\'\')">✕</button>' : '') +
+          '</div>' +
+          '<div class="drive-controls-row">' +
+            '<div class="mail-tabs drive-tabs">' +
               '<button type="button" class="mail-tab' + (_driveFilter === 'all' ? ' active' : '') + '" onclick="EVADrive.setFilter(\'all\')">Tous</button>' +
               '<button type="button" class="mail-tab' + (_driveFilter === 'folders' ? ' active' : '') + '" onclick="EVADrive.setFilter(\'folders\')">Dossiers</button>' +
               '<button type="button" class="mail-tab' + (_driveFilter === 'docs' ? ' active' : '') + '" onclick="EVADrive.setFilter(\'docs\')">Docs &amp; Sheets</button>' +
               '<button type="button" class="mail-tab' + (_driveFilter === 'pdf' ? ' active' : '') + '" onclick="EVADrive.setFilter(\'pdf\')">PDF</button>' +
               '<button type="button" class="mail-tab' + (_driveFilter === 'images' ? ' active' : '') + '" onclick="EVADrive.setFilter(\'images\')">Images</button>' +
             '</div>' +
-            '<div style="display:flex;align-items:center;gap:8px;">' +
-              '<input type="search" class="mail-search" placeholder="Rechercher sur Drive..." value="' + _esc(_driveQuery) + '" onkeydown="if(event.key===\'Enter\')EVADrive.search(this.value)">' +
-              '<div class="drive-view-toggle">' +
-                '<button type="button" class="drive-view-btn' + (_driveViewMode === 'grid' ? ' active' : '') + '" title="Grille" onclick="EVADrive.setViewMode(\'grid\')"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg></button>' +
-                '<button type="button" class="drive-view-btn' + (_driveViewMode === 'list' ? ' active' : '') + '" title="Liste" onclick="EVADrive.setViewMode(\'list\')"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg></button>' +
-              '</div>' +
+            '<div class="drive-view-toggle">' +
+              '<button type="button" class="drive-view-btn' + (_driveViewMode === 'grid' ? ' active' : '') + '" title="Grille" onclick="EVADrive.setViewMode(\'grid\')"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg></button>' +
+              '<button type="button" class="drive-view-btn' + (_driveViewMode === 'list' ? ' active' : '') + '" title="Liste" onclick="EVADrive.setViewMode(\'list\')"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg></button>' +
             '</div>' +
           '</div>' +
         '</div>' +

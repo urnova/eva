@@ -438,6 +438,14 @@
                     <span class="tone-opt-label">Ma position (Météo)</span>
                     <span class="eva-levier" id="toolGeoState" aria-hidden="true"></span>
                   </button>
+                  <div class="mobile-tone-row" aria-label="Ton">
+                    <button type="button" class="mobile-tone-chip" onclick="selectTone(document.querySelector('#toneDropdown [data-tone=normal]'));closeChatToolsMenu();">Normal</button>
+                    <button type="button" class="mobile-tone-chip" onclick="selectTone(document.querySelector('#toneDropdown [data-tone=professional]'));closeChatToolsMenu();">Pro</button>
+                    <button type="button" class="mobile-tone-chip" onclick="selectTone(document.querySelector('#toneDropdown [data-tone=friendly]'));closeChatToolsMenu();">Amical</button>
+                    <button type="button" class="mobile-tone-chip" onclick="selectTone(document.querySelector('#toneDropdown [data-tone=code]'));closeChatToolsMenu();">Code</button>
+                    <button type="button" class="mobile-tone-chip" onclick="selectTone(document.querySelector('#toneDropdown [data-tone=creative]'));closeChatToolsMenu();">Créatif</button>
+                    <button type="button" class="mobile-tone-chip" onclick="selectTone(document.querySelector('#toneDropdown [data-tone=trading]'));closeChatToolsMenu();">Trading</button>
+                  </div>
                   <div class="tools-menu-divider"></div>
                   <button type="button" class="tone-option" onclick="closeChatToolsMenu();if(window.openSettings)openSettings('voice')">
                     <span class="tone-opt-icon">🎛️</span>

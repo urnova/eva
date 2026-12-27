@@ -93,7 +93,7 @@ const evaAPI = {
     llmStop: () => ipcRenderer.invoke('llm:stop'),
     llmStatus: () => ipcRenderer.invoke('llm:status'),
     llmCheck: () => ipcRenderer.invoke('llm:check'),
-    llmDownload: () => ipcRenderer.invoke('llm:download'),
+    llmDownload: (opts?: { idToken?: string }) => ipcRenderer.invoke('llm:download', opts),
     llmCancelDownload: () => ipcRenderer.invoke('llm:cancel-download'),
     llmResetSession: () => ipcRenderer.invoke('llm:reset-session'),
     llmAbort: () => ipcRenderer.invoke('llm:abort'),
@@ -252,7 +252,7 @@ const evaAPI = {
   },
 
   // ── LLM Shortcuts ──
-  llmDownload: () => ipcRenderer.invoke('llm:download'),
+  llmDownload: (opts?: { idToken?: string }) => ipcRenderer.invoke('llm:download', opts),
   llmCancelDownload: () => ipcRenderer.invoke('llm:cancel-download'),
   llmStart: () => ipcRenderer.invoke('llm:start'),
   llmStop: () => ipcRenderer.invoke('llm:stop'),

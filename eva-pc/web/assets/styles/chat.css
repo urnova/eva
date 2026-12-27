@@ -5546,3 +5546,110 @@ html.eva-pwa .sb-footer {
 @media (max-width: 680px) {
   .drive-list .drive-file-card { flex-direction: column; align-items: stretch; }
 }
+
+/* ═══ v5.6.87 — Minimal Mobile Chat Bar & Horizontal Agenda Strip ═══ */
+.mobile-tone-row {
+  display: none;
+}
+@media (max-width: 680px) {
+  .input-disclaimer {
+    display: none !important;
+  }
+  #toneSelectWrap {
+    display: none !important;
+  }
+  .mobile-tone-row {
+    display: flex !important;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 8px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .mobile-tone-row::-webkit-scrollbar { display: none; }
+  .mobile-tone-chip {
+    padding: 5px 10px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    background: rgba(255, 255, 255, 0.04);
+    color: #cbd5e1;
+    font-size: 0.74em;
+    white-space: nowrap;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  .input-box.d2-input-pill {
+    padding: 8px 10px 7px !important;
+    border-radius: 22px !important;
+    gap: 5px !important;
+  }
+  .input-toolbar {
+    gap: 4px !important;
+  }
+  #reasoningBtnLabel,
+  #liveModeBtn span {
+    display: none !important;
+  }
+  #reasoningBtn,
+  #liveModeBtn,
+  #attachBtn,
+  #chatToolsBtn,
+  #micBtn,
+  #sendBtn,
+  #stopBtn {
+    width: 34px !important;
+    height: 34px !important;
+    min-width: 34px !important;
+    padding: 0 !important;
+    border-radius: 50% !important;
+    justify-content: center !important;
+  }
+  #convModelWrap {
+    max-width: 118px !important;
+    flex: 0 1 118px !important;
+  }
+  #convModelBtn {
+    border: none !important;
+    background: rgba(255, 255, 255, 0.06) !important;
+    height: 32px !important;
+    padding: 0 9px !important;
+    border-radius: 999px !important;
+  }
+  #convModelLabel {
+    max-width: 72px !important;
+    font-size: 0.74em !important;
+  }
+}
+@media (max-width: 720px) {
+  #viewCalendar .view-content {
+    padding: 12px 12px 28px !important;
+  }
+  .cal-top-bar {
+    flex-wrap: nowrap !important;
+    overflow-x: auto !important;
+    scrollbar-width: none;
+    padding: 6px 8px !important;
+    margin-bottom: 10px !important;
+    gap: 6px !important;
+  }
+  .cal-top-bar::-webkit-scrollbar { display: none; }
+  .cal-filter-pill {
+    flex-shrink: 0 !important;
+    white-space: nowrap !important;
+    padding: 5px 11px !important;
+    font-size: 0.74em !important;
+  }
+  .cal-card {
+    padding: 10px !important;
+  }
+  .cal-day {
+    aspect-ratio: 1 / 1;
+    min-height: 0 !important;
+    padding: 2px !important;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.8em !important;
+  }
+}

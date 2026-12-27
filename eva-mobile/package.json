@@ -1,6 +1,6 @@
 {
   "name": "eva-mobile-android",
-  "version": "5.6.86",
+  "version": "5.6.87",
   "private": true,
   "description": "E.V.A Mobile (Android APK via Capacitor) reusing the live mobile web UI with local notifications & auto-update",
   "scripts": {

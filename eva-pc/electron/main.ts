@@ -1988,16 +1988,20 @@ ipcMain.handle('llm:cancel-download', async () => {
   return { success: true, cancelled: true };
 });
 
-ipcMain.handle('llm:download', async (event) => {
+ipcMain.handle('llm:download', async (event, opts: any = {}) => {
   // Télécharger dans userData (toujours accessible en écriture, survit aux mises à jour)
+  const idToken = String(opts?.idToken || '').trim();
+  if (!idToken) {
+    throw new Error('Connectez-vous à votre compte E.V.A pour télécharger le modèle local.');
+  }
+
   const llmDir = path.join(app.getPath('userData'), 'models');
   if (!fs.existsSync(llmDir)) fs.mkdirSync(llmDir, { recursive: true });
 
   const modelFile = path.join(llmDir, 'EVA-PC-Agentic-3B-Q4_K_M-v5.gguf');
   const tempFile = modelFile + '.tmp';
-  
-  const initialUrl = "https://huggingface.co/astraltech/EVA-PC-Agentic-3B-Q4_K_M-v5/resolve/main/EVA-PC-Agentic-3B-Q4_K_M-v5.gguf";
-  const token = "hf_" + "HHJeFQtG" + "LjWyDsoe" + "IbKuzGSj" + "hLcyEczyin";
+
+  const initialUrl = "https://eva.astraltechnologie.fr/api/models/astraltech/EVA-PC-Agentic-3B-Q4_K_M-v5/EVA-PC-Agentic-3B-Q4_K_M-v5.gguf";
 
   isDownloadCancelled = false;
   activeDownloadTempFile = tempFile;
@@ -2057,9 +2061,9 @@ ipcMain.handle('llm:download', async (event) => {
         'User-Agent': 'EVA-Assistant'
       };
 
-      // N'envoyer le Bearer token que si l'hôte est huggingface.co (pour éviter erreur 400 sur S3/CloudFront)
-      if (parsedUrl.hostname.endsWith('huggingface.co')) {
-        headers['Authorization'] = `Bearer ${token}`;
+      // N'envoyer le Bearer Firebase que vers le proxy Vercel (jamais vers le CDN signé HF/S3/XetHub)
+      if (parsedUrl.hostname === 'eva.astraltechnologie.fr') {
+        headers['Authorization'] = `Bearer ${idToken}`;
       }
 
       activeDownloadReq = lib.get(currentUrl, { headers }, (res: any) => {

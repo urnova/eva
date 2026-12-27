@@ -1,4 +1,4 @@
-﻿/* EVA PC — CLOUDWORKS.JS — Version EXCLUSIVE Application Desktop — ne PAS copier sur le site web */
+/* EVA PC — CLOUDWORKS.JS — Version EXCLUSIVE Application Desktop — ne PAS copier sur le site web */
 (function() {
 'use strict';
 
@@ -603,7 +603,13 @@ window._cwDownloadLLM = async function() {
 
   try {
     _addActivity('Téléchargement du modèle IA local lancé...', 'pending');
-    var res = await window.eva.system.llmDownload();
+    var idToken = '';
+    try {
+      if (window.auth && window.auth.currentUser && typeof window.auth.currentUser.getIdToken === 'function') {
+        idToken = await window.auth.currentUser.getIdToken();
+      }
+    } catch (_) {}
+    var res = await window.eva.system.llmDownload({ idToken: idToken });
     if (res && res.cancelled) {
       _isDownloadingLLM = false;
       _updateLLMBadge('not-downloaded');
