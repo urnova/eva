@@ -281,7 +281,7 @@
       if (plugins.LocalNotifications && typeof plugins.LocalNotifications.requestPermissions === 'function') {
         await plugins.LocalNotifications.requestPermissions();
       }
-      if (plugins.PushNotifications && typeof plugins.PushNotifications.requestPermissions === 'function') {
+      if (w.__EVA_FCM_ENABLED__ === true && plugins.PushNotifications && typeof plugins.PushNotifications.requestPermissions === 'function') {
         var perm = await plugins.PushNotifications.requestPermissions();
         if (perm && perm.receive === 'granted') {
           if (typeof plugins.PushNotifications.addListener === 'function') {

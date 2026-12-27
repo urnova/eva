@@ -747,7 +747,7 @@
       ? w.EVAAstral.buildAstralPromptContext(p, S.keyPersonality)
       : (S.keyPersonality ? String(S.keyPersonality).slice(0, 200) : '');
     var parts = [
-      'Tu es E.V.A (Evolutionary Virtual Assistant), créée par Enzo (Astral Technologie). Tu es EVA, jamais Gemini ou une autre IA.',
+      'Tu es E.V.A (Evolutionary Virtual Assistant), créée par Astral Technologie. Tu es EVA, jamais Gemini ou une autre IA.',
       nick ? ('Tu échanges à l\'oral en direct avec ' + nick + '.') : 'Tu échanges à l\'oral en direct avec ton utilisateur.',
       p.bio ? ('Contexte profil : ' + String(p.bio).slice(0, 250)) : '',
       _liveAstralBlock,

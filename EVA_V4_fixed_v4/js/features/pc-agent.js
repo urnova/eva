@@ -86,12 +86,20 @@ async function routeMessage(id,prompt){
  if(!w.eva?.system?.llmChat)return 'conversation';
  let response;
  try{
-  response=await w.eva.system.llmChat(messages,{sessionId:id,jsonSchema:schema,maxTokens:64,temperature:0,stopTriggers:[],timeoutMs:15000});
+  response=await w.eva.system.llmChat(messages,{sessionId:id,jsonSchema:schema,maxTokens:64,temperature:0,stopTriggers:[],timeoutMs:45000});
  }catch(e){
   const em=String(e?.message||e);
   if(em==='CANCELLED')throw e;
   if(/MODEL_MISSING_OR_START_FAILED|LOCAL_MODEL_REQUIRED/.test(em)){
    console.warn('[CW] routeMessage : modèle GGUF local absent, retour conversation');
+   return 'conversation';
+  }
+  if(/LLM_TIMEOUT|AbortError|aborted/i.test(em)){
+   if(/\b(ouvre|lance|cr[eé]e|supprime|ferme|verrouille|[eé]teins|capture|red[eé]marre|sur\s+mon\s+pc|logiciel)\b/i.test(prompt)){
+    console.warn('[CW] routeMessage timeout/abort sur requête action évidente, repli action:',em);
+    return 'action';
+   }
+   console.warn('[CW] routeMessage timeout/abort, repli conversation:',em);
    return 'conversation';
   }
   throw e;

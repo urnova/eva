@@ -73,6 +73,8 @@ jobs:
         run: |
           if [ -n "$GS_JSON_B64" ]; then
             echo "$GS_JSON_B64" | base64 -d > android/app/google-services.json
+            npm install --no-audit --no-fund @capacitor/push-notifications@^6.0.3
+            npx cap sync android
           fi
 
       - name: Build APK (release if keystore configured, else debug)

@@ -23,9 +23,9 @@
       "style": "DARK",
       "backgroundColor": "#111113"
     },
-    "PushNotifications": {
-      "presentationOptions": ["badge", "sound", "alert"]
+    "LocalNotifications": {
+      "smallIcon": "ic_stat_eva",
+      "iconColor": "#00d4ff"
     }
   }
 }
-

@@ -1820,7 +1820,7 @@ function resetLLMTimer() {
     return;
   }
   if (llmTimeout) clearTimeout(llmTimeout);
-  llmTimeout = setTimeout(stopLLM, 300000);
+  llmTimeout = setTimeout(stopLLM, 900000);
 }
 
 function _notifyLLMReady() {
@@ -1866,10 +1866,10 @@ ipcMain.handle('llm:chat', async (event, messages: any[], options: any = {}) => 
     if (llmTimeout) { clearTimeout(llmTimeout); llmTimeout = null; }
     disposeActiveSession();
     activeAbortController = controller;
-    timer = setTimeout(() => { timedOut = true; controller.abort(); },
-      Math.max(1000, Math.min(180000, Number(options.timeoutMs) || 120000)));
     if (!await startLLM()) throw new Error('MODEL_MISSING_OR_START_FAILED');
     if (controller.signal.aborted || _cwStopRequested) throw new Error('CANCELLED');
+    timer = setTimeout(() => { timedOut = true; controller.abort(); },
+      Math.max(1000, Math.min(180000, Number(options.timeoutMs) || 120000)));
     const { LlamaChatSession } = await getLlamaCpp();
     activeSequence = llamaContext.getSequence();
     activeChatSession = new LlamaChatSession({ contextSequence: activeSequence });
@@ -1892,7 +1892,12 @@ ipcMain.handle('llm:chat', async (event, messages: any[], options: any = {}) => 
     if (controller.signal.aborted) return { aborted: true, choices: [] };
     return { choices: [{ message: { role: 'assistant', content: response } }] };
   } catch (err: any) {
-    logMain('[LLM] llm:chat ERR after', (Date.now() - t0) + 'ms:', err?.message || String(err));
+    const msg = String(err?.message || err || '');
+    logMain('[LLM] llm:chat ERR after', (Date.now() - t0) + 'ms:', msg);
+    if (timedOut) throw new Error('LLM_TIMEOUT');
+    if ((err?.name === 'AbortError' || /aborted/i.test(msg)) && !timedOut) {
+      return { aborted: true, choices: [] };
+    }
     throw err;
   } finally {
     if (timer) clearTimeout(timer);

@@ -580,17 +580,17 @@
 
     <!-- View: Mail -->
     <div class="view" id="viewMail">
-      <div class="view-header">
+      <div class="view-header gm-view-header">
         <div>
           <div class="view-title">MAILS</div>
-          <div class="view-sub">Gmail &amp; Astral Mail (@astraltechnologie.fr) — templates officiels &amp; confirmation humaine</div>
+          <div class="view-sub">Gmail &amp; Astral Mail (@astraltechnologie.fr)</div>
         </div>
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-          <button class="btn btn-secondary" id="mailRefreshBtn" onclick="EVAMail && EVAMail.load(true)">↻ Synchroniser</button>
+          <button class="btn btn-secondary" id="mailRefreshBtn" onclick="EVAMail && EVAMail.load(true)" title="Synchroniser">↻ Synchroniser</button>
           <button class="btn btn-primary" id="mailComposeBtn" onclick="EVAMail && EVAMail.openCompose()">+ Nouveau mail</button>
         </div>
       </div>
-      <div class="view-content" id="mailViewBody">
+      <div class="view-content gm-view-content" id="mailViewBody">
         <div class="empty-state"><p>Chargement de votre boîte mail...</p></div>
       </div>
     </div>

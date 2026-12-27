@@ -6,7 +6,6 @@ import { fileURLToPath } from 'node:url';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const MOBILE_ROOT = path.resolve(__dirname, '..');
-const REPO_ROOT = path.resolve(MOBILE_ROOT, '..');
 const PKG = JSON.parse(fs.readFileSync(path.join(MOBILE_ROOT, 'package.json'), 'utf8'));
 
 function versionToCode(ver) {
@@ -56,21 +55,32 @@ if (fs.existsSync(manifestPath)) {
   console.log('[eva-mobile] AndroidManifest.xml not present yet (run cap add android first)');
 }
 
-// 2. Copy real E.V.A icon into mipmap densities + notification smallIcon + dark adaptive background
+// 2. Copy properly padded adaptive/legacy launcher icons + monochrome notification icon
 const resRoot = path.join(MOBILE_ROOT, 'android', 'app', 'src', 'main', 'res');
-const evaIconSrc = path.join(REPO_ROOT, 'EVA_V4_fixed_v4', 'assets', 'images', 'eva-icon.png');
-if (fs.existsSync(resRoot) && fs.existsSync(evaIconSrc)) {
+const resourcesDir = path.join(MOBILE_ROOT, 'resources');
+const fgSrc = path.join(resourcesDir, 'icon-foreground.png');
+const legacySrc = path.join(resourcesDir, 'icon-legacy.png');
+const statSrc = path.join(resourcesDir, 'ic-stat-eva.png');
+if (fs.existsSync(resRoot) && fs.existsSync(fgSrc) && fs.existsSync(legacySrc) && fs.existsSync(statSrc)) {
   const densities = ['mipmap-mdpi', 'mipmap-hdpi', 'mipmap-xhdpi', 'mipmap-xxhdpi', 'mipmap-xxxhdpi'];
   for (const d of densities) {
     const dir = path.join(resRoot, d);
     fs.mkdirSync(dir, { recursive: true });
-    for (const name of ['ic_launcher.png', 'ic_launcher_round.png', 'ic_launcher_foreground.png']) {
-      fs.copyFileSync(evaIconSrc, path.join(dir, name));
-    }
+    fs.copyFileSync(legacySrc, path.join(dir, 'ic_launcher.png'));
+    fs.copyFileSync(legacySrc, path.join(dir, 'ic_launcher_round.png'));
+    fs.copyFileSync(fgSrc, path.join(dir, 'ic_launcher_foreground.png'));
+    const bgPng = path.join(dir, 'ic_launcher_background.png');
+    if (fs.existsSync(bgPng)) fs.unlinkSync(bgPng);
   }
+  const anyDpiDir = path.join(resRoot, 'mipmap-anydpi-v26');
+  fs.mkdirSync(anyDpiDir, { recursive: true });
+  const adaptiveXml = `<?xml version="1.0" encoding="utf-8"?>\n<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">\n    <background android:drawable="@color/ic_launcher_background"/>\n    <foreground android:drawable="@mipmap/ic_launcher_foreground"/>\n</adaptive-icon>\n`;
+  fs.writeFileSync(path.join(anyDpiDir, 'ic_launcher.xml'), adaptiveXml, 'utf8');
+  fs.writeFileSync(path.join(anyDpiDir, 'ic_launcher_round.xml'), adaptiveXml, 'utf8');
+
   const drawableDir = path.join(resRoot, 'drawable');
   fs.mkdirSync(drawableDir, { recursive: true });
-  fs.copyFileSync(evaIconSrc, path.join(drawableDir, 'ic_stat_eva.png'));
+  fs.copyFileSync(statSrc, path.join(drawableDir, 'ic_stat_eva.png'));
 
   const valuesDir = path.join(resRoot, 'values');
   fs.mkdirSync(valuesDir, { recursive: true });
@@ -79,7 +89,7 @@ if (fs.existsSync(resRoot) && fs.existsSync(evaIconSrc)) {
     `<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="ic_launcher_background">#111113</color>\n</resources>\n`,
     'utf8'
   );
-  console.log('[eva-mobile] Real E.V.A launcher icon, dark background & ic_stat_eva copied');
+  console.log('[eva-mobile] Centered adaptive/legacy E.V.A icons, dark background & monochrome ic_stat_eva configured');
 }
 
 // 3. Sync versionName & versionCode in android/app/build.gradle
@@ -95,7 +105,7 @@ if (fs.existsSync(gradlePath)) {
   console.log(`[eva-mobile] build.gradle synced to versionName="${vName}", versionCode=${vCode}`);
 }
 
-// 4. Extend BridgeWebChromeClient so both file pickers and mic/camera grants work seamlessly
+// 4. Clean minimal MainActivity (Capacitor 6 BridgeActivity natively handles BridgeWebChromeClient, mic/camera & file pickers)
 const mainActivityPath = path.join(
   MOBILE_ROOT,
   'android',
@@ -111,28 +121,10 @@ const mainActivityPath = path.join(
 if (fs.existsSync(mainActivityPath)) {
   const javaCode = `package fr.astraltechnologie.eva;
 
-import android.os.Bundle;
-import android.webkit.PermissionRequest;
-import android.webkit.WebView;
 import com.getcapacitor.BridgeActivity;
-import com.getcapacitor.BridgeWebChromeClient;
 
-public class MainActivity extends BridgeActivity {
-    @Override
-    public void onCreate(Bundle savedInstanceState) {
-        super.onCreate(savedInstanceState);
-        if (this.bridge != null && this.bridge.getWebView() != null) {
-            WebView wv = this.bridge.getWebView();
-            wv.setWebChromeClient(new BridgeWebChromeClient(this.bridge) {
-                @Override
-                public void onPermissionRequest(final PermissionRequest request) {
-                    runOnUiThread(() -> request.grant(request.getResources()));
-                }
-            });
-        }
-    }
-}
+public class MainActivity extends BridgeActivity {}
 `;
   fs.writeFileSync(mainActivityPath, javaCode, 'utf8');
-  console.log('[eva-mobile] MainActivity.java BridgeWebChromeClient mic/camera grant configured');
+  console.log('[eva-mobile] MainActivity.java reset to clean Capacitor 6 BridgeActivity');
 }
