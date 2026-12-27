@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#111113">
+<title>E.V.A</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    height: 100%;
+    background: #111113;
+    color: #f4f4f6;
+    font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .card {
+    max-width: 340px;
+    width: 90%;
+    padding: 28px 24px;
+    border-radius: 18px;
+    background: #18181c;
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    text-align: center;
+  }
+  .logo {
+    font-size: 1.7em;
+    font-weight: 800;
+    letter-spacing: 5px;
+    color: #00d4ff;
+    margin-bottom: 10px;
+  }
+  p {
+    color: #9ca3af;
+    font-size: 0.92em;
+    line-height: 1.5;
+    margin: 0 0 20px;
+  }
+  button {
+    width: 100%;
+    padding: 12px 16px;
+    border-radius: 12px;
+    border: none;
+    background: #00d4ff;
+    color: #05131a;
+    font-weight: 700;
+    font-size: 0.95em;
+    cursor: pointer;
+  }
+</style>
+</head>
+<body>
+  <div class="card">
+    <div class="logo">E.V.A</div>
+    <p id="statusMsg">Connexion à E.V.A en cours…</p>
+    <button type="button" onclick="retryConnect()">Réessayer</button>
+  </div>
+  <script>
+    function retryConnect() {
+      var el = document.getElementById('statusMsg');
+      if (el) el.textContent = 'Connexion à E.V.A en cours…';
+      window.location.href = 'https://eva.astraltechnologie.fr/chat';
+    }
+    setTimeout(function () {
+      if (navigator.onLine) {
+        retryConnect();
+      } else {
+        var el = document.getElementById('statusMsg');
+        if (el) el.textContent = 'Hors connexion. Vérifiez votre réseau puis appuyez sur Réessayer.';
+      }
+    }, 350);
+  </script>
+</body>
+</html>
+

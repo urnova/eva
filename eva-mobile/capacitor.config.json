@@ -1,0 +1,31 @@
+{
+  "appId": "fr.astraltechnologie.eva",
+  "appName": "E.V.A",
+  "webDir": "www",
+  "bundledWebRuntime": false,
+  "server": {
+    "url": "https://eva.astraltechnologie.fr/chat",
+    "cleartext": false,
+    "allowNavigation": [
+      "eva.astraltechnologie.fr",
+      "*.astraltechnologie.fr",
+      "accounts.google.com",
+      "*.firebaseapp.com",
+      "*.googleapis.com"
+    ]
+  },
+  "android": {
+    "backgroundColor": "#111113",
+    "allowMixedContent": false
+  },
+  "plugins": {
+    "StatusBar": {
+      "style": "DARK",
+      "backgroundColor": "#111113"
+    },
+    "PushNotifications": {
+      "presentationOptions": ["badge", "sound", "alert"]
+    }
+  }
+}
+
