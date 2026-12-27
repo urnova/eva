@@ -1,10 +1,10 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="fr">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Politique de cookies — E.V.A V1</title>
-<meta name="description" content="Politique relative aux cookies et stockages techniques dans E.V.A Version 1.0 Stable — Astral Technologie.">
+<meta name="description" content="Informations sur les cookies et le stockage local dans E.V.A Version 1.0 Stable.">
 <link rel="icon" type="image/png" href="/assets/images/eva-icon.png">
 <link rel="manifest" href="/manifest.json">
 <meta name="theme-color" content="#00d4ff">
@@ -51,82 +51,53 @@
         <img src="/assets/images/astral-logo.png" alt="Astral Technologie" style="height:22px;opacity:0.85;">
       </div>
 
-      <h1 class="legal-h1">POLITIQUE DE COOKIES &amp; STOCKAGE</h1>
+      <h1 class="legal-h1">POLITIQUE DE COOKIES</h1>
       <div class="legal-meta">
         <span class="cookie-badge badge-essential">VERSION 1.0 STABLE</span>
-        <span>Dernière mise à jour : Décembre 2026 · Astral Technologie</span>
+        <span>Décembre 2026 · Astral Technologie</span>
       </div>
 
       <div class="legal-highlight">
-        <strong>Zéro traceur publicitaire :</strong> E.V.A V1 n'utilise aucun cookie publicitaire ou de pistage marketing. Afin d'éviter toute fuite de préférences entre comptes sur un même appareil, vos réglages personnels, quotas et mémoire sont isolés par utilisateur dans <strong>Cloud Firestore</strong> plutôt que dans le stockage local partagé.
+        <strong>Zéro traceur publicitaire :</strong> E.V.A V1 n'utilise aucun cookie publicitaire ni outil de suivi marketing sur Web, Android ou Windows.
       </div>
 
-      <h2>1. PRINCIPES DE STOCKAGE DANS E.V.A V1</h2>
-      <p>Les navigateurs modernes utilisent de petits fichiers (cookies) ou des espaces techniques locaux (IndexedDB, Service Worker Cache, <code>sessionStorage</code>) pour maintenir votre session active et fluidifier l'interface. Lors d'un changement de compte ou d'une déconnexion, E.V.A purge automatiquement les données de session locales.</p>
-
-      <h2>2. ÉLÉMENTS ESSENTIELS (INDISPENSABLES)</h2>
-      <p>Ces mécanismes sont requis pour l'authentification, la sécurité et le fonctionnement du service :</p>
-
+      <h2>1. STOCKAGES ESSENTIELS</h2>
       <div class="cookie-card">
         <div class="cookie-card-title">
-          <span>Session Firebase Authentication (IndexedDB / Auth)</span>
+          <span>Session de connexion</span>
           <span class="cookie-badge badge-essential">ESSENTIEL</span>
         </div>
-        <div class="cookie-card-desc">Maintient votre session connectée de manière sécurisée (y compris lorsque l'option « Rester connecté » est activée) sur Web, PWA mobile et Windows Desktop.</div>
+        <div class="cookie-card-desc">Garde votre session ouverte en toute sécurité entre deux visites. Purgée dès votre déconnexion.</div>
       </div>
 
       <div class="cookie-card">
         <div class="cookie-card-title">
-          <span>Profil &amp; Préférences isolées (Cloud Firestore)</span>
+          <span>Préférences isolées par compte</span>
           <span class="cookie-badge badge-essential">ESSENTIEL</span>
         </div>
-        <div class="cookie-card-desc">Stocke par identifiant utilisateur (<code>users/{uid}</code>) vos préférences IA/Média/Voix, vos compteurs de quotas personnalisés (1 min / 1 h / 24 h), votre Cerveau et vos paramètres de notifications.</div>
+        <div class="cookie-card-desc">Vos réglages (langue, moteur IA, voix, notifications) sont rattachés à votre compte pour ne jamais se mélanger si plusieurs personnes utilisent le même appareil.</div>
       </div>
 
+      <h2>2. STOCKAGES OPTIONNELS</h2>
       <div class="cookie-card">
         <div class="cookie-card-title">
-          <span>Service Worker &amp; Cache PWA (Web / Mobile)</span>
-          <span class="cookie-badge badge-essential">ESSENTIEL</span>
-        </div>
-        <div class="cookie-card-desc">Permet l'installation d'E.V.A en application mobile/bureau et la réception des notifications Web Push (<code>firebase-messaging-sw.js</code>) pour l'Agenda, CloudWorks et Rappels Live.</div>
-      </div>
-
-      <h2>3. ÉLÉMENTS FONCTIONNELS ET OPTIONNELS</h2>
-      <p>Ces composants ne sont utilisés que si vous activez les fonctionnalités correspondantes :</p>
-
-      <div class="cookie-card">
-        <div class="cookie-card-title">
-          <span>Cache de position opt-in (localStorage / sessionStorage)</span>
+          <span>Localisation &amp; météo</span>
           <span class="cookie-badge badge-optional">OPTIONNEL</span>
         </div>
-        <div class="cookie-card-desc">Actif uniquement si vous autorisez « Localisation &amp; Météo » ou renseignez votre ville dans Profil (<code>eva_user_location</code>, expiration automatique 30 minutes). Jamais activé sans votre accord.</div>
+        <div class="cookie-card-desc">Conservée temporairement uniquement si vous activez la géolocalisation ou enregistrez vos villes dans les paramètres.</div>
       </div>
 
       <div class="cookie-card">
         <div class="cookie-card-title">
-          <span>Session Puter.com (uniquement si provider Puter sélectionné)</span>
+          <span>Services tiers choisis</span>
           <span class="cookie-badge badge-optional">OPTIONNEL</span>
         </div>
-        <div class="cookie-card-desc">En V1, le SDK Puter n'est même plus chargé lorsque vous utilisez d'autres fournisseurs (Gemini, Pollinations, OpenAI, Claude ou IA locale). S'il est utilisé, Puter gère sa propre session selon sa politique.</div>
+        <div class="cookie-card-desc">Un fournisseur externe (comme Puter) n'est chargé que lorsque vous décidez de l'utiliser et applique alors ses propres règles de session.</div>
       </div>
 
-      <div class="cookie-card">
-        <div class="cookie-card-title">
-          <span>Journal de notifications de session (mémoire vive)</span>
-          <span class="cookie-badge badge-optional">OPTIONNEL</span>
-        </div>
-        <div class="cookie-card-desc">Liste temporaire des alertes émises pendant la session ouverte, consultable et effaçable à tout moment dans Paramètres → Notifications.</div>
-      </div>
-
-      <h2>4. DURÉE DE CONSERVATION &amp; CONTRÔLE</h2>
-      <ul>
-        <li><strong>Session Firebase Auth</strong> : persistée localement tant que vous restez connecté, réinitialisée dès la déconnexion</li>
-        <li><strong>Données Cloud Firestore</strong> : conservées tant que votre compte est actif ; supprimables à tout moment depuis Paramètres</li>
-        <li><strong>Caches navigateur</strong> : gérables et effaçables à tout moment dans les réglages de Chrome, Edge, Firefox ou Safari</li>
-      </ul>
-
-      <h2>5. EN SAVOIR PLUS</h2>
-      <p>Consultez également nos <a href="/conditions">Conditions d'utilisation</a> et notre <a href="/privacy">Politique de confidentialité</a> pour le détail complet du traitement des données dans E.V.A V1.</p>
+      <h2>3. CONTRÔLE</h2>
+      <p>Vous pouvez effacer les données locales depuis les réglages de votre navigateur ou désinstaller l'application Android/Windows à tout moment.</p>
+      <p>Voir aussi nos <a href="/conditions">Conditions d'utilisation</a> et notre <a href="/privacy">Politique de confidentialité</a>.</p>
     </div>
   </div>
 </main>

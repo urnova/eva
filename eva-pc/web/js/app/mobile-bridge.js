@@ -3,7 +3,7 @@
    No-op strict sur navigateur Web et Desktop PC/Electron/Tauri.
    Sur l'APK Android Capacitor :
    - StatusBar sombre #111113
-   - Permissions Push (FCM) & LocalNotifications + stockage token Firestore
+   - Permissions Push & LocalNotifications + stockage token Firestore
    - Vérification automatique des mises à jour APK sur GitHub Releases
    ═══════════════════════════════════════════════════════════════════════ */
 (function (w) {
@@ -31,6 +31,14 @@
       if (da < db) return -1;
     }
     return 0;
+  }
+
+  function findApkAsset(release) {
+    if (!release || release.draft) return null;
+    var assets = Array.isArray(release.assets) ? release.assets : [];
+    var apk = assets.find(function (a) { return a && /\.apk$/i.test(a.name || '') && a.browser_download_url; });
+    if (!apk || !release.tag_name) return null;
+    return { tag: release.tag_name, url: apk.browser_download_url, name: apk.name || '' };
   }
 
   function showUpdateBanner(tag, apkUrl) {
@@ -96,32 +104,59 @@
     } catch (_) {}
   }
 
-  async function checkApkUpdate(currentVersion) {
+  async function checkApkUpdate(currentVersion, force) {
     try {
-      if (w.sessionStorage && w.sessionStorage.getItem('eva_apk_update_checked')) return null;
-      if (w.sessionStorage) w.sessionStorage.setItem('eva_apk_update_checked', '1');
+      if (!force && w.sessionStorage && w.sessionStorage.getItem('eva_apk_update_checked')) return null;
+      if (!force && w.sessionStorage) w.sessionStorage.setItem('eva_apk_update_checked', '1');
+
+      var found = null;
       var resp = await w.fetch('https://api.github.com/repos/urnova/eva/releases/latest');
-      if (!resp || !resp.ok) return null;
-      var data = await resp.json();
-      if (!data || !data.tag_name) return null;
-      var assets = Array.isArray(data.assets) ? data.assets : [];
-      var apk = assets.find(function (a) { return a && /\.apk$/i.test(a.name || '') && a.browser_download_url; });
-      if (!apk) return null;
-      if (compareSemver(data.tag_name, currentVersion) > 0) {
-        showUpdateBanner(data.tag_name, apk.browser_download_url);
-        return { updateAvailable: true, tag: data.tag_name, url: apk.browser_download_url };
+      if (resp && resp.ok) {
+        found = findApkAsset(await resp.json());
       }
-      return { updateAvailable: false, tag: data.tag_name };
+      if (!found) {
+        var listResp = await w.fetch('https://api.github.com/repos/urnova/eva/releases?per_page=10');
+        if (listResp && listResp.ok) {
+          var list = await listResp.json();
+          if (Array.isArray(list)) {
+            for (var i = 0; i < list.length; i++) {
+              var cand = findApkAsset(list[i]);
+              if (cand) { found = cand; break; }
+            }
+          }
+        }
+      }
+      if (!found) return null;
+      if (compareSemver(found.tag, currentVersion) > 0) {
+        showUpdateBanner(found.tag, found.url);
+        return { updateAvailable: true, tag: found.tag, url: found.url };
+      }
+      return { updateAvailable: false, tag: found.tag };
     } catch (_) {
       return null;
     }
+  }
+
+  async function getCurrentAppVersion() {
+    var plugins = (w.Capacitor && w.Capacitor.Plugins) || {};
+    try {
+      if (plugins.App && typeof plugins.App.getInfo === 'function') {
+        var info = await plugins.App.getInfo();
+        if (info && info.version) return info.version;
+      }
+    } catch (_) {}
+    return '0.0.0';
+  }
+
+  async function checkNow() {
+    var ver = await getCurrentAppVersion();
+    return checkApkUpdate(ver, true);
   }
 
   async function initMobileBridge() {
     if (!isNativeAndroid()) return false;
     var plugins = (w.Capacitor && w.Capacitor.Plugins) || {};
 
-    // 1. Dark status bar matching E.V.A Obsidian theme
     try {
       if (plugins.StatusBar && typeof plugins.StatusBar.setBackgroundColor === 'function') {
         await plugins.StatusBar.setBackgroundColor({ color: '#111113' });
@@ -131,7 +166,6 @@
       }
     } catch (_) {}
 
-    // 2. Native Local & Push Notifications (FCM)
     try {
       if (plugins.LocalNotifications && typeof plugins.LocalNotifications.requestPermissions === 'function') {
         await plugins.LocalNotifications.requestPermissions();
@@ -151,15 +185,8 @@
       }
     } catch (_) {}
 
-    // 3. Automatic GitHub Releases APK update check
-    var curVer = '0.0.0';
-    try {
-      if (plugins.App && typeof plugins.App.getInfo === 'function') {
-        var info = await plugins.App.getInfo();
-        if (info && info.version) curVer = info.version;
-      }
-    } catch (_) {}
-    await checkApkUpdate(curVer);
+    var curVer = await getCurrentAppVersion();
+    await checkApkUpdate(curVer, false);
     return true;
   }
 
@@ -186,6 +213,7 @@
     isNativeAndroid: isNativeAndroid,
     compareSemver: compareSemver,
     checkApkUpdate: checkApkUpdate,
+    checkNow: checkNow,
     showUpdateBanner: showUpdateBanner,
     init: initMobileBridge
   };
@@ -202,4 +230,3 @@
     }
   }
 })(typeof window !== 'undefined' ? window : globalThis);
-

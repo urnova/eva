@@ -49,7 +49,8 @@ if (fs.existsSync(manifestPath)) {
 const gradlePath = path.join(MOBILE_ROOT, 'android', 'app', 'build.gradle');
 if (fs.existsSync(gradlePath)) {
   let gradle = fs.readFileSync(gradlePath, 'utf8');
-  const vName = PKG.version || '1.0.0';
+  const rawVer = process.env.EVA_APK_VERSION || PKG.version || '1.0.0';
+  const vName = String(rawVer).replace(/^v/i, '');
   const vCode = versionToCode(vName);
   gradle = gradle.replace(/versionCode\s+\d+/, `versionCode ${vCode}`);
   gradle = gradle.replace(/versionName\s+"[^"]+"/, `versionName "${vName}"`);
@@ -57,7 +58,7 @@ if (fs.existsSync(gradlePath)) {
   console.log(`[eva-mobile] build.gradle synced to versionName="${vName}", versionCode=${vCode}`);
 }
 
-// 3. Configure WebChromeClient.onPermissionRequest in MainActivity.java for mic/camera (Gemini Live & dictation)
+// 3. Extend BridgeWebChromeClient so both file pickers and mic/camera grants work seamlessly
 const mainActivityPath = path.join(
   MOBILE_ROOT,
   'android',
@@ -75,9 +76,9 @@ if (fs.existsSync(mainActivityPath)) {
 
 import android.os.Bundle;
 import android.webkit.PermissionRequest;
-import android.webkit.WebChromeClient;
 import android.webkit.WebView;
 import com.getcapacitor.BridgeActivity;
+import com.getcapacitor.BridgeWebChromeClient;
 
 public class MainActivity extends BridgeActivity {
     @Override
@@ -85,7 +86,7 @@ public class MainActivity extends BridgeActivity {
         super.onCreate(savedInstanceState);
         if (this.bridge != null && this.bridge.getWebView() != null) {
             WebView wv = this.bridge.getWebView();
-            wv.setWebChromeClient(new WebChromeClient() {
+            wv.setWebChromeClient(new BridgeWebChromeClient(this.bridge) {
                 @Override
                 public void onPermissionRequest(final PermissionRequest request) {
                     runOnUiThread(() -> request.grant(request.getResources()));
@@ -96,6 +97,5 @@ public class MainActivity extends BridgeActivity {
 }
 `;
   fs.writeFileSync(mainActivityPath, javaCode, 'utf8');
-  console.log('[eva-mobile] MainActivity.java WebChromeClient mic/camera grant configured');
+  console.log('[eva-mobile] MainActivity.java BridgeWebChromeClient mic/camera grant configured');
 }
-
