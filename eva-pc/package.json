@@ -1,6 +1,6 @@
 {
   "name": "eva-assistant-pc",
-  "version": "5.6.85",
+  "version": "5.6.86",
   "description": "Assistant Virtuel IA E.V.A - Evolutionary Virtual Assistant by Astral Technologie",
   "author": "Astral Technologie",
   "main": "dist-electron/main.js",
